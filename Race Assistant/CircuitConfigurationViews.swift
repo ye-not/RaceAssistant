@@ -58,7 +58,7 @@ struct CircuitDetailView: View {
         List {
             CircuitInformationSection(circuit: circuit)
             upcomingStagesSection
-            if sortedConfigurations.count > 1 { configurationsSection }
+            if !circuit.configurations.isEmpty { configurationsSection }
             addConfigurationSection
         }
         .navigationTitle(circuit.shortName.isEmpty ? circuit.name : circuit.shortName)
