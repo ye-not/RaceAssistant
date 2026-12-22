@@ -11,6 +11,8 @@ struct ContentView: View {
     @Query
     private var stages: [Stage]
 
+    @Query(sort: \Circuit.name) private var circuits: [Circuit]
+
     @ScaledMetric(relativeTo: .headline) private var timeColumnWidth: CGFloat = 82
 
     @StateObject private var stewardRouter = StewardNotificationRouter.shared
@@ -19,6 +21,7 @@ struct ContentView: View {
     @State private var showingSchedulePicker = false
     @State private var eventToEdit: ScheduleEvent?
     @State private var championshipToOpen: Championship?
+    @State private var showingReleaseHistory = false
 
     var body: some View {
         NavigationStack {
@@ -58,6 +61,7 @@ struct ContentView: View {
                 AddChampionshipView { championshipToOpen = $0 }
             }
             .navigationDestination(item: $championshipToOpen) { ChampionshipDetailView(championship: $0) }
+            .navigationDestination(isPresented: $showingReleaseHistory) { ReleaseHistoryView() }
             .sheet(isPresented: $showingStagePicker) {
                 QuickStagePickerView()
             }
@@ -99,8 +103,10 @@ struct ContentView: View {
 
                 // MARK: - Сегодня
 
-                ForEach(SchedulePresentation.todayStages(stages, now: now).filter { $0.isInterested }) { stage in
-                    Section {
+                Section("Сегодня") {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(SchedulePresentation.todayStages(stages, now: now)) { stage in
+                            VStack(alignment: .leading, spacing: 0) {
 
                         // MARK: Информация об этапе
 
@@ -214,115 +220,28 @@ struct ContentView: View {
                                 now: now
                             )
 
-                        if events.isEmpty {
-
-                            Text(
-                                stage.myRole == nil
-                                    ? "На сегодня событий нет"
-                                    : "Для выбранной роли событий на сегодня нет"
-                            )
-                            .foregroundStyle(
-                                .secondary
-                            )
-
-                        } else {
-
-                            let visible =
-                                visibleEvents(
-                                    events: events,
-                                    now: now
-                                )
-
-                            let current =
-                                currentEvent(
-                                    events: events,
-                                    now: now
-                                )
-
-                            let next =
-                                nextEvent(
-                                    events: events,
-                                    now: now
-                                )
-
-                            ForEach(visible) { event in
-
-                                let eventIsCurrent =
-                                    event === current
-
-                                let eventIsNext =
-                                    event === next
-
-                                if eventIsCurrent {
-
-                                    // Текущее событие можно открыть
-                                    // прямо с главного экрана.
-
-                                    Button {
-                                        eventToEdit =
-                                            event
-                                    } label: {
-                                        eventRow(
-                                            event,
-                                            now: now,
-                                            isCurrent: true,
-                                            isNext: false
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-
+                        let current = currentEvent(events: events, now: now)
+                        let next = nextEvent(events: events, now: now)
+                        if let selected = current ?? next {
+                            HStack(spacing: 9) {
+                                if current != nil {
+                                    Circle().fill(.green).frame(width: 8, height: 8)
+                                    Text("Сейчас").foregroundStyle(.green)
                                 } else {
-
-                                    eventRow(
-                                        event,
-                                        now: now,
-                                        isCurrent: false,
-                                        isNext:
-                                            eventIsNext
-                                    )
+                                    Text("Далее").foregroundStyle(.secondary)
                                 }
+                                Text(selected.title).lineLimit(1)
+                                Spacer(minLength: 0)
+                                Text(displayTime(selected.plannedStart))
+                                    .monospacedDigit().foregroundStyle(.secondary)
                             }
-
-                            if visible.count <
-                                events.count {
-
-                                NavigationLink {
-                                    StageDetailView(
-                                        stage: stage
-                                    )
-                                } label: {
-                                    HStack {
-                                        Spacer()
-
-                                        Text(
-                                            "Показать всё расписание"
-                                        )
-                                        .font(.footnote)
-                                        .foregroundStyle(
-                                            .secondary
-                                        )
-
-                                        Spacer()
-                                    }
-                                }
-                            }
+                            .font(.subheadline)
+                            .padding(.vertical, 9)
                         }
 
-                    } header: {
-                        Text("Сегодня")
-                    }
-                }
-
-                let otherStages = SchedulePresentation.todayStages(stages, now: now).filter { !$0.isInterested }
-                if !otherStages.isEmpty {
-                    Section("Сегодня · другие соревнования") {
-                        ForEach(otherStages) { stage in
-                            NavigationLink { StageDetailView(stage: stage) } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("\(stage.season?.championship?.name ?? "") · \(stage.name)")
-                                    Text("\(stage.participationTitle) · \(stage.circuit?.shortName ?? "")")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
+                            }
+                            if stage.persistentModelID != SchedulePresentation.todayStages(stages, now: now).last?.persistentModelID {
+                                Divider().padding(.vertical, 7)
                             }
                         }
                     }
@@ -380,8 +299,30 @@ struct ContentView: View {
                     }
                     NavigationLink("Все серии · поиск") { ChampionshipCatalogView() }
                 }
-
-                Section("Управление") {
+                Section("Автодромы") {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                        ForEach(circuits.prefix(6)) { circuit in
+                            NavigationLink {
+                                CircuitDetailView(circuit: circuit)
+                            } label: {
+                                VStack(spacing: 8) {
+                                    CatalogLogo(data: circuit.logoData, symbol: "road.lanes")
+                                        .frame(height: 65)
+                                    Text(circuit.name)
+                                        .font(.subheadline.weight(.semibold))
+                                        .multilineTextAlignment(.center)
+                                        .foregroundStyle(.primary)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 112)
+                                .padding(8)
+                                .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                    NavigationLink("Все автодромы") { CircuitListView() }
+                }
+                Section {
                     NavigationLink { ReferenceDataView() } label: {
                         Label("Редактировать справочники", systemImage: "list.bullet.rectangle")
                     }
@@ -390,15 +331,16 @@ struct ContentView: View {
                     }
                 }
 
-            NavigationLink {
-                ReleaseHistoryView()
+            Button {
+                showingReleaseHistory = true
             } label: {
                 Text("Версия \(ReleaseHistory.currentVersion) (\(ReleaseHistory.currentBuild))")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 2)
             }
+            .buttonStyle(.plain)
             .listRowBackground(Color.clear)
             }
         }

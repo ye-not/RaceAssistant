@@ -12,12 +12,17 @@ struct CircuitListView: View {
     @State private var showingAddCircuit = false
 
     @State private var search = ""
+    @State private var onlyWithStages = false
     private var visible: [Circuit] {
-        circuits.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) || $0.shortName.localizedCaseInsensitiveContains(search) }
+        circuits.filter { circuit in
+            (!onlyWithStages || stages.contains(where: { $0.circuit?.persistentModelID == circuit.persistentModelID })) &&
+            (search.isEmpty || circuit.name.localizedCaseInsensitiveContains(search) || circuit.shortName.localizedCaseInsensitiveContains(search) || circuit.city.localizedCaseInsensitiveContains(search))
+        }
     }
 
     var body: some View {
         List {
+            Toggle("Показать только автодромы с соревнованиями", isOn: $onlyWithStages)
             if circuits.isEmpty {
                 ContentUnavailableView(
                     "Нет автодромов",
@@ -34,9 +39,12 @@ struct CircuitListView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(circuit.name)
                             .font(.headline)
+                        let upcoming = stages.filter { $0.circuit?.persistentModelID == circuit.persistentModelID && $0.endDate >= Date() }
+                        if !upcoming.isEmpty {
+                            Text("Ближайший этап: \(upcoming.sorted { $0.startDate < $1.startDate }.first!.name) · \(upcoming.sorted { $0.startDate < $1.startDate }.first!.startDate.formatted(date: .abbreviated, time: .omitted))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
 
-                        let length = circuit.defaultConfiguration?.lengthMeters ?? circuit.lengthMeters
-                        if let length { Text(String(format: "%.3f км", length / 1000)).font(.subheadline).foregroundStyle(.secondary) }
                         if !circuit.city.isEmpty || !circuit.country.isEmpty {
                             Text(locationText(for: circuit))
                                 .font(.subheadline)

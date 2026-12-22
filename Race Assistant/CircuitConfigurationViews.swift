@@ -57,7 +57,8 @@ struct CircuitDetailView: View {
     var body: some View {
         List {
             CircuitInformationSection(circuit: circuit)
-            configurationsSection
+            upcomingStagesSection
+            if sortedConfigurations.count > 1 { configurationsSection }
             addConfigurationSection
         }
         .navigationTitle(circuit.shortName.isEmpty ? circuit.name : circuit.shortName)
@@ -71,6 +72,45 @@ struct CircuitDetailView: View {
         .alert("Не удалось сохранить", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK") { errorMessage = nil }
         } message: { Text(errorMessage ?? "") }
+    }
+
+    private var upcomingCircuitStages: [Stage] {
+        stages.filter { $0.circuit?.persistentModelID == circuit.persistentModelID && $0.endDate >= Date() }
+            .sorted { $0.startDate < $1.startDate }
+    }
+
+    private var upcomingStagesSection: some View {
+        Section("Предстоящие соревнования") {
+            if upcomingCircuitStages.isEmpty {
+                Text("Предстоящих этапов нет").foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(upcomingCircuitStages.prefix(5)), id: \.persistentModelID) { stage in
+                    NavigationLink { StageDetailView(stage: stage) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(stage.name)
+                            Text("\(stage.season?.championship?.name ?? "Без серии") · \(stage.startDate.formatted(date: .abbreviated, time: .omitted))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                if upcomingCircuitStages.count > 5 {
+                    NavigationLink("Все соревнования") {
+                        List {
+                            ForEach(upcomingCircuitStages, id: \.persistentModelID) { stage in
+                                NavigationLink { StageDetailView(stage: stage) } label: {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(stage.name)
+                                        Text(stage.startDate.formatted(date: .abbreviated, time: .omitted))
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                        .navigationTitle("Соревнования")
+                    }
+                }
+            }
+        }
     }
 
     private var sortedConfigurations: [CircuitConfiguration] {

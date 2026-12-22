@@ -46,7 +46,7 @@ struct StageParticipationSection: View {
 
     private var classes: [RaceClass] {
         let available = stage.scheduleEvents.flatMap { $0.eventClasses.compactMap(\.raceClass) }
-            + (stage.season?.championship?.raceClasses ?? []) + stage.participationClasses
+            + stage.participationClasses
         var unique: [RaceClass] = []
         for value in available where !unique.contains(where: { $0 === value }) { unique.append(value) }
         return unique.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -68,12 +68,8 @@ struct StageParticipationSection: View {
                     }
                 }
             }
-            if stage.participation == .spectator {
-                Toggle("Уведомлять о начале заездов", isOn: $spectatorRaceStartEnabled)
-                    .onChange(of: spectatorRaceStartEnabled) { _, _ in
-                        Task { await NotificationManager.shared.rescheduleNotifications(for: stage) }
-                    }
-                Text("Уведомление в запланированное время старта. Без выбранных классов — все гонки этапа.")
+            if stage.isInterested {
+                Text("Уведомления о начале гонок и квалификаций включены для отслеживаемых событий. Предварительные напоминания настраиваются отдельно.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if stage.participation == .athlete || stage.participation == .spectator {

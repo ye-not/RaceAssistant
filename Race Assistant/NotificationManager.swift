@@ -348,24 +348,34 @@ final class NotificationManager: NSObject {
         }
     }
 
-    // MARK: - Spectator race start
+    // MARK: - Start of subscribed sporting activities
 
     @MainActor
     private func spectatorStartEnabledForStage(_ stage: Stage) -> Bool {
-        stage.participation == .spectator &&
-        UserDefaults.standard.object(forKey: "spectatorRaceStartEnabled") as? Bool != false
+        stage.isInterested
     }
 
     @MainActor
     private func spectatorStartEnabled(for event: ScheduleEvent, stage: Stage?) -> Bool {
-        guard let stage, spectatorStartEnabledForStage(stage), event.isRace,
-              event.status == "scheduled" else { return false }
-        let chosen = stage.participationClasses
-        if chosen.isEmpty { return true }
-        return event.eventClasses.contains { link in
-            guard let raceClass = link.raceClass else { return false }
-            return chosen.contains { $0 === raceClass }
+        guard let stage, stage.isInterested, event.status == "scheduled" else { return false }
+        let title = event.title.lowercased()
+        guard event.isRace || title.contains("квалификац") || title.contains("qualif") else { return false }
+
+        if stage.participation == .official, let role = stage.myRole {
+            let hasAssignedEvents = stage.scheduleEvents.contains {
+                $0.eventRoles.contains { $0.role === role }
+            }
+            if hasAssignedEvents { return SchedulePresentation.watchRelevant(event, role: role) }
         }
+        if stage.participation == .spectator || stage.participation == .athlete {
+            let chosen = stage.participationClasses
+            if chosen.isEmpty { return true }
+            return event.eventClasses.contains { link in
+                guard let raceClass = link.raceClass else { return false }
+                return chosen.contains { $0 === raceClass }
+            }
+        }
+        return true
     }
 
     // MARK: - Remove

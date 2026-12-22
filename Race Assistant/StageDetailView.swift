@@ -328,6 +328,7 @@ struct StageDetailView: View {
                         }
                     }
                 }
+                RaceWeekendSection(stage: stage)
             }
         }
         .navigationTitle(stage.name)

@@ -22,6 +22,10 @@ struct ReferenceDataView: View {
                     Label("Автодромы", systemImage: "road.lanes")
                 }
 
+                NavigationLink { RaceWeekendManagementView() } label: {
+                    Label("Гоночные уик-энды", systemImage: "calendar")
+                }
+
                 NavigationLink {
                     RoleListView()
                 } label: {

@@ -21,7 +21,14 @@ struct ChampionshipTiles: View {
                     VStack(spacing: 8) {
                         CatalogLogo(data: championship.logoData, symbol: "flag.checkered").frame(height: 65)
                         Text(championship.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center).foregroundStyle(.primary)
-                        if championship.isFollowed { Label("Интересуюсь", systemImage: "star.fill").font(.caption2).foregroundStyle(.orange) }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if championship.isFollowed {
+                            Image(systemName: "star.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.orange)
+                                .padding(7)
+                        }
                     }
                     .frame(maxWidth: .infinity, minHeight: 112).padding(8)
                     .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
@@ -35,10 +42,14 @@ struct ChampionshipTiles: View {
 struct ChampionshipCatalogView: View {
     @Query(sort: \Championship.name) private var championships: [Championship]
     @State private var search = ""
+    @State private var onlyFollowed = false
     @State private var selectedChampionship: Championship?
     var body: some View {
         ScrollView {
-            ChampionshipTiles(championships: championships.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }) { championship in
+            Toggle("Только избранные серии", isOn: $onlyFollowed).padding(.horizontal)
+            ChampionshipTiles(championships: championships.filter {
+                (!onlyFollowed || $0.isFollowed) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search))
+            }) { championship in
                 guard selectedChampionship == nil else { return }
                 selectedChampionship = championship
             }.padding()

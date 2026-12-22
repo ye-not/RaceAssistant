@@ -32,9 +32,13 @@ enum SchedulePresentation {
     static func relevant(_ event: ScheduleEvent, stage: Stage) -> Bool {
         switch stage.participation {
         case .official:
-            guard stage.myRole != nil else { return false }
-            return watchRelevant(event, role: stage.myRole)
+            guard let role = stage.myRole else { return true }
+            let assigned = stage.scheduleEvents.contains { candidate in
+                candidate.eventRoles.contains { $0.role === role }
+            }
+            return !assigned || watchRelevant(event, role: role)
         case .athlete:
+            if stage.participationClasses.isEmpty { return true }
             return event.eventClasses.contains { link in
                 guard let value = link.raceClass else { return false }
                 return stage.participationClasses.contains { $0 === value }
@@ -82,6 +86,9 @@ enum SchedulePresentation {
              today <= calendar.startOfDay(for: $0.endDate)) ||
             $0.scheduleEvents.contains { calendar.isDate($0.plannedStart, inSameDayAs: now) })
         }.sorted {
+            let lhsWorking = $0.participation == .official && $0.myRole != nil
+            let rhsWorking = $1.participation == .official && $1.myRole != nil
+            if lhsWorking != rhsWorking { return lhsWorking }
             if $0.isInterested != $1.isInterested { return $0.isInterested }
             let lhs = distance($0, now: now), rhs = distance($1, now: now)
             if lhs != rhs { return lhs < rhs }
