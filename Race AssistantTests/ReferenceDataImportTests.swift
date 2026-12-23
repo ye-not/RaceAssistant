@@ -1,0 +1,156 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import Race_Assistant
+
+@MainActor
+struct ReferenceDataImportTests {
+    private func container(at url: URL? = nil) throws -> ModelContainer {
+        let schema = Schema([Championship.self, Season.self, Stage.self, RaceWeekend.self,
+            ScheduleEvent.self, Circuit.self, CircuitConfiguration.self, Role.self, RaceClass.self,
+            EventRole.self, EventClass.self, SafetyCarPeriod.self, RaceInterruption.self,
+            StewardIncident.self, StewardIncidentTask.self])
+        let config = url.map { ModelConfiguration(schema: schema, url: $0, cloudKitDatabase: .none) }
+            ?? ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        return try ModelContainer(for: schema, configurations: [config])
+    }
+
+    @Test func freshSeedAndRepeatedInitialization() throws {
+        let key = "RaceAssistantSeedImportVersion"
+        let original = UserDefaults.standard.integer(forKey: key)
+        let suite = "SeedTests-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let url = directory.appendingPathComponent("test.store")
+        // Compare serialized identities across independent store coordinators.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        var circuits = Set<Data>()
+        var links = [Data: Data]()
+        var configurationID: UUID?
+        for pass in 1...3 {
+            let store = try container(at: url)
+            let context = store.mainContext
+            #expect(defaults.integer(forKey: key) == (pass == 1 ? 0 : 4))
+            DefaultReferenceData.seedIfNeeded(modelContext: context)
+            SeedDataImporter.importIfNeeded(modelContext: context, defaults: defaults)
+            SeedDataImporter.repairBundledStageLinks(modelContext: context)
+            SeedDataImporter.fillEmptyBundledSchedules(modelContext: context)
+            if pass == 1 {
+                let custom = Circuit(name: "Synthetic")
+                context.insert(custom)
+                let config = CircuitConfiguration(name: "Route", lengthMeters: 1500, circuit: custom)
+                context.insert(config)
+                try context.save()
+                configurationID = config.configurationID
+            }
+            let tracks = try context.fetch(FetchDescriptor<Circuit>())
+            let stages = try context.fetch(FetchDescriptor<Stage>())
+            let ids = Set(try tracks.map { try encoder.encode($0.persistentModelID) })
+            let currentLinks = Dictionary(uniqueKeysWithValues: try stages.compactMap { stage in
+                try stage.circuit.map { (try encoder.encode(stage.persistentModelID), try encoder.encode($0.persistentModelID)) }
+            })
+            let aliases = tracks.map(\.name).filter { ["KazanRing", "NRing"].contains($0) }
+            let rec = stages.filter { $0.season?.championship?.name == "REC" && $0.name == "4h" }
+                .sorted { $0.startDate < $1.startDate }
+            print("Seed pass \(pass): circuits \(tracks.count), aliases \(aliases), stages \(stages.count), REC \(rec.count)")
+            #expect(tracks.count == 35)
+            #expect(aliases.isEmpty)
+            #expect(tracks.filter { ["KazanRing Canyon", "NRing Circuit"].contains($0.name) }.count == 2)
+            #expect(tracks.first { $0.name == "Synthetic" }?.configurations.first?.configurationID == configurationID)
+            #expect(stages.count == 58)
+            #expect(currentLinks.count == stages.count)
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "yyyy-MM-dd"
+            #expect(rec.map { formatter.string(from: $0.startDate) } == ["2026-05-30", "2026-06-27", "2026-07-10", "2026-08-01"])
+            #expect(rec.compactMap { $0.circuit?.name } == ["Moscow Raceway", "Moscow Raceway", "Igora Drive", "Moscow Raceway"])
+            if pass == 1 {
+                circuits = ids
+                links = currentLinks
+            } else {
+                #expect(circuits == ids)
+                #expect(links == currentLinks)
+            }
+            #expect(defaults.integer(forKey: key) == 4)
+            #expect(UserDefaults.standard.integer(forKey: key) == original)
+        }
+    }
+
+    private func fixture(_ context: ModelContext) throws -> Stage {
+        let series = Championship(name: "Synthetic")
+        let season = Season(year: 2026, championship: series)
+        let stage = Stage(name: "Test", startDate: .now, endDate: .now, season: season)
+        context.insert(series)
+        context.insert(season)
+        context.insert(stage)
+        stage.scheduleTimeZoneIdentifier = "UTC"
+        try context.save()
+        return stage
+    }
+
+    private func reload(_ context: ModelContext, _ stage: Stage, data: Data? = nil) throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let json = try data ?? SeedDataImporter.exportCurrentJSON(modelContext: context, stage: stage)
+        try json.write(to: url)
+        _ = try SeedDataImporter.importExternalJSON(from: url, modelContext: context, expectedStage: stage, updateReminders: false)
+    }
+
+    @Test func noRepairOfAmbiguousOrDeletedSeedStages() throws {
+        let suite = "ExistingSeed-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = try container()
+        let context = store.mainContext
+        let series = Championship(name: "REC")
+        let season = Season(year: 2026, championship: series)
+        let custom = Date(timeIntervalSince1970: 1_800_000_000)
+        let stage = Stage(name: "4h", startDate: custom, endDate: custom, season: season)
+        context.insert(series)
+        context.insert(season)
+        context.insert(stage)
+        try context.save()
+        SeedDataImporter.importIfNeeded(modelContext: context, defaults: defaults)
+        SeedDataImporter.repairBundledStageLinks(modelContext: context)
+        #expect(season.stages.filter { $0.name == "4h" }.count == 1)
+        #expect(stage.startDate == custom)
+        #expect(stage.circuit == nil)
+        context.delete(stage)
+        try context.save()
+        SeedDataImporter.importIfNeeded(modelContext: context, defaults: defaults)
+        SeedDataImporter.fillEmptyBundledSchedules(modelContext: context)
+        #expect(!season.stages.contains { $0.name == "4h" })
+    }
+
+    @Test func ambiguousScheduleIsRejectedBeforeReplacement() throws {
+        let store = try container()
+        let context = store.mainContext
+        let stage = try fixture(context)
+        let event = ScheduleEvent(title: "Keep", plannedStart: .now, plannedDuration: 10, stage: stage)
+        context.insert(event)
+        try context.save()
+        let data = try SeedDataImporter.exportCurrentJSON(modelContext: context, stage: stage)
+        let series = try #require(stage.season?.championship)
+        let other = Season(name: "Other", declaredStartYear: 2026, championship: series)
+        context.insert(other)
+        let duplicate = Stage(name: stage.name, startDate: .now, endDate: .now, season: other)
+        context.insert(duplicate)
+        try context.save()
+        #expect(throws: Error.self) { try reload(context, stage, data: data) }
+        #expect(stage.scheduleEvents.first === event)
+        #expect(duplicate.scheduleEvents.isEmpty)
+        duplicate.season = stage.season
+        other.year = 2027
+        try context.save()
+        #expect(throws: Error.self) { try reload(context, stage, data: data) }
+        #expect(stage.scheduleEvents.first === event)
+        #expect(duplicate.scheduleEvents.isEmpty)
+    }
+
+}

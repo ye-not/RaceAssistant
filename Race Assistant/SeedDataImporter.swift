@@ -16,14 +16,15 @@ enum SeedDataImporter {
     // MARK: - Public
 
     static func importIfNeeded(
-        modelContext: ModelContext
+        modelContext: ModelContext,
+        defaults: UserDefaults = .standard
     ) {
         guard let seed = loadSeed() else {
             return
         }
 
         let importedVersion =
-            UserDefaults.standard.integer(
+            defaults.integer(
                 forKey: importVersionKey
             )
 
@@ -42,7 +43,7 @@ enum SeedDataImporter {
 
             try modelContext.save()
 
-            UserDefaults.standard.set(
+            defaults.set(
                 seed.schemaVersion,
                 forKey: importVersionKey
             )
@@ -107,8 +108,16 @@ enum SeedDataImporter {
                 guard let championship = championships.first(where: { normalized($0.name) == normalized(series.name) }) else { continue }
                 for sourceSeason in series.seasons {
                     guard let season = championship.seasons.first(where: { $0.displayName == sourceSeason.resolvedName }) else { continue }
+                    let groups = Dictionary(grouping: sourceSeason.stages) { normalized($0.name) }
                     for item in sourceSeason.stages {
-                        guard let stage = season.stages.first(where: { normalized($0.name) == normalized(item.name) }), stage.circuit == nil else { continue }
+                        let key = normalized(item.name)
+                        var candidates = season.stages.filter { normalized($0.name) == key }
+                        if let group = groups[key], group.count > 1 {
+                            let start = try parseDate(item.startDate)
+                            let end = try parseDate(item.endDate)
+                            candidates = candidates.filter { $0.startDate == start && $0.endDate == end }
+                        }
+                        guard candidates.count == 1, let stage = candidates.first, stage.circuit == nil else { continue }
                         if try findCircuit(name: item.circuitName, modelContext: modelContext) == nil,
                            let reference = seed.referenceData.circuits.first(where: { normalized($0.name) == normalized(item.circuitName) }) {
                             try importCircuits([reference], modelContext: modelContext)
@@ -494,6 +503,7 @@ enum SeedDataImporter {
             for seasonItem in
                 seriesItem.seasons {
 
+                let previousSeasons = championship.seasons
                 let season =
                     try findOrCreateSeason(
                         item: seasonItem,
@@ -501,9 +511,17 @@ enum SeedDataImporter {
                         modelContext: modelContext
                     )
 
-                for stageItem in
-                    seasonItem.stages {
-
+                // Distinguish repeated names in the input without backfilling an
+                // existing group whose dates or membership a user may have edited.
+                let groups = Dictionary(grouping: seasonItem.stages) { normalized($0.name) }
+                let insertingSeason = !previousSeasons.contains { $0 === season }
+                for stageItem in seasonItem.stages {
+                    let key = normalized(stageItem.name)
+                    if let group = groups[key], group.count > 1 {
+                        guard insertingSeason else { continue }
+                        try insertStage(item: stageItem, season: season, modelContext: modelContext)
+                        continue
+                    }
                     try findOrCreateStage(
                         item:
                             stageItem,
@@ -658,10 +676,14 @@ enum SeedDataImporter {
             return existing
         }
 
-        let startDate =
-            try parseDate(
-                item.startDate
-            )
+        return try insertStage(item: item, season: season, modelContext: modelContext)
+    }
+
+    @discardableResult
+    private static func insertStage(
+        item: SeedStage, season: Season, modelContext: ModelContext
+    ) throws -> Stage {
+        let startDate = try parseDate(item.startDate)
 
         let endDate =
             try parseDate(
@@ -997,7 +1019,7 @@ enum SeedDataImporter {
             return nil
         }
 
-        let season = championship.seasons.first { candidate in
+        let seasons = championship.seasons.filter { candidate in
             if let seasonName,
                normalized(candidate.displayName) == normalized(seasonName) {
                 return true
@@ -1010,16 +1032,16 @@ enum SeedDataImporter {
             return false
         }
 
-        guard let season else {
-            return nil
+        guard seasons.count <= 1 else {
+            throw ExternalScheduleError.invalidSchedule("Неоднозначный сезон для «\(stageName)». Импорт отменён.")
         }
+        guard let season = seasons.first else { return nil }
 
-        return season.stages.first(
-            where: {
-                normalized($0.name) ==
-                normalized(stageName)
-            }
-        )
+        let matches = season.stages.filter { normalized($0.name) == normalized(stageName) }
+        guard matches.count <= 1 else {
+            throw ExternalScheduleError.invalidSchedule("Несколько этапов с названием «\(stageName)». Импорт отменён.")
+        }
+        return matches.first
     }
 
     // MARK: - Find Circuit
