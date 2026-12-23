@@ -803,14 +803,22 @@ enum SeedDataImporter {
                         timeZoneIdentifier: schedule.timeZoneIdentifier
                     )
 
-                let calculatedDuration =
-                    max(
-                        0,
-                        Int(
-                            plannedEnd
-                                .timeIntervalSince(plannedStart) / 60
-                        )
-                    )
+                let calculatedDuration: Int
+                if plannedEnd < plannedStart || (plannedEnd == plannedStart && item.durationMinutes > 0) {
+                    // The legacy format carries only a clock time for the end.
+                    // Accept rollover only when the elapsed minutes confirm it.
+                    var calendar = Calendar(identifier: .gregorian)
+                    calendar.timeZone = schedule.timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? .current
+                    let end = plannedStart.addingTimeInterval(Double(item.durationMinutes) * 60)
+                    let clock: Set<Calendar.Component> = [.hour, .minute, .second]
+                    guard item.durationMinutes > 0,
+                          calendar.dateComponents(clock, from: end) == calendar.dateComponents(clock, from: plannedEnd) else {
+                        throw ExternalScheduleError.invalidSchedule("Неоднозначное время окончания: \(item.title)")
+                    }
+                    calculatedDuration = item.durationMinutes
+                } else {
+                    calculatedDuration = Int(plannedEnd.timeIntervalSince(plannedStart) / 60)
+                }
 
                 plannedDuration = calculatedDuration
 
@@ -1421,7 +1429,10 @@ extension SeedDataImporter {
             }
             var protected: [(ScheduleEvent, Int)] = []
             var usedIndexes = Set<Int>()
-            for old in stage.scheduleEvents where old.circuitConfiguration != nil || storedSC.contains(where: { $0.scheduleEvent === old }) {
+            for old in stage.scheduleEvents {
+                let hasFact = old.actualStart != nil || old.actualDuration != nil || old.status != "scheduled"
+                let hasRaceData = old.circuitConfiguration != nil || storedSC.contains { $0.scheduleEvent === old }
+                guard hasFact || hasRaceData else { continue }
                 let candidates = schedule.events.indices.filter { index in
                     let item = schedule.events[index]
                     guard item.isRace == old.isRace,
@@ -1430,10 +1441,12 @@ extension SeedDataImporter {
                         Set(item.classShortNames) == Set(old.eventClasses.compactMap { $0.raceClass?.shortName })
                 }
                 let exact = candidates.filter { abs(starts[$0].timeIntervalSince(old.plannedStart)) < 1 }
-                let matches = exact.isEmpty ? candidates : exact
+                // Without a stable external ID a shifted row cannot safely inherit
+                // the recorded result of an otherwise unprotected session.
+                let matches = exact.isEmpty && hasRaceData ? candidates : exact
                 guard matches.count == 1, let index = matches.first, usedIndexes.insert(index).inserted else {
                     throw ExternalScheduleError.invalidSchedule(
-                        "Гонка с локальными данными (SC / конфигурация) не найдена однозначно в новом расписании: \(old.title). Импорт отменён, записи сохранены.")
+                        "Сессия с локальными данными (факт / SC / конфигурация) не найдена однозначно в новом расписании: \(old.title). Импорт отменён, записи сохранены.")
                 }
                 protected.append((old, index))
             }
@@ -1551,7 +1564,8 @@ extension SeedDataImporter {
                         else { object["groupID"] = NSNull() }
 
                         if event.plannedDuration > 0,
-                           let end = Calendar.current.date(byAdding: .minute, value: event.plannedDuration, to: event.plannedStart) {
+                           let end = Calendar.current.date(byAdding: .minute, value: event.plannedDuration, to: event.plannedStart),
+                           dateFormatter.string(from: end) == dateFormatter.string(from: event.plannedStart) {
                             object["endTime"] = cleanTime(end)
                         } else {
                             object["endTime"] = NSNull()

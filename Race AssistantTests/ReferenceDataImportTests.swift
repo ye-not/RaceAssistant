@@ -153,4 +153,101 @@ struct ReferenceDataImportTests {
         #expect(duplicate.scheduleEvents.isEmpty)
     }
 
+    @Test func ordinaryFactsAndProfessionalRecordsSurvive() throws {
+        let store = try container()
+        let context = store.mainContext
+        let stage = try fixture(context)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let event = ScheduleEvent(title: "Practice", plannedStart: start, plannedDuration: 20, stage: stage)
+        event.actualStart = start.addingTimeInterval(30)
+        event.actualDuration = 19
+        event.status = "finished"
+        let id = event.notificationID
+        let race = ScheduleEvent(title: "Race", plannedStart: start.addingTimeInterval(3600), plannedDuration: 60, stage: stage, isRace: true)
+        let period = SafetyCarPeriod(startedAt: race.plannedStart, lapCount: 3, notes: "Synthetic", scheduleEvent: race)
+        period.circuitLengthMetersSnapshot = 2300
+        let incident = StewardIncident(title: "Test", occurredAt: start, stage: stage)
+        incident.verdict = "Review"
+        let task = StewardIncidentTask(title: "Check", incident: incident)
+        task.dueAt = start
+        context.insert(event)
+        context.insert(race)
+        context.insert(period)
+        context.insert(incident)
+        context.insert(task)
+        try context.save()
+        try reload(context, stage)
+        let saved = try #require(stage.scheduleEvents.first { $0.title == "Practice" })
+        #expect(saved.notificationID == id)
+        #expect(saved.status == "finished")
+        #expect(saved.actualStart == start.addingTimeInterval(30))
+        #expect(saved.actualDuration == 19)
+        let read = ModelContext(store)
+        let sc = try #require(read.fetch(FetchDescriptor<SafetyCarPeriod>()).first)
+        #expect(sc.lapCount == 3 && sc.circuitLengthMetersSnapshot == 2300)
+        #expect(sc.scheduleEvent?.title == "Race")
+        let savedTask = try #require(read.fetch(FetchDescriptor<StewardIncidentTask>()).first)
+        #expect(savedTask.dueAt == start)
+        #expect(savedTask.incident?.verdict == "Review")
+        #expect(savedTask.incident?.stage?.persistentModelID == stage.persistentModelID)
+    }
+
+    @Test func midnightRoundTrip() throws {
+        let store = try container()
+        let context = store.mainContext
+        let stage = try fixture(context)
+        let start = try #require(ISO8601DateFormatter().date(from: "2026-12-31T23:30:00Z"))
+        context.insert(ScheduleEvent(title: "Night", plannedStart: start, plannedDuration: 90, stage: stage))
+        try context.save()
+        try reload(context, stage)
+        let saved = try #require(stage.scheduleEvents.first)
+        #expect(saved.plannedStart == start)
+        #expect(saved.plannedDuration == 90)
+    }
+
+    @Test func legacyOvernightAndContradictoryEnd() throws {
+        let store = try container()
+        let context = store.mainContext
+        let stage = try fixture(context)
+        let start = try #require(ISO8601DateFormatter().date(from: "2026-03-28T22:30:00Z"))
+        stage.scheduleTimeZoneIdentifier = "Europe/Berlin"
+        context.insert(ScheduleEvent(title: "Night", plannedStart: start, plannedDuration: 210, stage: stage))
+        try context.save()
+        let bytes = try SeedDataImporter.exportCurrentJSON(modelContext: context, stage: stage)
+        var object = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        var schedules = try #require(object["scheduleImports"] as? [[String: Any]])
+        var events = try #require(schedules[0]["events"] as? [[String: Any]])
+        #expect(events[0]["endTime"] is NSNull)
+        // 23:30 CET + 210 minutes is 04:00 CEST on the next day.
+        events[0]["endTime"] = "04:00"
+        schedules[0]["events"] = events
+        object["scheduleImports"] = schedules
+        try reload(context, stage, data: JSONSerialization.data(withJSONObject: object))
+        let event = try #require(stage.scheduleEvents.first)
+        #expect(event.plannedDuration == 210)
+        let id = event.notificationID
+        events[0]["endTime"] = "05:00"
+        schedules[0]["events"] = events
+        object["scheduleImports"] = schedules
+        let invalid = try JSONSerialization.data(withJSONObject: object)
+        #expect(throws: Error.self) { try reload(context, stage, data: invalid) }
+        let stored = try ModelContext(store).fetch(FetchDescriptor<ScheduleEvent>())
+        #expect(stored.count == 1)
+        #expect(stored.first?.notificationID == id)
+        #expect(stored.first?.plannedDuration == 210)
+    }
+
+    @Test func missingFactMatchDoesNotDeleteLocalData() throws {
+        let store = try container()
+        let context = store.mainContext
+        let stage = try fixture(context)
+        let data = try SeedDataImporter.exportCurrentJSON(modelContext: context, stage: stage)
+        let event = ScheduleEvent(title: "Manual", plannedStart: .now, plannedDuration: 10, stage: stage)
+        event.actualDuration = 8
+        context.insert(event)
+        try context.save()
+        #expect(throws: Error.self) { try reload(context, stage, data: data) }
+        #expect(stage.scheduleEvents.first === event)
+        #expect(event.actualDuration == 8)
+    }
 }
