@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:16-alpine
+    network_mode: none
+    command: ["postgres", "-c", "listen_addresses="]
+    environment:
+      POSTGRES_DB: ra_backend
+      POSTGRES_USER: ra_test
+      POSTGRES_PASSWORD: ${RA_DB_PASSWORD:?Generate an ephemeral test password}
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - socket:/var/run/postgresql
+    healthcheck:
+      # Ignore the temporary server used by the image during initialization.
+      test:
+        - CMD-SHELL
+        - >-
+          test "$$(head -n 1 "$$PGDATA/postmaster.pid")" = 1 &&
+          pg_isready -h /var/run/postgresql -U ra_test -d ra_backend
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  checks:
+    build: .
+    network_mode: none
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - socket:/var/run/postgresql:ro
+    environment:
+      RA_DB_SOCKET: /var/run/postgresql
+      RA_DB_PORT: "5432"
+      RA_DB_USER: ra_test
+      RA_DB_PASSWORD: ${RA_DB_PASSWORD:?Generate an ephemeral test password}
+    command:
+      - sh
+      - -ec
+      - |
+        python manage.py check
+        python manage.py makemigrations --check --dry-run
+        python manage.py migrate --noinput
+        python manage.py migrate --check
+        python manage.py test
+volumes:
+  socket: {}

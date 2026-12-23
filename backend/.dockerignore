@@ -1,0 +1,7 @@
+**
+!requirements.txt
+!manage.py
+!openapi.json
+!config/*.py
+!catalog/*.py
+!catalog/migrations/*.py
