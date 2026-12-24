@@ -220,6 +220,7 @@ final class NotificationManager: NSObject {
                 )
 
             } catch {
+                failedSchedules.insert(stageID)
                 print(
                     "Ошибка создания iPhone notification: \(error)"
                 )
@@ -230,6 +231,23 @@ final class NotificationManager: NSObject {
     @MainActor private var queuedStages: [PersistentIdentifier: Stage] = [:]
     @MainActor private var schedulingStages: Set<PersistentIdentifier> = []
 
+    @MainActor private var failedSchedules: Set<PersistentIdentifier> = []
+    @MainActor private var recoveryWaiters: [PersistentIdentifier: [CheckedContinuation<Bool, Never>]] = [:]
+
+    // A normal request can join a queued rebuild and return immediately. The
+    // persistent handoff journal must instead wait for the queue to drain.
+    @MainActor
+    func restoreFallback(for stage: Stage) async -> Bool {
+        let id = stage.persistentModelID
+        if schedulingStages.contains(id) {
+            queuedStages[id] = stage
+            return await withCheckedContinuation { waiter in
+                recoveryWaiters[id, default: []].append(waiter)
+            }
+        }
+        return await drainSchedule(for: stage)
+    }
+
     // MARK: - Reschedule Stage
 
     @MainActor
@@ -237,11 +255,24 @@ final class NotificationManager: NSObject {
         let id = stage.persistentModelID
         queuedStages[id] = stage
         guard !schedulingStages.contains(id) else { return }
+        _ = await drainSchedule(for: stage)
+    }
+
+    @MainActor
+    private func drainSchedule(for stage: Stage) async -> Bool {
+        let id = stage.persistentModelID
+        queuedStages[id] = stage
         schedulingStages.insert(id)
-        defer { schedulingStages.remove(id) }
         while let latest = queuedStages.removeValue(forKey: id) {
+            failedSchedules.remove(id)
             await rebuildNotifications(for: latest)
         }
+        schedulingStages.remove(id)
+        let success = failedSchedules.remove(id) == nil
+        for waiter in recoveryWaiters.removeValue(forKey: id) ?? [] {
+            waiter.resume(returning: success)
+        }
+        return success
     }
 
     @MainActor

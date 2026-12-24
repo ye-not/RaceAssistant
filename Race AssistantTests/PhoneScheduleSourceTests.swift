@@ -130,3 +130,25 @@ extension PhoneScheduleSourceTests {
         #expect(retry.sequence == sent.sequence + 1)
     }
 }
+
+extension PhoneScheduleSourceTests {
+    @Test func interruptedRecoveryRetainsPreviousAndNewDelegations() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let ledger = DelegatedReminders(defaults: defaults)
+        let old = UUID(), shared = UUID(), next = UUID()
+        ledger.retain([old, shared], token: "first")
+        let inFlight = ledger.entries
+        ledger.retain([shared, next], token: "second")
+        let reopened = try #require(UserDefaults(suiteName: suite))
+        let recovered = DelegatedReminders(defaults: reopened)
+        #expect(recovered.entries.count == 3)
+        recovered.complete(inFlight)
+        #expect(recovered.entries == [shared.uuidString: "second", next.uuidString: "second"])
+        recovered.complete(inFlight)
+        #expect(recovered.entries.count == 2)
+        recovered.complete(recovered.entries)
+        #expect(recovered.entries.isEmpty)
+    }
+}

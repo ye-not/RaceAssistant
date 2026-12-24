@@ -24,6 +24,35 @@ struct PhoneWatchDelivery {
     func awaits(_ token: String) -> Bool { !acknowledged && self.token == token }
 }
 
+// Keep each delegated event until a completed recovery of that same generation.
+// A later ACK may claim one of the same events during the asynchronous rebuild.
+@MainActor
+struct DelegatedReminders {
+    let defaults: UserDefaults
+    private let key = "raceassistant.phone.delegated.events.v2"
+
+    var entries: [String: String] {
+        if let stored = defaults.dictionary(forKey: key) as? [String: String] { return stored }
+        let legacy = Set(defaults.stringArray(forKey: key) ?? [])
+        return Dictionary(uniqueKeysWithValues: legacy.map { ($0, "legacy") })
+    }
+
+    func retain(_ events: Set<UUID>, token: String) {
+        var current = entries
+        for event in events { current[event.uuidString] = token }
+        defaults.set(current, forKey: key)
+    }
+
+    func complete(_ recovered: [String: String]) {
+        let remaining = entries.filter { recovered[$0.key] != $0.value }
+        if remaining.isEmpty {
+            defaults.removeObject(forKey: key)
+        } else {
+            defaults.set(remaining, forKey: key)
+        }
+    }
+}
+
 final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
     static let shared = PhoneWatchConnectivityManager()
 
@@ -53,7 +82,7 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
 
     private var delivery: PhoneWatchDelivery?
     private var retryTask: Task<Void, Never>?
-    private let delegatedKey = "raceassistant.phone.delegated.events.v2"
+    @MainActor private var delegated: DelegatedReminders { DelegatedReminders(defaults: .standard) }
 
     @MainActor
     private func resetDelivery() {
@@ -62,18 +91,21 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
         delivery = nil
         // The new snapshot may select a different stage or clear the Watch. Restore
         // the previously delegated stage too, even after a phone process restart.
-        let ids = Set((UserDefaults.standard.stringArray(forKey: delegatedKey) ?? []).compactMap(UUID.init(uuidString:)))
+        let snapshot = delegated.entries
+        let ids = Set(snapshot.keys.compactMap(UUID.init(uuidString:)))
         if !ids.isEmpty {
             do {
                 let stages = try AppModelContainer.shared.mainContext.fetch(FetchDescriptor<Stage>())
                 let previous = stages.filter { stage in
                     stage.scheduleEvents.contains { ids.contains($0.notificationID) }
                 }
-                UserDefaults.standard.removeObject(forKey: delegatedKey)
                 Task { @MainActor in
                     for stage in previous {
-                        await NotificationManager.shared.rescheduleNotifications(for: stage)
+                        guard !Task.isCancelled,
+                              await NotificationManager.shared.restoreFallback(for: stage) else { return }
                     }
+                    guard !Task.isCancelled else { return }
+                    self.delegated.complete(snapshot)
                 }
             } catch {
                 lastSyncError = "Не удалось восстановить резерв предыдущего этапа."
@@ -438,7 +470,7 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
         let missing = current.expected.subtracting(accepted).filter { $0.fireSecond > Date().timeIntervalSince1970 }
         lastSyncError = missing.isEmpty ? nil : "Watch не подтвердил напоминания: \(missing.count). Резерв iPhone сохранён."
         guard !accepted.isEmpty else { return }
-        UserDefaults.standard.set(Array(Set(accepted.map { $0.event.uuidString })), forKey: delegatedKey)
+        delegated.retain(Set(accepted.map(\.event)), token: token)
         let center = UNUserNotificationCenter.current()
         let requests = await center.pendingNotificationRequests()
         guard delivery?.token == token else { return }
