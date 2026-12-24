@@ -29,6 +29,7 @@ final class ScheduleEvent {
 
     // Стабильный ID для уведомлений
     var notificationID: UUID = UUID()
+    var officialSessionID: UUID?
 
     // Настройки напоминаний
     var remind10Minutes: Bool = true

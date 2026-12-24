@@ -337,3 +337,92 @@ extension ReferenceDataImportTests {
         #expect(defaults.integer(forKey: "RaceAssistantSeedImportVersion") == 0)
     }
 }
+
+extension ReferenceDataImportTests {
+    private func sample(_ version: Int, _ rows: [OfficialSchedule.Row]) -> OfficialSchedule {
+        OfficialSchedule(schemaVersion: 2, version: version,
+                         id: UUID(uuidString: "11111111-1111-4111-8111-111111111111")!,
+                         versionId: UUID(), series: "Series", stage: "Round", day: "2027-01-03", zone: "UTC", rows: rows)
+    }
+
+    @Test func stableRowsAndRollback() throws {
+        let store = try container()
+        let context = store.mainContext
+        let stage = try fixture(context)
+        let personal = ScheduleEvent(title: "Private", plannedStart: .now, plannedDuration: 5, stage: stage)
+        context.insert(personal)
+        try context.save()
+        let first = OfficialSchedule.Row(id: UUID(), title: "Race", start: "08:00:00", end: "08:15:00", next_day: false, minutes: 15)
+        let second = OfficialSchedule.Row(id: UUID(), title: "Race", start: "08:00:00", end: "08:15:00", next_day: false, minutes: 15)
+        let v1 = sample(1, [first, second])
+        try v1.apply(to: stage, context: context)
+        let repeated = try v1.apply(to: stage, context: context)
+        #expect(!repeated)
+        #expect(stage.scheduleEvents.count == 3)
+        let race = try #require(stage.scheduleEvents.first { $0.officialSessionID == first.id })
+        let removed = try #require(stage.scheduleEvents.first { $0.officialSessionID == second.id })
+        let id = race.notificationID
+        race.actualDuration = 10
+        let period = SafetyCarPeriod(startedAt: .now, lapCount: 2, notes: "", scheduleEvent: race)
+        context.insert(period)
+        try context.save()
+        let revised = OfficialSchedule.Row(id: first.id, title: "Final", start: "23:55:00", end: "00:20:00", next_day: true, minutes: 25)
+        let v3 = sample(3, [revised])
+        #expect(throws: Error.self) {
+            try v3.apply(to: stage, context: context) { throw OfficialSchedule.Failure.unavailable }
+        }
+        #expect(race.title == "Race")
+        #expect(removed.status == "scheduled")
+        try v3.apply(to: stage, context: context)
+        #expect(race.title == "Final" && race.plannedDuration == 25)
+        #expect(race.notificationID == id && race.actualDuration == 10)
+        #expect(period.scheduleEvent === race && personal.stage === stage)
+        #expect(removed.status == "officialCancelled")
+        #expect(throws: Error.self) { try v1.apply(to: stage, context: context) }
+        race.title = "My edit"
+        try context.save()
+        #expect(throws: Error.self) { try sample(4, [first]).apply(to: stage, context: context) }
+        #expect(race.title == "My edit")
+        #expect(throws: Error.self) { try sample(5, [first, first]).validated() }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RA_LOCAL_V2"] == "1"))
+    func localServerAndPreviousStore() async throws {
+        let original = URL.documentsDirectory.appendingPathComponent("Synthetic7659")
+        let fm = FileManager.default
+        let copy = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: copy) }
+        try fm.copyItem(at: original, to: copy)
+        let url = copy.appendingPathComponent("old.store")
+        let store = try container(at: url)
+        let context = store.mainContext
+        let stage = try #require(context.fetch(FetchDescriptor<Stage>()).first)
+        let period = try #require(context.fetch(FetchDescriptor<SafetyCarPeriod>()).first)
+        let personal = try #require(stage.scheduleEvents.first)
+        #expect(personal.actualDuration == 19 && period.scheduleEvent === personal)
+        let endpoint = URL(string: "http://127.0.0.1:58405")!
+        let value = try await OfficialSchedule.fetch(from: endpoint, id: sample(1, []).id)
+        try value.apply(to: stage, context: context)
+        let repeatValue = try await OfficialSchedule.fetch(from: endpoint, id: value.id, previous: value)
+        let changed = try repeatValue.apply(to: stage, context: context)
+        #expect(!changed)
+        #expect(stage.scheduleEvents.count == value.rows.count + 1)
+        #expect(period.lapCount == 3 && period.scheduleEvent === personal)
+        #expect(personal.notificationID.uuidString == "00112233-4455-6677-8899-AABBCCDDEEFF")
+    }
+}
+
+extension ReferenceDataImportTests {
+    @Test func rejectIncompleteAndInconsistentUpdates() throws {
+        let row = OfficialSchedule.Row(id: UUID(), title: "Test", start: "08:00:00", end: "08:15:00", next_day: false, minutes: 15)
+        let another = OfficialSchedule.Row(id: UUID(), title: "Other", start: "08:00:00", end: "08:15:00", next_day: false, minutes: 15)
+        let old = sample(1, [row, another])
+        let data = try JSONEncoder().encode(sample(2, [row]))
+        #expect(throws: Error.self) { try OfficialSchedule.decode(data, id: old.id, previous: old) }
+        var body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        body["changed"] = true
+        body["changes"] = ["added": [], "changed": [], "cancelled": []] as [String: [String]]
+        let malformed = try JSONSerialization.data(withJSONObject: body)
+        #expect(throws: Error.self) { try OfficialSchedule.decode(malformed, id: old.id, previous: old) }
+    }
+}
