@@ -80,3 +80,22 @@ struct SchedulePayloadTests {
     }
     #endif
 }
+
+extension SchedulePayloadTests {
+    @Test func generalOfficialRetainsAllRolesAndLegacyFilterStillWorks() throws {
+        func packet(_ code: String, _ participation: String?) -> WatchScheduleData {
+            WatchScheduleData(championshipName: "Series", seasonYear: 2027, stageName: "Round",
+                              circuitName: "", myRole: code, events: [], participationRawValue: participation)
+        }
+        let general = packet("", "official")
+        #expect(general.roleLabel == "Судья / Official")
+        for code in ["MC", "SC"] {
+            let item = WatchScheduleItem(id: UUID(), title: "Work", start: .now, duration: 10,
+                                         classes: [], roles: [code], isRace: false,
+                                         remind10Minutes: true, remind5Minutes: false, remind1Minute: false)
+            #expect(general.includes(item))
+            #expect(packet("MC", nil).includes(item) == (code == "MC"))
+            #expect(packet("SC", "official").includes(item) == (code == "SC"))
+        }
+    }
+}

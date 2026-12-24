@@ -386,19 +386,7 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
                 .name
             ?? ""
 
-        let myRoleName: String
-
-        if let role =
-            stage.myRole {
-
-            myRoleName =
-                role.shortName.isEmpty
-                ? role.name
-                : role.shortName
-
-        } else {
-            myRoleName = stage.participation == .unspecified ? "" : stage.participation.title
-        }
+        let myRoleName = Self.watchRole(for: stage)
 
         var schedule =
             WatchScheduleData(
@@ -439,6 +427,18 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
     @MainActor
     private func shouldWatchNotify(event: ScheduleEvent, stage: Stage) -> Bool {
         NotificationManager.shared.shouldNotify(for: event, stage: stage)
+    }
+
+    @MainActor
+    static func watchRole(for stage: Stage) -> String {
+        if let role = stage.myRole {
+            return role.shortName.isEmpty ? role.name : role.shortName
+        }
+        // Older watches treat every nonempty official value as a specialization.
+        switch stage.participation {
+        case .official, .unspecified: return ""
+        case .spectator, .athlete: return stage.participation.title
+        }
     }
 
     // MARK: - Watch Acknowledgement

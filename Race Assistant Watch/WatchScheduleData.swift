@@ -44,6 +44,22 @@ struct WatchScheduleData: Codable {
     let events: [WatchScheduleItem]
     var redFlagTitle: String? = nil
     var participationRawValue: String? = nil
+
+    var roleLabel: String {
+        participationRawValue == "official" && myRole.isEmpty ? "Судья / Official" : myRole
+    }
+
+    func includes(_ event: WatchScheduleItem) -> Bool {
+        let role = myRole.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !role.isEmpty, participationRawValue == nil || participationRawValue == "official" else {
+            return true // iPhone has already selected these events.
+        }
+        if role.caseInsensitiveCompare("SC") == .orderedSame && event.isRace == true { return true }
+        return event.roles.contains {
+            $0.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(role) == .orderedSame
+        }
+    }
+
     var stageAvailable: Bool? = nil
     var stewardMode: Bool? = nil
     var stewardIncidents: [WatchStewardIncident]? = nil

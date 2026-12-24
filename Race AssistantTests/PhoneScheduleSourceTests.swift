@@ -62,3 +62,13 @@ extension PhoneScheduleSourceTests {
         #expect(deliveries.last! == nil)
     }
 }
+
+extension PhoneScheduleSourceTests {
+    @Test func generalOfficialSendsNoSpecializationCode() {
+        let stage = Stage(name: "Round", startDate: .now, endDate: .now)
+        stage.participation = .official
+        #expect(PhoneWatchConnectivityManager.watchRole(for: stage).isEmpty)
+        stage.myRole = Role(name: "Medical Car", shortName: "MC")
+        #expect(PhoneWatchConnectivityManager.watchRole(for: stage) == "MC")
+    }
+}
