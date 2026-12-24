@@ -1,4 +1,9 @@
-from datetime import date, time
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from django.core.exceptions import ValidationError
+from django.forms.utils import from_current_timezone
+from django.utils.timezone import override
 
 from .models import Revision, Session
 
@@ -18,20 +23,55 @@ def record(draft, user, source=None):
     )
 
 
+def validate_interval(day, zone, row):
+    with override(zone):
+        try:
+            finish_day = day + timedelta(days=int(row.next_day))
+            start = from_current_timezone(datetime.combine(day, row.start))
+            end = from_current_timezone(datetime.combine(finish_day, row.end))
+        except (ValidationError, OverflowError) as error:
+            raise ValidationError("Время отсутствует или неоднозначно в выбранном часовом поясе. Проверьте дату и часы.") from error
+    elapsed = end.astimezone(timezone.utc) - start.astimezone(timezone.utc)
+    if elapsed <= timedelta(0):
+        raise ValidationError({"end": "Окончание должно быть позже начала. Для перехода через полночь отметьте «Финиш завтра»."})
+    if elapsed.total_seconds() != row.minutes * 60:
+        raise ValidationError({"minutes": "Длительность не совпадает с интервалом в выбранном часовом поясе."})
+
+
+def checked_rows(draft, data):
+    try:
+        if data["author_id"] != draft.author_id or not isinstance(data["rows"], list) or not data["rows"]:
+            raise ValidationError("Некорректный снимок.")
+        if not all(isinstance(data[key], str) and data[key].strip() for key in ("series", "stage", "zone")):
+            raise ValidationError("Некорректное описание этапа.")
+        draft.series = data["series"]
+        draft.stage = data["stage"]
+        draft.day = date.fromisoformat(data["day"])
+        draft.zone = data["zone"]
+        draft.full_clean()
+        zone = ZoneInfo(draft.zone)
+        rows = []
+        for item in data["rows"]:
+            if (not isinstance(item["title"], str) or not item["title"].strip()
+                    or type(item["minutes"]) is not int or type(item["next_day"]) is not bool):
+                raise ValidationError("Некорректная сессия.")
+            row = Session(draft=draft, title=item["title"], start=time.fromisoformat(item["start"]),
+                          end=time.fromisoformat(item["end"]), next_day=item["next_day"], minutes=item["minutes"])
+            if row.start.tzinfo or row.end.tzinfo:
+                raise ValidationError("Требуется местное время.")
+            row.full_clean()
+            validate_interval(draft.day, zone, row)
+            rows.append(row)
+        return rows
+    except (ValueError, KeyError, TypeError, OverflowError, ZoneInfoNotFoundError) as error:
+        raise ValidationError("Повреждённая версия.") from error
+
+
 def restore_locked(draft, version, user):
     """The admin holds the draft row lock throughout the restore transaction."""
-    data = version.snapshot
-    draft.series = data["series"]
-    draft.stage = data["stage"]
-    draft.day = date.fromisoformat(data["day"])
-    draft.zone = data["zone"]
+    rows = checked_rows(draft, version.snapshot)
     draft.revision += 1
-    draft.full_clean()
     draft.save()
     draft.rows.all().delete()
-    Session.objects.bulk_create([
-        Session(draft=draft, title=row["title"], start=time.fromisoformat(row["start"]),
-                end=time.fromisoformat(row["end"]), next_day=row["next_day"], minutes=row["minutes"])
-        for row in data["rows"]
-    ])
+    Session.objects.bulk_create(rows)
     record(draft, user, source=version.number)

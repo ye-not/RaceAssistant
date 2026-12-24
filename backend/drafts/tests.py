@@ -222,6 +222,28 @@ class DraftTests(TestCase):
         self.assertEqual(draft.versions.count(), 2)
 
 
+    def test_incomplete_edit_does_not_skip_validation(self):
+        draft = self.create()
+        change = reverse("admin:drafts_draft_change", args=[draft.pk])
+        response = self.client.post(change, self.form(expected=1, day="2027-03-28"))
+        self.assertContains(response, "Неполный набор")
+        draft.refresh_from_db()
+        self.assertEqual((draft.revision, draft.rows.count()), (1, 1))
+
+    def test_broken_history_is_never_restored(self):
+        draft = self.create()
+        version = draft.versions.get()
+        source = version.snapshot
+        detail = reverse("admin:draft_version", args=[draft.pk, 1])
+        self.client.force_login(User.objects.create_user("admin", is_staff=True, is_superuser=True))
+        for rows in ([], [{}], [dict(source["rows"][0], minutes=42)], [dict(source["rows"][0], start="invalid")]):
+            version.snapshot = dict(source, stage="Broken", rows=rows)
+            version.save()
+            self.assertEqual(self.client.post(detail, {"expected": 1}).status_code, 422)
+            draft.refresh_from_db()
+            self.assertEqual((draft.stage, draft.rows.get().minutes, draft.versions.count()), ("Этап один", 30, 1))
+
+
 class ParallelEditTests(TransactionTestCase):
     def test_only_one_editor_can_commit_the_same_revision(self):
         from concurrent.futures import ThreadPoolExecutor

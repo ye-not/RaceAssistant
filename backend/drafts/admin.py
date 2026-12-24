@@ -1,11 +1,8 @@
-from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.forms import BaseInlineFormSet
-from django.forms.utils import from_current_timezone
-from django.utils.timezone import override
 
 from django import forms
 from django.core.exceptions import PermissionDenied
@@ -14,7 +11,7 @@ from django.http import HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path
 
-from .history import record, restore_locked
+from .history import record, restore_locked, validate_interval
 from .models import Draft, Session
 
 
@@ -45,23 +42,18 @@ class ScheduleRows(BaseInlineFormSet):
             zone = ZoneInfo(self.instance.zone)
         except (ValueError, ZoneInfoNotFoundError):
             return  # Invalid choice on the parent form.
-        with override(zone):
-            for form in self.forms:
-                row = form.cleaned_data
-                if not row or row.get("DELETE") or form.errors:
-                    continue
-                try:
-                    finish_day = day + timedelta(days=int(row["next_day"]))
-                    start = from_current_timezone(datetime.combine(day, row["start"]))
-                    end = from_current_timezone(datetime.combine(finish_day, row["end"]))
-                except (ValidationError, OverflowError):
-                    form.add_error(None, "Время отсутствует или неоднозначно в выбранном часовом поясе. Проверьте дату и часы.")
-                    continue
-                elapsed = end.astimezone(timezone.utc) - start.astimezone(timezone.utc)
-                if elapsed <= timedelta(0):
-                    form.add_error("end", "Окончание должно быть позже начала. Для перехода через полночь отметьте «Финиш завтра».")
-                elif elapsed.total_seconds() != row["minutes"] * 60:
-                    form.add_error("minutes", "Длительность не совпадает с интервалом в выбранном часовом поясе.")
+        if self.instance.pk:
+            ids = [form.instance.pk for form in self.initial_forms]
+            current = set(self.instance.rows.values_list("pk", flat=True))
+            if len(ids) != len(current) or set(ids) != current:
+                raise ValidationError("Неполный набор сессий. Обновите страницу.")
+        for form in self.forms:
+            if not form.cleaned_data or form.cleaned_data.get("DELETE") or form.errors:
+                continue
+            try:
+                validate_interval(day, zone, form.instance)
+            except ValidationError as error:
+                form.add_error(None, error)
 
 
 class SessionInline(admin.TabularInline):
@@ -137,7 +129,11 @@ class DraftAdmin(admin.ModelAdmin):
                 raise PermissionDenied
             if request.POST.get("expected") != str(draft.revision):
                 return HttpResponse("Версия изменилась. Обновите историю перед восстановлением.", status=409)
-            restore_locked(draft, selected, request.user)
+            try:
+                with transaction.atomic():
+                    restore_locked(draft, selected, request.user)
+            except ValidationError:
+                return HttpResponse("Версия не прошла проверку. Черновик сохранён без изменений.", status=422)
             self.log_change(request, draft, f"Восстановлена версия {number} как {draft.revision}")
             self.message_user(request, f"Создана версия {draft.revision} из версии {number}.")
             return redirect("admin:draft_versions", pk)
