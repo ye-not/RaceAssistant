@@ -143,7 +143,8 @@ struct EditStageView: View {
 
         do {
             try modelContext.save()
-            PhoneWatchConnectivityManager.shared.send(stage: stage)
+            PhoneWatchConnectivityManager.shared.sendPreferredStage()
+            Task { await NotificationManager.shared.rescheduleNotifications(for: stage) }
             dismiss()
         } catch {
             print("Ошибка сохранения этапа: \(error)")

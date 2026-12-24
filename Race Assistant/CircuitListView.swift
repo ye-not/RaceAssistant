@@ -16,8 +16,16 @@ struct CircuitListView: View {
     private var visible: [Circuit] {
         circuits.filter { circuit in
             (!onlyWithStages || stages.contains(where: { $0.circuit?.persistentModelID == circuit.persistentModelID })) &&
-            (search.isEmpty || circuit.name.localizedCaseInsensitiveContains(search) || circuit.shortName.localizedCaseInsensitiveContains(search) || circuit.city.localizedCaseInsensitiveContains(search))
+            Self.matches(circuit, query: search)
         }
+    }
+
+    static func matches(_ circuit: Circuit, query: String) -> Bool {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if term.isEmpty { return true }
+        let fields = [circuit.name, circuit.shortName, circuit.city, circuit.country]
+        return fields.contains { $0.localizedCaseInsensitiveContains(term) } ||
+            circuit.configurations.contains { !$0.isArchived && $0.name.localizedCaseInsensitiveContains(term) }
     }
 
     var body: some View {
@@ -29,6 +37,9 @@ struct CircuitListView: View {
                     systemImage: "road.lanes",
                     description: Text("Добавь первый автодром")
                 )
+            } else if visible.isEmpty {
+                ContentUnavailableView("Автодромы не найдены", systemImage: "magnifyingglass",
+                                       description: Text("Измените запрос или отключите фильтр соревнований."))
             } else {
                 ForEach(visible) { circuit in
                     NavigationLink {
@@ -57,7 +68,7 @@ struct CircuitListView: View {
                 .onDelete(perform: deleteCircuits)
             }
         }
-        .searchable(text: $search, prompt: "Поиск")
+        .searchable(text: $search, prompt: "Трасса, конфигурация, город или страна")
         .navigationTitle("Автодромы")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
