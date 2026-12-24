@@ -103,18 +103,8 @@ final class NotificationManager: NSObject {
 
         let isSpectatorStart = spectatorStartEnabled(for: event, stage: event.stage)
 
-        // Если Watch отвечает
-        // за уведомления,
-        // iPhone ничего не создаёт.
-
-        if !isSpectatorStart && watchOwnsNotifications(for: eventID) {
-
-            print(
-                "iPhone notification skipped: Watch notifications active"
-            )
-
-            return
-        }
+        let start = event.plannedStart
+        let watch = PhoneWatchConnectivityManager.shared
 
         guard let stage =
             event.stage
@@ -135,7 +125,7 @@ final class NotificationManager: NSObject {
 
         var requests: [UNNotificationRequest] = []
         for minutesBefore in offsets {
-            if minutesBefore != 0 && watchOwnsNotifications(for: eventID) { continue }
+            if minutesBefore != 0 && watch.owns(WatchReminder(event: eventID, start: start, minutes: minutesBefore)) { continue }
 
             guard let notificationDate =
                 Calendar.current.date(
@@ -177,17 +167,9 @@ final class NotificationManager: NSObject {
                     minutesBefore
             ]
 
-            let components =
-                Calendar.current.dateComponents(
-                    [
-                        .year,
-                        .month,
-                        .day,
-                        .hour,
-                        .minute
-                    ],
-                    from: notificationDate
-                )
+            var fields: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute]
+            if minutesBefore != 0 { fields.insert(.second) }
+            let components = Calendar.current.dateComponents(fields, from: notificationDate)
 
             let trigger =
                 UNCalendarNotificationTrigger(
@@ -227,7 +209,7 @@ final class NotificationManager: NSObject {
                 }
                 if let minutesBefore = request.content.userInfo["minutesBefore"] as? Int,
                    minutesBefore != 0,
-                   watchOwnsNotifications(for: eventID) {
+                   watch.owns(WatchReminder(event: eventID, start: start, minutes: minutesBefore)) {
                     center.removePendingNotificationRequests(
                         withIdentifiers: [request.identifier]
                     )
@@ -326,13 +308,6 @@ final class NotificationManager: NSObject {
         print(
             "iPhone notifications rescheduled as fallback"
         )
-    }
-
-    @MainActor
-    private func watchOwnsNotifications(for eventID: UUID) -> Bool {
-        let watch = PhoneWatchConnectivityManager.shared
-        return watch.watchNotificationsActive &&
-            (watch.lastSentSchedule?.events.contains { $0.id == eventID } ?? false)
     }
 
     // MARK: - Notification Filtering

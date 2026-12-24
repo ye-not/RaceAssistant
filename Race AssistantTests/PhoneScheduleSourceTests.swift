@@ -72,3 +72,61 @@ extension PhoneScheduleSourceTests {
         #expect(PhoneWatchConnectivityManager.watchRole(for: stage) == "MC")
     }
 }
+
+extension PhoneScheduleSourceTests {
+    @Test func partialAckIsBoundToRevisionEventTimeAndOffset() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_017)
+        let event = UUID()
+        let revision = WatchRevision(source: UUID(), sequence: 3)
+        let ten = WatchReminder(event: event, start: start, minutes: 10)
+        let five = WatchReminder(event: event, start: start, minutes: 5)
+        let stale = WatchReminder(event: event, start: start.addingTimeInterval(-60), minutes: 5)
+        let signal = WatchReminder(event: event, start: start, minutes: 0)
+        var delivery = PhoneWatchDelivery(token: "current", revision: revision, expected: [ten, five])
+        let old = WatchReceipt(revision: WatchRevision(source: revision.source, sequence: 2), accepted: [ten])
+        let wrongRevision = delivery.confirm(token: "current", allowed: true, receipt: old)
+        #expect(!wrongRevision)
+        let receipt = WatchReceipt(revision: revision, accepted: [ten, stale, signal])
+        let wrongToken = delivery.confirm(token: "previous", allowed: true, receipt: receipt)
+        #expect(!wrongToken)
+        #expect(delivery.awaits("current"))
+        #expect(delivery.accepted.isEmpty)
+        let encoded = try JSONEncoder().encode(receipt)
+        let decoded = try JSONDecoder().decode(WatchReceipt.self, from: encoded)
+        let valid = delivery.confirm(token: "current", allowed: true, receipt: decoded)
+        #expect(valid)
+        #expect(delivery.accepted == [ten])
+        #expect(ten.matches(start.addingTimeInterval(-600)))
+        #expect(!ten.matches(start.addingTimeInterval(-601)))
+        let duplicate = delivery.confirm(token: "current", allowed: true,
+                                         receipt: WatchReceipt(revision: revision, accepted: [five]))
+        #expect(!duplicate)
+        #expect(!delivery.awaits("current"))
+        #expect(delivery.accepted == [ten])
+    }
+
+    @Test func lossDenialAndOldAckKeepFallback() {
+        let revision = WatchRevision(source: UUID(), sequence: 1)
+        let reminder = WatchReminder(event: UUID(), start: .now, minutes: 1)
+        let receipt = WatchReceipt(revision: revision, accepted: [reminder])
+        for allowed in [true, false] {
+            var delivery = PhoneWatchDelivery(token: "t", revision: revision, expected: [reminder])
+            #expect(delivery.awaits("t"))
+            #expect(delivery.accepted.isEmpty)
+            let received = delivery.confirm(token: "t", allowed: allowed, receipt: allowed ? nil : receipt)
+            #expect(received)
+            #expect(delivery.accepted.isEmpty)
+        }
+    }
+
+    @Test func revisionSurvivesReopeningPreferences() throws {
+        let key = UUID().uuidString
+        let first = try #require(UserDefaults(suiteName: key))
+        defer { first.removePersistentDomain(forName: key) }
+        let sent = try WatchRevision.next(in: first)
+        let reopened = try #require(UserDefaults(suiteName: key))
+        let retry = try WatchRevision.next(in: reopened)
+        #expect(sent.source == retry.source)
+        #expect(retry.sequence == sent.sequence + 1)
+    }
+}

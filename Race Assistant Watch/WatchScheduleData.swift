@@ -92,3 +92,56 @@ enum RaceClock {
         return formatter.string(from: date)
     }
 }
+
+// WCSession payload keys stay additive so older decoders can still read the snapshot.
+struct WatchRevision: Codable, Equatable {
+    let source: UUID
+    let sequence: Int
+
+    static func next(in defaults: UserDefaults) throws -> WatchRevision {
+        let key = "raceassistant.phone.outbound.revision.v2"
+        let previous = try defaults.data(forKey: key).map { try JSONDecoder().decode(Self.self, from: $0) }
+        guard (previous?.sequence ?? 0) < Int.max else { throw CocoaError(.coderInvalidValue) }
+        let revision = Self(source: previous?.source ?? UUID(), sequence: (previous?.sequence ?? 0) + 1)
+        defaults.set(try JSONEncoder().encode(revision), forKey: key)
+        return revision
+    }
+}
+
+// Only pre-event reminders can be delegated. The start signal stays on iPhone.
+struct WatchReminder: Codable, Hashable {
+    let event: UUID
+    let minutes: Int
+    let fireSecond: TimeInterval
+
+    init(event: UUID, start: Date, minutes: Int) {
+        self.event = event
+        self.minutes = minutes
+        fireSecond = start.timeIntervalSince1970.rounded(.down) - Double(minutes) * 60
+    }
+
+    var phoneID: String { "raceassistant-\(event.uuidString)-\(minutes)" }
+    var watchID: String { "raceassistant-watch-\(event.uuidString)-\(minutes)" }
+
+    func matches(_ trigger: Date?) -> Bool {
+        trigger?.timeIntervalSince1970.rounded(.down) == fireSecond
+    }
+}
+
+extension WatchScheduleData {
+    func reminders(after now: Date) -> Set<WatchReminder> {
+        var result = Set<WatchReminder>()
+        for item in events {
+            for (offset, enabled) in [(10, item.remind10Minutes), (5, item.remind5Minutes), (1, item.remind1Minute)] where enabled {
+                let key = WatchReminder(event: item.id, start: item.start, minutes: offset)
+                if key.fireSecond > now.timeIntervalSince1970 { result.insert(key) }
+            }
+        }
+        return result
+    }
+}
+
+struct WatchReceipt: Codable {
+    let revision: WatchRevision
+    let accepted: Set<WatchReminder>
+}

@@ -99,3 +99,47 @@ extension SchedulePayloadTests {
         }
     }
 }
+
+extension SchedulePayloadTests {
+    @Test func restoredInboxRejectsReorderedPacketsAndAcceptsOfflineCatchUp() throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let source = UUID()
+        let bytes = try payload("Saved")
+        let clear = try payload("", available: false)
+        func packet(_ value: Int, _ data: Data, _ stamp: Double) -> WatchInbox {
+            WatchInbox(bytes: data, sentAt: stamp, revision: WatchRevision(source: source, sequence: value))
+        }
+        let first = packet(7, bytes, 2)
+        try first.save(defaults)
+        let reopened = try #require(UserDefaults(suiteName: name))
+        let cached = try #require(WatchInbox.load(reopened))
+        #expect(cached.bytes == bytes)
+        #expect(first.canReplace(cached))
+        #expect(!packet(7, clear, 2).canReplace(cached))
+        #expect(!packet(6, clear, 3).canReplace(cached))
+        #expect(!WatchInbox(bytes: clear, sentAt: 4, revision: nil).canReplace(cached))
+        let other = WatchRevision(source: UUID(), sequence: 20)
+        #expect(!WatchInbox(bytes: clear, sentAt: 5, revision: other).canReplace(cached))
+        let latest = packet(10, try payload("Connected"), 1)
+        #expect(latest.canReplace(cached))
+        try latest.save(reopened)
+        #expect(WatchInbox.load(defaults)?.bytes == latest.bytes)
+        #expect(!first.canReplace(WatchInbox.load(defaults)))
+    }
+
+    @Test func repeatDoesNotMultiplyFutureReminderKeys() throws {
+        let schedule = try JSONDecoder().decode(WatchScheduleData.self, from: legacy)
+        let now = Date(timeIntervalSinceReferenceDate: 0)
+        let event = WatchScheduleItem(id: UUID(), title: "Work", start: now.addingTimeInterval(300),
+                                      duration: 10, classes: [], roles: ["SC"], isRace: false,
+                                      remind10Minutes: true, remind5Minutes: true, remind1Minute: true)
+        let packet = WatchScheduleData(championshipName: schedule.championshipName, seasonYear: 2027,
+                                       stageName: "Trial", circuitName: "", myRole: "SC", events: [event])
+        let keys = packet.reminders(after: now)
+        #expect(keys.count == 1)
+        #expect(keys.first?.minutes == 1)
+        #expect(keys.union(packet.reminders(after: now)) == keys)
+    }
+}
