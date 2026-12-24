@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import unicodedata
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -45,8 +46,12 @@ def field(obj, key, kind):
     return value
 
 
+def normalized(text):
+    return unicodedata.normalize("NFC", text.strip().lower())
+
+
 def name(obj, key="name"):
-    return field(obj, key, str).strip().lower()
+    return normalized(field(obj, key, str))
 
 
 def names(entries):
@@ -132,6 +137,53 @@ def analyze_events(schedule, stage):
     return stats, findings
 
 
+def matches_season(season, schedule):
+    # SeedSeason.resolvedName and Season.init permit older year-only records.
+    for data, key in ((season, "year"), (season, "declaredStartYear"), (schedule, "seasonYear")):
+        if data.get(key) is not None:
+            field(data, key, int)
+    legacy = season.get("year")
+    display = (season.get("name") or "").strip() or (str(legacy) if legacy is not None else "Сезон")
+    year = season.get("declaredStartYear")
+    if year is None:
+        year = legacy
+    if year is None:
+        year = int(display[:4]) if display[:4].isdecimal() else 0
+    return (normalized(display) == normalized(schedule.get("seasonName") or "")
+            or year == schedule.get("seasonYear"))
+
+
+def circuit_overlaps(seed, catalog):
+    # Different full names can share a label. Report both rows without joining them.
+    labels = defaultdict(dict)
+    for path, rows in [(CATALOG + "#/circuits", catalog["circuits"]),
+                       (SEED + "#/referenceData/circuits", seed["referenceData"]["circuits"])]:
+        for index, row in enumerate(rows):
+            full = name(row)
+            for label in {full, name(row, "shortName")}:
+                labels[label].setdefault(full, []).append(f"{path}/{index}")
+    for label in sorted(labels):
+        records = labels[label]
+        if len(records) > 1:
+            yield " ".join(sorted(pointer for paths in records.values() for pointer in paths))
+
+
+KARTING = re.compile(r"\b(?:картинг\w*|картодром\w*|карт(?:ов)?|kart\w*|go[ -]?kart\w*)\b", re.I)
+
+
+def karting_markers(item, path):
+    if isinstance(item, str):
+        if KARTING.search(item):
+            yield path
+    elif isinstance(item, list):
+        for i, child in enumerate(item):
+            yield from karting_markers(child, f"{path}/{i}")
+    elif isinstance(item, dict):
+        for key in sorted(item):
+            segment = key.replace("~", "~0").replace("/", "~1")
+            yield from karting_markers(item[key], f"{path}/{segment}")
+
+
 def inventory(documents):
     seed, catalog = documents[SEED], documents[CATALOG]
     check(seed["schemaVersion"] == 4 and catalog["version"] == 15, "seed or catalog version")
@@ -143,8 +195,17 @@ def inventory(documents):
     series = names(field(catalog, "series", list))
     check(circuits == names(seed["referenceData"]["circuits"]), "circuit sets differ")
     check(series == names(seed["series"]), "series sets differ")
-    stats = Counter(files=len(documents), circuits=len(circuits), series=len(series))
+    stats = Counter(files=len(documents), circuits=len(circuits), series=len(series),
+                    circuit_label_overlap=0, karting_mentions=0)
     findings = []
+    for pointers in circuit_overlaps(seed, catalog):
+        stats["circuit_label_overlap"] += 1
+        findings.append(f"circuit_label_overlap {pointers}")
+    for filename in sorted(documents):
+        for pointer in karting_markers(documents[filename], filename + "#"):
+            stats["karting_mentions"] += 1
+            findings.append(f"{pointer} karting_marker")
+
     for i, circuit in enumerate(catalog["circuits"]):
         if circuit.get("needsClarification"):
             stats["needs_clarification"] += 1
@@ -182,8 +243,7 @@ def inventory(documents):
             stats["schedules"] += 1
             # The importer accepts either season name or year. Flag ambiguous targets.
             candidates = [(season, si, sj) for season, si, sj in seasons[name(schedule, "seriesName")]
-                          if name(season) == (schedule.get("seasonName") or "").strip().lower()
-                          or season["declaredStartYear"] == schedule.get("seasonYear")]
+                          if matches_season(season, schedule)]
             check(len(candidates) == 1, f"{path} matched {len(candidates)} seasons")
             season, si, sj = candidates[0]
             matches = [(stage, f"{SEED}#/series/{si}/seasons/{sj}/stages/{k}")
