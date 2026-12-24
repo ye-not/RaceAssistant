@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -10,7 +11,7 @@ from .models import Revision, Session
 
 def record(draft, user, source=None):
     rows = [
-        dict(title=row.title, start=row.start.isoformat(), end=row.end.isoformat(),
+        dict(id=str(row.uid), title=row.title, start=row.start.isoformat(), end=row.end.isoformat(),
              minutes=row.minutes, next_day=row.next_day)
         for row in draft.rows.all()
     ]
@@ -51,17 +52,24 @@ def checked_rows(draft, data):
         draft.full_clean()
         zone = ZoneInfo(draft.zone)
         rows = []
+        seen = set()
         for item in data["rows"]:
             if (not isinstance(item["title"], str) or not item["title"].strip()
                     or type(item["minutes"]) is not int or type(item["next_day"]) is not bool):
                 raise ValidationError("Некорректная сессия.")
-            row = Session(draft=draft, title=item["title"], start=time.fromisoformat(item["start"]),
+            uid = UUID(str(item["id"]))
+            if not uid.int or uid in seen:
+                raise ValidationError("Ошибка идентификаторов сессий.")
+            seen.add(uid)
+            row = Session(draft=draft, uid=uid, title=item["title"], start=time.fromisoformat(item["start"]),
                           end=time.fromisoformat(item["end"]), next_day=item["next_day"], minutes=item["minutes"])
-            if row.start.tzinfo or row.end.tzinfo:
+            if row.start.tzinfo or row.end.tzinfo or row.start.microsecond or row.end.microsecond:
                 raise ValidationError("Требуется местное время.")
-            row.full_clean()
+            row.full_clean(exclude=["uid"])
             validate_interval(draft.day, zone, row)
             rows.append(row)
+        if Session.objects.filter(uid__in=seen).exclude(draft=draft).exists():
+            raise ValidationError("Сессия другого черновика.")
         return rows
     except (ValueError, KeyError, TypeError, OverflowError, ZoneInfoNotFoundError) as error:
         raise ValidationError("Повреждённая версия.") from error

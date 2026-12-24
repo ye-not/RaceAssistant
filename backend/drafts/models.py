@@ -30,6 +30,7 @@ class Draft(models.Model):
 
 
 class Session(models.Model):
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     draft = models.ForeignKey(Draft, on_delete=models.CASCADE, related_name="rows")
     title = models.CharField("Активность", max_length=160)
     start = models.TimeField("Начало")
@@ -69,3 +70,21 @@ class Publication(models.Model):
     payload = models.JSONField()
     published_at = models.DateTimeField(auto_now=True)
     publisher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+
+class Release(models.Model):
+    """Append-only snapshot. Publication is the current pointer and v1 projection."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    publication = models.ForeignKey(Publication, on_delete=models.PROTECT, related_name="releases")
+    revision = models.OneToOneField(Revision, on_delete=models.PROTECT)
+    number = models.PositiveIntegerField()
+    payload = models.JSONField()
+    published_at = models.DateTimeField()
+    publisher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    legacy = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-number"]
+        constraints = [
+            models.UniqueConstraint(fields=["publication", "number"], name="publication_version_number")
+        ]
