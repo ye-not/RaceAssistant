@@ -3,6 +3,43 @@ import Combine
 import UserNotifications
 import WatchConnectivity
 
+// Save bytes and ordering metadata together. Never order different phone installations
+// by wall clock. A new source needs an explicit re-pair/reset policy.
+struct WatchInbox: Codable {
+    private static let key = "raceassistant.watch.inbox.v2"
+    let bytes: Data
+    let sentAt: Double
+    let revision: WatchRevision?
+
+    static func load(_ defaults: UserDefaults) -> Self? {
+        if let stored = defaults.data(forKey: key) {
+            return try? JSONDecoder().decode(Self.self, from: stored)
+        }
+        guard let data = defaults.data(forKey: "raceassistant.watch.schedule.v1") else { return nil }
+        return Self(bytes: data, sentAt: defaults.double(forKey: "raceassistant.watch.schedule.revision"), revision: nil)
+    }
+
+    func save(_ defaults: UserDefaults) throws {
+        if revision != nil {
+            defaults.set(try JSONEncoder().encode(self), forKey: Self.key)
+        } else {
+            defaults.set(bytes, forKey: "raceassistant.watch.schedule.v1")
+            defaults.set(sentAt, forKey: "raceassistant.watch.schedule.revision")
+        }
+    }
+
+    func canReplace(_ current: Self?) -> Bool {
+        guard sentAt.isFinite, sentAt >= 0 else { return false }
+        if let revision {
+            guard revision.sequence > 0 else { return false }
+            guard let previous = current?.revision else { return true }
+            return revision.source == previous.source &&
+                (revision.sequence > previous.sequence || (revision == previous && bytes == current?.bytes))
+        }
+        return current?.revision == nil && sentAt >= (current?.sentAt ?? 0)
+    }
+}
+
 @MainActor
 final class WatchConnectivityManager: NSObject, ObservableObject {
     static let shared = WatchConnectivityManager()
@@ -10,9 +47,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     @Published private(set) var activationState: WCSessionActivationState = .notActivated
     @Published private(set) var isReachable = false
 
-    private let cacheKey = "raceassistant.watch.schedule.v1"
-    private let revisionKey = "raceassistant.watch.schedule.revision"
-    private var newestRevision: Double = 0
+    private var inbox = WatchInbox.load(.standard)
     private var appliedData: Data?
     private var pending: (schedule: WatchScheduleData, data: Data, token: String?)?
     private var applyingNotifications = false
@@ -20,8 +55,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
 
     private override init() {
         super.init()
-        newestRevision = UserDefaults.standard.double(forKey: revisionKey)
-        if let data = UserDefaults.standard.data(forKey: cacheKey) {
+        if let data = inbox?.bytes {
             scheduleData = try? JSONDecoder().decode(WatchScheduleData.self, from: data)
         }
         guard WCSession.isSupported() else { return }
@@ -47,30 +81,38 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
 
     private func receive(_ payload: [String: Any]) {
         guard let data = payload["schedule"] as? Data else { return }
-        let revision = (payload["sentAt"] as? Double) ?? 0.0
-        guard revision >= newestRevision else { return }
         do {
-            let schedule = try JSONDecoder().decode(WatchScheduleData.self, from: data)
-            let token = payload["syncToken"] as? String
-            newestRevision = revision
-            scheduleData = schedule
-            UserDefaults.standard.set(data, forKey: cacheKey)
-            UserDefaults.standard.set(revision, forKey: revisionKey)
-            if data == appliedData, !applyingNotifications {
-                if let token { acknowledge(token) }
-                return
+            let revision: WatchRevision?
+            if let raw = payload["revision"] {
+                guard let encoded = raw as? Data else { return }
+                revision = try JSONDecoder().decode(WatchRevision.self, from: encoded)
+            } else {
+                revision = nil
             }
+            let candidate = WatchInbox(bytes: data, sentAt: payload["sentAt"] as? Double ?? 0, revision: revision)
+            guard candidate.canReplace(inbox) else { return }
+            let schedule = try JSONDecoder().decode(WatchScheduleData.self, from: data)
+            guard Set(schedule.events.map(\.id)).count == schedule.events.count,
+                  schedule.stageAvailable != false || schedule.events.isEmpty else { return }
+            let token = payload["syncToken"] as? String
+            try candidate.save(.standard)
+            inbox = candidate
+            scheduleData = schedule
             // Serialize notification replacement; a newer payload replaces queued work.
             pending = (schedule, data, token)
             guard !applyingNotifications else { return }
             applyingNotifications = true
             Task {
-                await WatchNotificationManager.shared.requestPermission()
+                if appliedData == nil { await WatchNotificationManager.shared.requestPermission() }
                 while let job = pending {
                     pending = nil
-                    await WatchNotificationManager.shared.reschedule(schedule: job.schedule)
-                    appliedData = job.data
-                    if pending == nil, let token = job.token { acknowledge(token) }
+                    if appliedData != job.data {
+                        await WatchNotificationManager.shared.reschedule(schedule: job.schedule)
+                        appliedData = job.data
+                    }
+                    if pending == nil, let token = job.token {
+                        await acknowledge(token, schedule: job.schedule)
+                    }
                 }
                 applyingNotifications = false
             }
@@ -80,26 +122,38 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
         }
     }
 
-    private func acknowledge(_ token: String) {
-        Task {
-            let center = UNUserNotificationCenter.current()
-            let settings = await center.notificationSettings()
-            let requests = await center.pendingNotificationRequests()
-            let allowed = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-            let session = WCSession.default
-            let payload: [String: Any] = [
-                "scheduleAcknowledged": token,
-                "notificationsAllowed": allowed,
-                "notificationCount": requests.filter { $0.identifier.hasPrefix("raceassistant-watch-") }.count
-            ]
-            if session.isReachable {
-                session.sendMessage(payload, replyHandler: nil) { _ in session.transferUserInfo(payload) }
-            } else {
-                session.transferUserInfo(payload)
+    private func acknowledge(_ token: String, schedule: WatchScheduleData) async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        let requests = await center.pendingNotificationRequests()
+        guard pending == nil else { return }
+        let allowed = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+        let expected = schedule.reminders(after: Date())
+        let accepted = expected.filter { reminder in
+            requests.contains { request in
+                request.identifier == reminder.watchID &&
+                    reminder.matches((request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate())
             }
         }
+        let session = WCSession.default
+        var payload: [String: Any] = [
+            "scheduleAcknowledged": token,
+            "notificationsAllowed": allowed,
+            "notificationCount": accepted.count
+        ]
+        if let revision = inbox?.revision {
+            payload["receipt"] = try? JSONEncoder().encode(WatchReceipt(revision: revision, accepted: accepted))
+        } else {
+            // Old phones remove all fallback requests when this flag is true.
+            payload["notificationsAllowed"] = allowed && !expected.isEmpty && accepted == expected
+        }
+        let message = payload
+        if session.isReachable {
+            session.sendMessage(message, replyHandler: nil) { _ in session.transferUserInfo(message) }
+        } else {
+            session.transferUserInfo(message)
+        }
     }
-
 }
 
 extension WatchConnectivityManager: WCSessionDelegate {

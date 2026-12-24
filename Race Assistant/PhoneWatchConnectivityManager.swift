@@ -4,6 +4,55 @@ import Combine
 import WatchConnectivity
 import UserNotifications
 
+// A receipt is scoped to a single transmission. An old-format ACK may confirm
+// transport, but never transfers ownership of a reminder.
+struct PhoneWatchDelivery {
+    let token: String
+    let revision: WatchRevision
+    let expected: Set<WatchReminder>
+    private(set) var acknowledged = false
+    private(set) var accepted = Set<WatchReminder>()
+
+    mutating func confirm(token: String, allowed: Bool, receipt: WatchReceipt?) -> Bool {
+        guard token == self.token, !acknowledged else { return false }
+        if let receipt, receipt.revision != revision { return false }
+        acknowledged = true
+        if allowed, let receipt { accepted = expected.intersection(receipt.accepted) }
+        return true
+    }
+
+    func awaits(_ token: String) -> Bool { !acknowledged && self.token == token }
+}
+
+// Keep each delegated event until a completed recovery of that same generation.
+// A later ACK may claim one of the same events during the asynchronous rebuild.
+@MainActor
+struct DelegatedReminders {
+    let defaults: UserDefaults
+    private let key = "raceassistant.phone.delegated.events.v2"
+
+    var entries: [String: String] {
+        if let stored = defaults.dictionary(forKey: key) as? [String: String] { return stored }
+        let legacy = Set(defaults.stringArray(forKey: key) ?? [])
+        return Dictionary(uniqueKeysWithValues: legacy.map { ($0, "legacy") })
+    }
+
+    func retain(_ events: Set<UUID>, token: String) {
+        var current = entries
+        for event in events { current[event.uuidString] = token }
+        defaults.set(current, forKey: key)
+    }
+
+    func complete(_ recovered: [String: String]) {
+        let remaining = entries.filter { recovered[$0.key] != $0.value }
+        if remaining.isEmpty {
+            defaults.removeObject(forKey: key)
+        } else {
+            defaults.set(remaining, forKey: key)
+        }
+    }
+}
+
 final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
     static let shared = PhoneWatchConnectivityManager()
 
@@ -31,9 +80,41 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
     @Published private(set) var lastSyncError: String?
     @Published private(set) var watchPendingNotificationCount: Int?
 
-    private var pendingSyncToken: String?
+    private var delivery: PhoneWatchDelivery?
+    private var retryTask: Task<Void, Never>?
+    @MainActor private var delegated: DelegatedReminders { DelegatedReminders(defaults: .standard) }
 
-    private var pendingNotificationIDs: [UUID] = []
+    @MainActor
+    private func resetDelivery() {
+        retryTask?.cancel()
+        retryTask = nil
+        delivery = nil
+        // The new snapshot may select a different stage or clear the Watch. Restore
+        // the previously delegated stage too, even after a phone process restart.
+        let snapshot = delegated.entries
+        let ids = Set(snapshot.keys.compactMap(UUID.init(uuidString:)))
+        if !ids.isEmpty {
+            do {
+                let stages = try AppModelContainer.shared.mainContext.fetch(FetchDescriptor<Stage>())
+                let previous = stages.filter { stage in
+                    stage.scheduleEvents.contains { ids.contains($0.notificationID) }
+                }
+                Task { @MainActor in
+                    for stage in previous {
+                        guard !Task.isCancelled,
+                              await NotificationManager.shared.restoreFallback(for: stage) else { return }
+                    }
+                    guard !Task.isCancelled else { return }
+                    self.delegated.complete(snapshot)
+                }
+            } catch {
+                lastSyncError = "Не удалось восстановить резерв предыдущего этапа."
+            }
+        }
+        watchNotificationsActive = false
+        isWaitingForWatchSync = false
+        watchPendingNotificationCount = nil
+    }
 
     private override init() {
         super.init()
@@ -74,17 +155,7 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
             if !session.isPaired ||
                 !session.isWatchAppInstalled {
 
-                self.watchNotificationsActive =
-                    false
-
-                self.isWaitingForWatchSync =
-                    false
-
-                self.pendingSyncToken =
-                    nil
-
-                self.pendingNotificationIDs =
-                    []
+                self.resetDelivery()
             }
         }
     }
@@ -111,108 +182,43 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
     func send(
         schedule: WatchScheduleData
     ) {
-        guard WCSession.isSupported() else {
-            print(
-                "WatchConnectivity не поддерживается"
-            )
-
-            watchNotificationsActive =
-                false
-
-            return
-        }
-
-        let session =
-            WCSession.default
-
-        guard
-            session.activationState == .activated,
-            session.isPaired,
-            session.isWatchAppInstalled
-        else {
-            print(
-                "Watch недоступен для синхронизации"
-            )
-
-            watchNotificationsActive =
-                false
-
-            isWaitingForWatchSync =
-                false
-
-            pendingSyncToken =
-                nil
-
-            pendingNotificationIDs =
-                []
-
-            return
-        }
-
+        resetDelivery()
+        guard canUseWatch else { return }
+        let session = WCSession.default
         do {
-            let data =
-                try JSONEncoder()
-                    .encode(
-                        schedule
-                    )
-
-            let syncToken =
-                UUID().uuidString
-
-            pendingSyncToken =
-                syncToken
-
-            pendingNotificationIDs =
-                schedule.events.map {
-                    $0.id
-                }
-
-            isWaitingForWatchSync =
-                true
-
-            watchNotificationsActive =
-                false
-
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            let data = try encoder.encode(schedule)
+            let revision = try WatchRevision.next(in: .standard)
+            let token = UUID().uuidString
+            let now = Date()
             let payload: [String: Any] = [
                 "schedule": data,
-                "syncToken": syncToken,
-                "sentAt": Date().timeIntervalSince1970
+                "syncToken": token,
+                "revision": try encoder.encode(revision),
+                "sentAt": now.timeIntervalSince1970
             ]
             try session.updateApplicationContext(payload)
-            lastSentAt = Date()
+            delivery = PhoneWatchDelivery(token: token, revision: revision, expected: schedule.reminders(after: now))
+            isWaitingForWatchSync = true
+            lastSentAt = now
             lastSentSchedule = schedule
             lastSyncError = nil
-            if session.isReachable {
-                session.sendMessage(payload, replyHandler: nil) { error in
-                    print("Instant schedule delivery: \(error)")
+            if session.isReachable { session.sendMessage(payload, replyHandler: nil, errorHandler: nil) }
+            retryTask = Task { @MainActor [weak self] in
+                for delay in [8, 24] {
+                    do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+                    guard self?.delivery?.awaits(token) == true else { return }
+                    self?.lastSyncError = "Нет подтверждения Watch. Резерв iPhone сохранён."
+                    if session.isReachable {
+                        session.sendMessage(payload, replyHandler: nil, errorHandler: nil)
+                    }
                 }
+                // The latest context and phone fallback remain in place. Reachability
+                // and explicit refresh send a new snapshot, invalidating late ACKs.
             }
-
-            print(
-                "Расписание отправлено на Watch: \(schedule.events.count) событий"
-            )
-
-            print(
-                "Ожидаем подтверждение Watch: \(syncToken)"
-            )
-
         } catch {
-            watchNotificationsActive =
-                false
-
-            isWaitingForWatchSync =
-                false
-
-            pendingSyncToken =
-                nil
-
-            pendingNotificationIDs =
-                []
-
             lastSyncError = error.localizedDescription
-            print(
-                "Ошибка отправки расписания на Watch: \(error)"
-            )
         }
     }
 
@@ -444,39 +450,36 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
     // MARK: - Watch Acknowledgement
 
     @MainActor
-    private func handleAcknowledgement(token: String, notificationsAllowed: Bool, notificationCount: Int?) {
-        guard token == pendingSyncToken else { return }
-        let ids = pendingNotificationIDs
-        watchNotificationsActive = notificationsAllowed
-        lastAcknowledgedAt = Date()
-        watchPendingNotificationCount = notificationCount
-        isWaitingForWatchSync = false
-        pendingSyncToken = nil
-        pendingNotificationIDs = []
-        if notificationsAllowed { removePhoneNotifications(eventIDs: ids) }
+    func owns(_ reminder: WatchReminder) -> Bool {
+        delivery?.accepted.contains(reminder) == true
     }
 
-    // MARK: - Remove Phone Fallback
-
-    private func removePhoneNotifications(
-        eventIDs: [UUID]
-    ) {
-        let identifiers =
-            eventIDs.flatMap { id in
-
-                [10, 5, 1].map {
-                    minutes in
-
-                    "raceassistant-\(id.uuidString)-\(minutes)"
-                }
-            }
-
-        UNUserNotificationCenter
-            .current()
-            .removePendingNotificationRequests(
-                withIdentifiers:
-                    identifiers
-            )
+    @MainActor
+    private func handleAcknowledgement(token: String, allowed: Bool, data: Data?) async {
+        let receipt = data.flatMap { try? JSONDecoder().decode(WatchReceipt.self, from: $0) }
+        guard data == nil || receipt != nil else { return }
+        guard var current = delivery, current.confirm(token: token, allowed: allowed, receipt: receipt) else { return }
+        delivery = current
+        retryTask?.cancel()
+        retryTask = nil
+        lastAcknowledgedAt = Date()
+        isWaitingForWatchSync = false
+        let accepted = current.accepted
+        watchPendingNotificationCount = accepted.count
+        watchNotificationsActive = !accepted.isEmpty
+        let missing = current.expected.subtracting(accepted).filter { $0.fireSecond > Date().timeIntervalSince1970 }
+        lastSyncError = missing.isEmpty ? nil : "Watch не подтвердил напоминания: \(missing.count). Резерв iPhone сохранён."
+        guard !accepted.isEmpty else { return }
+        delegated.retain(Set(accepted.map(\.event)), token: token)
+        let center = UNUserNotificationCenter.current()
+        let requests = await center.pendingNotificationRequests()
+        guard delivery?.token == token else { return }
+        let identifiers = requests.compactMap { request -> String? in
+            guard let trigger = request.trigger as? UNCalendarNotificationTrigger else { return nil }
+            return accepted.contains { $0.phoneID == request.identifier && $0.matches(trigger.nextTriggerDate()) }
+                ? request.identifier : nil
+        }
+        center.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
 }
 
@@ -508,8 +511,7 @@ extension PhoneWatchConnectivityManager:
             if !session.isPaired ||
                 !session.isWatchAppInstalled {
 
-                self.watchNotificationsActive =
-                    false
+                self.resetDelivery()
             }
         }
 
@@ -547,9 +549,9 @@ extension PhoneWatchConnectivityManager:
         }
 
         let allowed = message["notificationsAllowed"] as? Bool ?? false
-        let count = message["notificationCount"] as? Int
+        let data = message["receipt"] as? Data
         Task { @MainActor in
-            self.handleAcknowledgement(token: token, notificationsAllowed: allowed, notificationCount: count)
+            await self.handleAcknowledgement(token: token, allowed: allowed, data: data)
         }
     }
 
@@ -569,9 +571,9 @@ extension PhoneWatchConnectivityManager:
         }
 
         let allowed = userInfo["notificationsAllowed"] as? Bool ?? false
-        let count = userInfo["notificationCount"] as? Int
+        let data = userInfo["receipt"] as? Data
         Task { @MainActor in
-            self.handleAcknowledgement(token: token, notificationsAllowed: allowed, notificationCount: count)
+            await self.handleAcknowledgement(token: token, allowed: allowed, data: data)
         }
     }
 

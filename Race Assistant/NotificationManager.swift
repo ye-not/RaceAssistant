@@ -103,18 +103,8 @@ final class NotificationManager: NSObject {
 
         let isSpectatorStart = spectatorStartEnabled(for: event, stage: event.stage)
 
-        // Если Watch отвечает
-        // за уведомления,
-        // iPhone ничего не создаёт.
-
-        if !isSpectatorStart && watchOwnsNotifications(for: eventID) {
-
-            print(
-                "iPhone notification skipped: Watch notifications active"
-            )
-
-            return
-        }
+        let start = event.plannedStart
+        let watch = PhoneWatchConnectivityManager.shared
 
         guard let stage =
             event.stage
@@ -135,7 +125,7 @@ final class NotificationManager: NSObject {
 
         var requests: [UNNotificationRequest] = []
         for minutesBefore in offsets {
-            if minutesBefore != 0 && watchOwnsNotifications(for: eventID) { continue }
+            if minutesBefore != 0 && watch.owns(WatchReminder(event: eventID, start: start, minutes: minutesBefore)) { continue }
 
             guard let notificationDate =
                 Calendar.current.date(
@@ -177,17 +167,9 @@ final class NotificationManager: NSObject {
                     minutesBefore
             ]
 
-            let components =
-                Calendar.current.dateComponents(
-                    [
-                        .year,
-                        .month,
-                        .day,
-                        .hour,
-                        .minute
-                    ],
-                    from: notificationDate
-                )
+            var fields: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute]
+            if minutesBefore != 0 { fields.insert(.second) }
+            let components = Calendar.current.dateComponents(fields, from: notificationDate)
 
             let trigger =
                 UNCalendarNotificationTrigger(
@@ -227,7 +209,7 @@ final class NotificationManager: NSObject {
                 }
                 if let minutesBefore = request.content.userInfo["minutesBefore"] as? Int,
                    minutesBefore != 0,
-                   watchOwnsNotifications(for: eventID) {
+                   watch.owns(WatchReminder(event: eventID, start: start, minutes: minutesBefore)) {
                     center.removePendingNotificationRequests(
                         withIdentifiers: [request.identifier]
                     )
@@ -238,6 +220,7 @@ final class NotificationManager: NSObject {
                 )
 
             } catch {
+                failedSchedules.insert(stageID)
                 print(
                     "Ошибка создания iPhone notification: \(error)"
                 )
@@ -248,6 +231,23 @@ final class NotificationManager: NSObject {
     @MainActor private var queuedStages: [PersistentIdentifier: Stage] = [:]
     @MainActor private var schedulingStages: Set<PersistentIdentifier> = []
 
+    @MainActor private var failedSchedules: Set<PersistentIdentifier> = []
+    @MainActor private var recoveryWaiters: [PersistentIdentifier: [CheckedContinuation<Bool, Never>]] = [:]
+
+    // A normal request can join a queued rebuild and return immediately. The
+    // persistent handoff journal must instead wait for the queue to drain.
+    @MainActor
+    func restoreFallback(for stage: Stage) async -> Bool {
+        let id = stage.persistentModelID
+        if schedulingStages.contains(id) {
+            queuedStages[id] = stage
+            return await withCheckedContinuation { waiter in
+                recoveryWaiters[id, default: []].append(waiter)
+            }
+        }
+        return await drainSchedule(for: stage)
+    }
+
     // MARK: - Reschedule Stage
 
     @MainActor
@@ -255,11 +255,24 @@ final class NotificationManager: NSObject {
         let id = stage.persistentModelID
         queuedStages[id] = stage
         guard !schedulingStages.contains(id) else { return }
+        _ = await drainSchedule(for: stage)
+    }
+
+    @MainActor
+    private func drainSchedule(for stage: Stage) async -> Bool {
+        let id = stage.persistentModelID
+        queuedStages[id] = stage
         schedulingStages.insert(id)
-        defer { schedulingStages.remove(id) }
         while let latest = queuedStages.removeValue(forKey: id) {
+            failedSchedules.remove(id)
             await rebuildNotifications(for: latest)
         }
+        schedulingStages.remove(id)
+        let success = failedSchedules.remove(id) == nil
+        for waiter in recoveryWaiters.removeValue(forKey: id) ?? [] {
+            waiter.resume(returning: success)
+        }
+        return success
     }
 
     @MainActor
@@ -326,13 +339,6 @@ final class NotificationManager: NSObject {
         print(
             "iPhone notifications rescheduled as fallback"
         )
-    }
-
-    @MainActor
-    private func watchOwnsNotifications(for eventID: UUID) -> Bool {
-        let watch = PhoneWatchConnectivityManager.shared
-        return watch.watchNotificationsActive &&
-            (watch.lastSentSchedule?.events.contains { $0.id == eventID } ?? false)
     }
 
     // MARK: - Notification Filtering
