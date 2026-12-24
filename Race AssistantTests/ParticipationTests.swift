@@ -17,7 +17,7 @@ struct ParticipationTests {
         #expect(SchedulePresentation.relevant(inspection, stage: stage))
     }
 
-    @Test func athleteRequiresSelectedClassAndSpectatorIsExplicit() {
+    @Test func athleteWithoutSelectionIncludesAllClassesAndSpectatorIsExplicit() {
         let stage = Stage(name: "Stage", startDate: .now, endDate: .now)
         let gt4 = RaceClass(name: "GT4", shortName: "GT4")
         let tcr = RaceClass(name: "TCR", shortName: "TCR")
@@ -26,7 +26,12 @@ struct ParticipationTests {
         #expect(!stage.isInterested)
         stage.participation = .athlete
         #expect(stage.isInterested)
-        #expect(!SchedulePresentation.relevant(practice, stage: stage))
+        // Product decision RA-DEV-005, supplement §8, docs/PROJECT.md.
+        #expect(SchedulePresentation.relevant(practice, stage: stage))
+        let official = ScheduleEvent(title: "Judges", plannedStart: .now, plannedDuration: 10, stage: stage)
+        #expect(!SchedulePresentation.relevant(official, stage: stage))
+        let unclassified = ScheduleEvent(title: "Race", plannedStart: .now, plannedDuration: 10, stage: stage, isRace: true)
+        #expect(SchedulePresentation.relevant(unclassified, stage: stage))
         stage.participationClasses = [tcr]
         #expect(!SchedulePresentation.relevant(practice, stage: stage))
         stage.participationClasses = [gt4]
@@ -117,5 +122,29 @@ extension ParticipationTests {
         series.isFollowed = false
         #expect(!notifications.shouldNotify(for: qualifying, stage: stage))
         #expect(StageParticipation.official.title == "Судья / Official")
+    }
+}
+
+extension ParticipationTests {
+    @Test func changeAudienceIsDistinctFromVisibility() {
+        let stage = Stage(name: "Test", startDate: .now, endDate: .now)
+        stage.participation = .spectator
+        let event = ScheduleEvent(title: "Briefing", plannedStart: .now, plannedDuration: 10, stage: stage)
+        #expect(SchedulePresentation.relevant(event, stage: stage))
+        #expect(SchedulePresentation.changeRecipients([(event, stage, [.added])]).isEmpty)
+        event.isRace = true
+        #expect(SchedulePresentation.changeRecipients([(event, stage, [.typo, .description, .stream])]).isEmpty)
+        for change in [SchedulePresentation.Change.start, .end, .duration, .added, .cancelled, .venue, .audience] {
+            let ids = SchedulePresentation.changeRecipients([(event, stage, [change]), (event, stage, [change])])
+            #expect(ids == [event.notificationID])
+        }
+        stage.participation = .official
+        let mc = Role(name: "Medical Car", shortName: "MC")
+        event.eventRoles = [EventRole(scheduleEvent: event, role: mc)]
+        #expect(SchedulePresentation.changeRecipients([(event, stage, [.added])]) == [event.notificationID])
+        stage.myRole = Role(name: "Judge", shortName: "J")
+        #expect(SchedulePresentation.changeRecipients([(event, stage, [.added])]).isEmpty)
+        stage.myRole = mc
+        #expect(SchedulePresentation.changeRecipients([(event, stage, [.added])]) == [event.notificationID])
     }
 }
