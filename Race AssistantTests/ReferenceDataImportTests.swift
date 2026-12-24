@@ -394,6 +394,14 @@ extension ReferenceDataImportTests {
         defer { try? fm.removeItem(at: copy) }
         try fm.copyItem(at: original, to: copy)
         let url = copy.appendingPathComponent("old.store")
+        let originalFile = original.appendingPathComponent("old.store")
+        let bytes = try Data(contentsOf: originalFile)
+        // Simulate an interrupted copy. The old store must remain recoverable.
+        try Data("invalid sqlite".utf8).write(to: url, options: .atomic)
+        #expect(throws: Error.self) { try container(at: url) }
+        try fm.removeItem(at: copy)
+        try fm.copyItem(at: original, to: copy)
+        #expect(try Data(contentsOf: url) == bytes)
         let store = try container(at: url)
         let context = store.mainContext
         let stage = try #require(context.fetch(FetchDescriptor<Stage>()).first)
@@ -401,14 +409,32 @@ extension ReferenceDataImportTests {
         let personal = try #require(stage.scheduleEvents.first)
         #expect(personal.actualDuration == 19 && period.scheduleEvent === personal)
         let endpoint = URL(string: "http://127.0.0.1:58405")!
-        let value = try await OfficialSchedule.fetch(from: endpoint, id: sample(1, []).id)
+        let scheduleID = sample(1, []).id
+        var baseline: OfficialSchedule?
+        var localID: UUID?
+        if let source = ProcessInfo.processInfo.environment["RA_LOCAL_BASELINE"], let v1 = UUID(uuidString: source) {
+            let row = OfficialSchedule.Row(id: UUID(uuidString: "22222222-2222-4222-8222-222222222222")!,
+                title: "Race", start: "08:00:00", end: "08:15:00", next_day: false, minutes: 15)
+            let first = OfficialSchedule(schemaVersion: 2, version: 1, id: scheduleID, versionId: v1,
+                series: "Series", stage: "Round", day: "2027-01-03", zone: "UTC", rows: [row])
+            try first.apply(to: stage, context: context)
+            localID = try #require(stage.scheduleEvents.first { $0.officialSessionID == row.id }).notificationID
+            baseline = first
+        }
+        let value = try await OfficialSchedule.fetch(from: endpoint, id: scheduleID, previous: baseline)
         try value.apply(to: stage, context: context)
+        if let localID {
+            let updated = try #require(stage.scheduleEvents.first { $0.notificationID == localID })
+            #expect(updated.title == "Race revised")
+            #expect(value.rows.first?.start == "09:00:00")
+        }
         let repeatValue = try await OfficialSchedule.fetch(from: endpoint, id: value.id, previous: value)
         let changed = try repeatValue.apply(to: stage, context: context)
         #expect(!changed)
         #expect(stage.scheduleEvents.count == value.rows.count + 1)
         #expect(period.lapCount == 3 && period.scheduleEvent === personal)
         #expect(personal.notificationID.uuidString == "00112233-4455-6677-8899-AABBCCDDEEFF")
+        #expect(try Data(contentsOf: originalFile) == bytes)
     }
 }
 

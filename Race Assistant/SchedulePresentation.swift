@@ -145,7 +145,7 @@ extension SchedulePresentation {
         for (event, stage, changes) in entries where !important.isDisjoint(with: changes) {
             guard stage.isInterested else { continue }
             let matches = stage.participation == .spectator ? event.isRace : relevant(event, stage: stage)
-            if matches { result.insert(event.notificationID) }
+            if matches { result.insert(event.officialSessionID ?? event.notificationID) }
         }
         return result
     }

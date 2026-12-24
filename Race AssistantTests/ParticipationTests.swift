@@ -148,3 +148,27 @@ extension ParticipationTests {
         #expect(SchedulePresentation.changeRecipients([(event, stage, [.added])]) == [event.notificationID])
     }
 }
+
+
+extension ParticipationTests {
+    @Test func lostAudienceAndOverlappingStagesUseOneOfficialID() {
+        let stage = Stage(name: "Stage", startDate: .now, endDate: .now)
+        stage.participation = .official
+        let mc = Role(name: "Medical Car", shortName: "MC")
+        stage.myRole = mc
+        let id = UUID()
+        let previous = ScheduleEvent(title: "Work", plannedStart: .now, plannedDuration: 5)
+        previous.officialSessionID = id
+        previous.eventRoles = [EventRole(scheduleEvent: previous, role: mc)]
+        let current = ScheduleEvent(title: "Work", plannedStart: .now, plannedDuration: 5)
+        current.officialSessionID = id
+        let other = Stage(name: "Overlap", startDate: .now, endDate: .now)
+        other.participation = .official
+        #expect(SchedulePresentation.changeRecipients([(current, stage, [.audience])]).isEmpty)
+        #expect(SchedulePresentation.changeRecipients([(previous, stage, [.audience]),
+            (current, stage, [.audience])]) == [id])
+        current.eventRoles = [EventRole(scheduleEvent: current, role: mc)]
+        #expect(SchedulePresentation.changeRecipients([(previous, stage, [.start]),
+            (current, other, [.start])]) == [id])
+    }
+}

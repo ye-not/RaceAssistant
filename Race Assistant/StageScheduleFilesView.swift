@@ -26,6 +26,7 @@ struct StageScheduleFilesView: View {
             }
             let value = try await OfficialSchedule.fetch(from: URL(string: "http://127.0.0.1:58405")!,
                                                          id: id, previous: previous)
+            guard previous != nil || UUID(uuidString: scheduleKey) == id else { return }
             if value == previous {
                 message = "Установлена последняя версия."
             } else {
@@ -74,7 +75,7 @@ struct StageScheduleFilesView: View {
             Section("Тестовый сервер на этом Mac") {
                 if stage.officialSnapshot == nil {
                     TextField("UUID расписания", text: $scheduleKey)
-                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .autocorrectionDisabled().textInputAutocapitalization(.never).disabled(loading)
                         .onChange(of: scheduleKey) { preview = nil }
                 }
                 Button("Проверить обновления") {
