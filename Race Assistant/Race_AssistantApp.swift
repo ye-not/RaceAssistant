@@ -11,14 +11,48 @@ import SwiftData
 @main
 struct Race_AssistantApp: App {
 
+    #if DEBUG && targetEnvironment(simulator)
+    // UI tests exercise the real queries without seeding or editing a persistent store.
+    private static let upcomingFixture: ModelContainer? = {
+        guard let input = ProcessInfo.processInfo.environment["RA_UI_FUTURE_STAGES"],
+              let count = Int(input), (0...12).contains(count) else { return nil }
+        do {
+            let config = ModelConfiguration(isStoredInMemoryOnly: true)
+            let store = try ModelContainer(for: Championship.self, Stage.self, Circuit.self,
+                                           Role.self, RaceInterruption.self, configurations: config)
+            let calendar = Calendar.current
+            let today = calendar.startOfDay(for: .now)
+            let series = Championship(name: "Preview")
+            let season = Season(year: calendar.component(.year, from: today), championship: series)
+            store.mainContext.insert(series)
+            store.mainContext.insert(season)
+            // Today belongs in the full list but must not affect the hidden count.
+            for index in 0...count {
+                let date = calendar.date(byAdding: .day, value: index, to: today)!
+                store.mainContext.insert(Stage(name: "Fixture-\(index)-end", startDate: date, endDate: date, season: season))
+            }
+            try store.mainContext.save()
+            return store
+        } catch {
+            fatalError("Upcoming stages fixture failed: \(error)")
+        }
+    }()
+    #endif
+
     var sharedModelContainer: ModelContainer {
-        AppModelContainer.shared
+        #if DEBUG && targetEnvironment(simulator)
+        if let fixture = Self.upcomingFixture { return fixture }
+        #endif
+        return AppModelContainer.shared
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .task {
+                    #if DEBUG && targetEnvironment(simulator)
+                    guard Self.upcomingFixture == nil else { return }
+                    #endif
                     let context = sharedModelContainer.mainContext
 
                     DefaultReferenceData.seedIfNeeded(

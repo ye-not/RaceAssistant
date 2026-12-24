@@ -277,6 +277,13 @@ struct ContentView: View {
                             }
                         }
 
+                        let hidden = allUpcoming.count - upcoming.count
+                        if hidden > 0 {
+                            Text("Скрыто этапов — \(hidden)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("upcoming.hiddenCount")
+                        }
                         NavigationLink {
                             UpcomingStagesView()
                         } label: {
