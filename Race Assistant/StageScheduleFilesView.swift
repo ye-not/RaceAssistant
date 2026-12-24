@@ -10,6 +10,45 @@ struct StageScheduleFilesView: View {
     @State private var exportDocument = JSONExportDocument(data: Data())
     @State private var message: String?
 
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var scheduleKey = ""
+    @State private var preview: OfficialSchedule?
+    @State private var loading = false
+
+    private func checkLocalServer() async {
+        loading = true
+        defer { loading = false }
+        do {
+            let previous = try stage.officialSnapshot.map { try JSONDecoder().decode(OfficialSchedule.self, from: $0) }
+            guard let id = previous?.id ?? UUID(uuidString: scheduleKey) else {
+                message = "Укажите UUID расписания."
+                return
+            }
+            let value = try await OfficialSchedule.fetch(from: URL(string: "http://127.0.0.1:58405")!,
+                                                         id: id, previous: previous)
+            if value == previous {
+                message = "Установлена последняя версия."
+            } else {
+                preview = value
+            }
+        } catch {
+            message = "Не удалось получить проверенную версию. Локальное расписание сохранено."
+        }
+    }
+
+    private func applyPreview(_ value: OfficialSchedule) {
+        do {
+            try value.apply(to: stage, context: modelContext)
+            preview = nil
+            message = "Версия сохранена на устройстве."
+            PhoneWatchConnectivityManager.shared.sendPreferredStage()
+            Task { await NotificationManager.shared.rescheduleNotifications(for: stage) }
+        } catch {
+            message = "Обновление не применено. Проверьте версию и локальные правки."
+        }
+    }
+    #endif
+
     private var bundledURL: URL? {
         guard let seedURL = Bundle.main.url(forResource: "RaceAssistantSeed", withExtension: "json"),
               let data = try? Data(contentsOf: seedURL),
@@ -31,6 +70,26 @@ struct StageScheduleFilesView: View {
 
     var body: some View {
         List {
+            #if DEBUG && targetEnvironment(simulator)
+            Section("Тестовый сервер на этом Mac") {
+                if stage.officialSnapshot == nil {
+                    TextField("UUID расписания", text: $scheduleKey)
+                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .onChange(of: scheduleKey) { preview = nil }
+                }
+                Button("Проверить обновления") {
+                    preview = nil
+                    Task { await checkLocalServer() }
+                }.disabled(loading)
+                if let value = preview {
+                    Text("\(value.series) · \(value.stage) · \(value.day) · \(value.zone)")
+                    ForEach(value.rows, id: \.id) { row in
+                        Text("\(row.start)–\(row.end) · \(row.title)")
+                    }
+                    Button("Применить версию \(value.version) к этапу «\(stage.name)»") { applyPreview(value) }
+                }
+            }
+            #endif
             Section {
                 Button("Скачать JSON этого этапа") { export() }
                 Button("Загрузить JSON этого этапа") { showingImporter = true }

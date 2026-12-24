@@ -35,12 +35,11 @@ enum SchedulePresentation {
             guard let role = stage.myRole else {
                 return event.eventRoles.contains { $0.role != nil }
             }
-            let assigned = stage.scheduleEvents.contains { candidate in
-                candidate.eventRoles.contains { $0.role === role }
-            }
-            return !assigned || watchRelevant(event, role: role)
+            return watchRelevant(event, role: role)
         case .athlete:
-            if stage.participationClasses.isEmpty { return true }
+            if stage.participationClasses.isEmpty {
+                return event.isRace || event.eventClasses.contains { $0.raceClass != nil }
+            }
             return event.eventClasses.contains { link in
                 guard let value = link.raceClass else { return false }
                 return stage.participationClasses.contains { $0 === value }
@@ -130,5 +129,24 @@ enum SchedulePresentation {
         let name = classes(event)
         let prefix = event.status == "red_flag" ? "КРАСНЫЙ ФЛАГ · " : (current ? "● СЕЙЧАС · " : "")
         return "\(prefix)\(name.isEmpty ? "Без класса" : name) · \(day) · \(RaceClock.time(event.plannedStart))"
+    }
+}
+
+extension SchedulePresentation {
+    enum Change: Hashable {
+        case start, end, duration, added, cancelled, venue, audience
+        case typo, description, stream
+    }
+
+    // One result per activity per publication, even for overlapping subscriptions.
+    static func changeRecipients(_ entries: [(ScheduleEvent, Stage, Set<Change>)]) -> Set<UUID> {
+        let important: Set<Change> = [.start, .end, .duration, .added, .cancelled, .venue, .audience]
+        var result = Set<UUID>()
+        for (event, stage, changes) in entries where !important.isDisjoint(with: changes) {
+            guard stage.isInterested else { continue }
+            let matches = stage.participation == .spectator ? event.isRace : relevant(event, stage: stage)
+            if matches { result.insert(event.notificationID) }
+        }
+        return result
     }
 }

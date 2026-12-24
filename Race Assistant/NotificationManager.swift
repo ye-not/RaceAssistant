@@ -361,13 +361,10 @@ final class NotificationManager: NSObject {
         let title = event.title.lowercased()
         guard event.isRace || title.contains("квалификац") || title.contains("qualif") else { return false }
 
-        if stage.participation == .official, let role = stage.myRole {
-            let hasAssignedEvents = stage.scheduleEvents.contains {
-                $0.eventRoles.contains { $0.role === role }
-            }
-            if hasAssignedEvents { return SchedulePresentation.watchRelevant(event, role: role) }
+        if stage.participation == .official || stage.participation == .athlete {
+            return SchedulePresentation.relevant(event, stage: stage)
         }
-        if stage.participation == .spectator || stage.participation == .athlete {
+        if stage.participation == .spectator {
             let chosen = stage.participationClasses
             if chosen.isEmpty { return true }
             return event.eventClasses.contains { link in

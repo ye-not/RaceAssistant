@@ -78,3 +78,19 @@ extension CatalogRegressionTests {
         #expect(!CircuitListView.matches(circuit, query: "old"))
     }
 }
+
+extension CatalogRegressionTests {
+    @Test func weekBoundariesAcrossYear() throws {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let monday = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 28)))
+        let next = try #require(calendar.date(byAdding: .weekOfYear, value: 1, to: monday))
+        let stage = Stage(name: "Winter", startDate: monday.addingTimeInterval(-3600), endDate: monday)
+        #expect(UpcomingStagesView.overlaps(stage, week: monday, calendar: calendar))
+        #expect(!UpcomingStagesView.overlaps(stage, week: next, calendar: calendar))
+        stage.startDate = next
+        stage.endDate = next
+        #expect(!UpcomingStagesView.overlaps(stage, week: monday, calendar: calendar))
+        #expect(UpcomingStagesView.overlaps(stage, week: next, calendar: calendar))
+    }
+}

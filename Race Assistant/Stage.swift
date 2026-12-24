@@ -41,6 +41,7 @@ final class Stage {
 
     // Последний внешний импорт расписания для этапа.
     var scheduleUpdatedAt: Date?
+    var officialSnapshot: Data?
 
     // Роль пользователя на конкретном этапе
     var myRole: Role?

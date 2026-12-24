@@ -744,6 +744,7 @@ enum SeedDataImporter {
             return
         }
 
+        guard stage.officialSnapshot == nil else { return }
         stage.scheduleTimeZoneIdentifier = schedule.timeZoneIdentifier
         let allRoles =
             try modelContext.fetch(
@@ -1391,6 +1392,7 @@ extension SeedDataImporter {
                 stageName: schedule.stageName, modelContext: modelContext) else {
                 throw ExternalScheduleError.stageNotFound(schedule.stageName)
             }
+            guard stage.officialSnapshot == nil else { throw ExternalScheduleError.invalidSchedule("Используйте обновление по идентификаторам сессий.") }
             if let expectedStage, stage !== expectedStage {
                 throw ExternalScheduleError.invalidSchedule("Выбран файл другого этапа: \(schedule.stageName)")
             }
