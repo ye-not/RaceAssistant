@@ -218,7 +218,28 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
 
     @MainActor
     func sendPreferredStage() {
-        let stages = (try? AppModelContainer.shared.mainContext.fetch(FetchDescriptor<Stage>())) ?? []
+        do {
+            try Self.routePreferredStage(fetch: {
+                try AppModelContainer.shared.mainContext.fetch(FetchDescriptor<Stage>())
+            }) { stage, stages in
+                if let stage {
+                    send(stage: stage, stages: stages)
+                } else {
+                    var empty = WatchScheduleData(championshipName: "", seasonYear: 0, stageName: "", circuitName: "", myRole: "", events: [])
+                    empty.stageAvailable = false
+                    send(schedule: empty)
+                }
+            }
+        } catch {
+            lastSyncError = "Не удалось прочитать расписание для Watch."
+        }
+    }
+
+    // Only a successful read can invalidate the Watch cache.
+    @MainActor
+    static func routePreferredStage(fetch: () throws -> [Stage],
+                                    deliver: (Stage?, [Stage]) -> Void) throws {
+        let stages = try fetch()
         let now = Date()
         let nonempty = stages.filter {
             $0.season?.championship != nil && $0.isInterested &&
@@ -232,22 +253,25 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
         let stewardStage = SchedulePresentation.todayStages(nonempty, now: now).first {
             StewardRole.matches($0) && $0.stewardIncidents.contains { $0.status != .decided }
         }
-        if let stage = stewardStage ?? SchedulePresentation.workingStage(nonempty, now: now)
-            ?? SchedulePresentation.todayStages(nonempty, now: now).first ?? upcoming.first {
-            send(stage: stage)
-        } else {
-            // Explicitly invalidate an old Watch cache; never re-send a deleted stage.
-            var empty = WatchScheduleData(championshipName: "", seasonYear: 0, stageName: "", circuitName: "", myRole: "", events: [])
-            empty.stageAvailable = false
-            send(schedule: empty)
-        }
+        let stage = stewardStage ?? SchedulePresentation.workingStage(nonempty, now: now)
+            ?? SchedulePresentation.todayStages(nonempty, now: now).first ?? upcoming.first
+        deliver(stage, stages)
     }
 
     // MARK: - Send Stage
 
     @MainActor
     func send(stage requestedStage: Stage) {
-        let stages = (try? AppModelContainer.shared.mainContext.fetch(FetchDescriptor<Stage>())) ?? []
+        do {
+            let stages = try AppModelContainer.shared.mainContext.fetch(FetchDescriptor<Stage>())
+            send(stage: requestedStage, stages: stages)
+        } catch {
+            lastSyncError = "Не удалось прочитать расписание для Watch."
+        }
+    }
+
+    @MainActor
+    private func send(stage requestedStage: Stage, stages: [Stage]) {
         guard requestedStage.season?.championship != nil, requestedStage.isInterested else {
             sendPreferredStage()
             return

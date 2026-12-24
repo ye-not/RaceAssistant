@@ -38,3 +38,27 @@ struct PhoneScheduleSourceTests {
         }
     }
 }
+
+extension PhoneScheduleSourceTests {
+    @Test func failedReadNeverDeliversAClear() throws {
+        enum ReadFailure: Error { case unavailable }
+        var deliveries: [Stage?] = []
+        func route(_ read: () throws -> [Stage]) throws {
+            try PhoneWatchConnectivityManager.routePreferredStage(fetch: read) { stage, _ in
+                deliveries.append(stage)
+            }
+        }
+        let series = Championship(name: "Series")
+        let season = Season(year: 2027, championship: series)
+        let stage = Stage(name: "Round", startDate: .now, endDate: .now, season: season)
+        stage.participation = .spectator
+        stage.scheduleEvents = [ScheduleEvent(title: "Race", plannedStart: .now, plannedDuration: 20, stage: stage)]
+        try route { [stage] }
+        #expect(throws: ReadFailure.self) { try route { throw ReadFailure.unavailable } }
+        #expect(deliveries.count == 1)
+        #expect(deliveries.first! === stage)
+        try route { [] }
+        #expect(deliveries.count == 2)
+        #expect(deliveries.last! == nil)
+    }
+}
