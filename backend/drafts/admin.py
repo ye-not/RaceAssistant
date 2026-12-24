@@ -12,7 +12,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path
 
 from .history import record, restore_locked, validate_interval
-from .models import Draft, Session
+from .models import Draft, Session, Publication
+from .publication import publish_locked
 
 
 class DraftForm(forms.ModelForm):
@@ -104,9 +105,31 @@ class DraftAdmin(admin.ModelAdmin):
     def get_urls(self):
         view = self.admin_site.admin_view(self.versions)
         return [
+            path("<int:pk>/versions/<int:number>/publish/", self.admin_site.admin_view(self.publish),
+                 name="draft_publish"),
             path("<int:pk>/versions/", view, name="draft_versions"),
             path("<int:pk>/versions/<int:number>/", view, name="draft_version"),
         ] + super().get_urls()
+
+    @transaction.atomic
+    def publish(self, request, pk, number):
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        draft = get_object_or_404(self.get_queryset(request).select_for_update(), pk=pk)
+        if not self.has_change_permission(request, draft):
+            raise PermissionDenied
+        if number != draft.revision or request.POST.get("expected") != str(number):
+            return HttpResponse("Обновите черновик перед публикацией.", status=409)
+        version = get_object_or_404(draft.versions, number=number)
+        if not Publication.objects.filter(draft=draft, revision=version).exists():
+            try:
+                publish_locked(draft, version, request.user)
+            except ValidationError:
+                return HttpResponse("Проверка версии не пройдена.", status=422)
+            self.log_change(request, draft, f"Опубликована версия {number}")
+        return redirect("admin:draft_versions", pk)
 
     @transaction.atomic
     def versions(self, request, pk, number=None):

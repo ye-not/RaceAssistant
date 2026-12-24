@@ -1,11 +1,31 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Race Assistant · Local circuit catalog",
+    "title": "Race Assistant · Local catalog and schedules",
     "version": "0.1.0",
-    "description": "Draft C02 for synthetic examples. Only API v1 and payload schema 1 are supported. Other API versions return 400."
+    "description": "Draft C02 for synthetic examples. Only API v1 and payload schema 1 are supported. Other catalog versions return 400. The schedule prototype exposes only /v1/schedules."
   },
   "paths": {
+    "/v1/schedules": {
+      "get": {
+        "operationId": "publishedSchedules",
+        "responses": {
+          "200": {
+            "description": "Latest explicitly published snapshots in UUID order",
+            "content": {"application/json": {
+              "schema": {
+                "type": "object", "required": ["schemaVersion", "items"], "additionalProperties": false,
+                "properties": {
+                  "schemaVersion": {"const": 1},
+                  "items": {"type": "array", "items": {"$ref": "#/components/schemas/PublishedSchedule"}}
+                }
+              },
+              "example": {"schemaVersion": 1, "items": []}
+            }}
+          }
+        }
+      }
+    },
     "/v1/catalog": {
       "get": {
         "operationId": "listCircuits",
@@ -63,6 +83,26 @@
   },
   "components": {
     "schemas": {
+      "PublishedSchedule": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "version", "series", "stage", "day", "zone", "rows"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "version": {"type": "integer", "minimum": 1},
+          "series": {"type": "string"}, "stage": {"type": "string"},
+          "day": {"type": "string", "format": "date"}, "zone": {"type": "string"},
+          "rows": {"type": "array", "minItems": 1, "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["title", "start", "end", "minutes", "next_day"],
+            "properties": {
+              "title": {"type": "string"},
+              "start": {"type": "string", "description": "Local ISO time in schedule zone"},
+              "end": {"type": "string", "description": "Local ISO time in schedule zone"},
+              "minutes": {"type": "integer", "minimum": 1}, "next_day": {"type": "boolean"}
+            }
+          }}
+        }
+      },
       "Circuit": {
         "type": "object",
         "additionalProperties": false,

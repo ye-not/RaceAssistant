@@ -1,3 +1,4 @@
+import uuid
 from zoneinfo import available_timezones
 
 from django.conf import settings
@@ -58,3 +59,13 @@ class Revision(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["draft", "number"], name="draft_revision_number")
         ]
+
+
+class Publication(models.Model):
+    """One stable public address, independent of session and draft primary keys."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    draft = models.OneToOneField(Draft, on_delete=models.PROTECT)
+    revision = models.OneToOneField(Revision, on_delete=models.PROTECT)
+    payload = models.JSONField()
+    published_at = models.DateTimeField(auto_now=True)
+    publisher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)

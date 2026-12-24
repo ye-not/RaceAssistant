@@ -244,6 +244,47 @@ class DraftTests(TestCase):
             self.assertEqual((draft.stage, draft.rows.get().minutes, draft.versions.count()), ("Этап один", 30, 1))
 
 
+    def test_explicit_publication_is_stable_and_separate_from_restore(self):
+        draft = self.create()
+        api = reverse("schedules")
+        publish = reverse("admin:draft_publish", args=[draft.pk, 1])
+        self.assertEqual(Client().get(api).json()["items"], [])
+        self.assertEqual(self.client.post(publish, {"expected": 1}).status_code, 403)
+        admin = User.objects.create_user("publisher", is_staff=True, is_superuser=True)
+        self.client.force_login(admin)
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(admin)
+        self.assertEqual(strict.post(publish, {"expected": 1}).status_code, 403)
+        self.assertEqual(self.client.get(publish).status_code, 405)
+        self.assertEqual(self.client.post(publish, {"expected": 0}).status_code, 409)
+        self.assertEqual(Client().get(api).json()["items"], [])
+        for _ in range(2):
+            self.assertEqual(self.client.post(publish, {"expected": 1}).status_code, 302)
+        self.assertEqual(LogEntry.objects.filter(user=admin).count(), 1)
+        first = Client().get(api).json()["items"][0]
+        self.assertEqual(set(first), {"id", "series", "stage", "day", "zone", "version", "rows"})
+        self.assertEqual(first["version"], 1)
+        data = self.form(stage="Новый", expected=1, **{"rows-INITIAL_FORMS": 1, "rows-0-id": draft.rows.get().pk})
+        change = reverse("admin:drafts_draft_change", args=[draft.pk])
+        self.assertEqual(self.client.post(change, data).status_code, 302)
+        self.assertEqual(self.client.post(publish, {"expected": 1}).status_code, 409)
+        self.assertEqual(Client().get(api).json()["items"], [first])
+        second = reverse("admin:draft_publish", args=[draft.pk, 2])
+        self.assertEqual(self.client.post(second, {"expected": 2}).status_code, 302)
+        restore = reverse("admin:draft_version", args=[draft.pk, 1])
+        self.assertEqual(self.client.post(restore, {"expected": 2}).status_code, 302)
+        self.assertEqual(Client().get(api).json()["items"], [dict(first, stage="Новый", version=2)])
+        self.assertEqual(Client().post(api).status_code, 405)
+
+    def test_invalid_publication_keeps_catalog_empty(self):
+        draft = self.create()
+        draft.versions.update(snapshot={})
+        self.client.force_login(User.objects.create_user("publisher", is_staff=True, is_superuser=True))
+        publish = reverse("admin:draft_publish", args=[draft.pk, 1])
+        self.assertEqual(self.client.post(publish, {"expected": 1}).status_code, 422)
+        self.assertEqual(Client().get(reverse("schedules")).json()["items"], [])
+
+
 class ParallelEditTests(TransactionTestCase):
     def test_only_one_editor_can_commit_the_same_revision(self):
         from concurrent.futures import ThreadPoolExecutor
