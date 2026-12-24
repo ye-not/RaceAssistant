@@ -32,7 +32,9 @@ enum SchedulePresentation {
     static func relevant(_ event: ScheduleEvent, stage: Stage) -> Bool {
         switch stage.participation {
         case .official:
-            guard let role = stage.myRole else { return true }
+            guard let role = stage.myRole else {
+                return event.eventRoles.contains { $0.role != nil }
+            }
             let assigned = stage.scheduleEvents.contains { candidate in
                 candidate.eventRoles.contains { $0.role === role }
             }
