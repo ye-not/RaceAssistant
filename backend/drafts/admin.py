@@ -13,7 +13,7 @@ from django.urls import path
 
 from .history import record, restore_locked, validate_interval
 from .models import Draft, Session, Publication
-from .publication import publish_locked
+from .publication import changes, publish_locked
 
 
 class DraftForm(forms.ModelForm):
@@ -105,11 +105,76 @@ class DraftAdmin(admin.ModelAdmin):
     def get_urls(self):
         view = self.admin_site.admin_view(self.versions)
         return [
+            path("<int:pk>/releases/", self.admin_site.admin_view(self.releases), name="draft_releases"),
+            path("<int:pk>/releases/<int:number>/", self.admin_site.admin_view(self.releases),
+                 name="draft_release"),
             path("<int:pk>/versions/<int:number>/publish/", self.admin_site.admin_view(self.publish),
                  name="draft_publish"),
             path("<int:pk>/versions/", view, name="draft_versions"),
             path("<int:pk>/versions/<int:number>/", view, name="draft_version"),
         ] + super().get_urls()
+
+    @transaction.atomic
+    def releases(self, request, pk, number=None):
+        if request.method not in ("GET", "POST"):
+            return HttpResponseNotAllowed(["GET", "POST"])
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        drafts = self.get_queryset(request)
+        if request.method == "POST":
+            drafts = drafts.select_for_update()
+        draft = get_object_or_404(drafts, pk=pk)
+        if not self.has_change_permission(request, draft):
+            raise PermissionDenied
+        publication = get_object_or_404(Publication, draft=draft)
+        versions = publication.releases.select_related("publisher", "revision")
+        current = versions.get(revision=publication.revision)
+        selected = get_object_or_404(versions, number=number) if number is not None else current
+        if request.method == "POST":
+            if number is None or request.POST.get("confirm") != "publish":
+                return HttpResponse("Не подтверждена публикация.", status=400)
+            if (request.POST.get("expected") != str(draft.revision)
+                    or request.POST.get("current") != str(current.id)):
+                return HttpResponse("Обновите историю перед откатом.", status=409)
+            if selected.legacy or selected.pk == current.pk:
+                return HttpResponse("Эта версия недоступна для отката.", status=422)
+            try:
+                with transaction.atomic():
+                    source = selected.revision
+                    # The immutable release, not today's editable draft, is authoritative.
+                    if source.draft_id != draft.pk or source.number != selected.number:
+                        raise ValidationError("Версия не соответствует черновику.")
+                    source.snapshot = dict(selected.payload, author_id=draft.author_id)
+                    restore_locked(draft, source, request.user)
+                    new = publish_locked(draft, draft.versions.get(number=draft.revision), request.user)
+                    self.log_change(request, draft, f"Откат публикации № {current.number} к № {number}. "
+                                                    f"Опубликована новая версия № {new.number}.")
+            except ValidationError:
+                return HttpResponse("Ошибка проверки. Публикация не изменена.", status=422)
+            return redirect("admin:draft_release", pk, new.number)
+
+        base = None
+        differences = None
+        if "base" in request.GET:
+            try:
+                base_number = int(request.GET["base"])
+                if not 0 < base_number <= 2147483647:
+                    raise ValueError
+            except ValueError:
+                return HttpResponse("Неверная версия.", status=400)
+            base = get_object_or_404(versions, number=base_number)
+            if not selected.legacy and not base.legacy:
+                diff = changes(base.payload, selected.payload)
+                before = {item["id"]: item for item in base.payload["rows"]}
+                after = {item["id"]: item for item in selected.payload["rows"]}
+                differences = [(label, [(before.get(uid), after.get(uid)) for uid in diff[key]])
+                               for label, key in [("Добавлены", "added"), ("Изменены", "changed"),
+                                                  ("Отменены", "cancelled")]]
+        return render(request, "admin/drafts/releases.html", {
+            **self.admin_site.each_context(request), "title": f"История публикаций · {draft}",
+            "draft": draft, "versions": versions, "selected": selected, "current": current,
+            "base": base, "differences": differences,
+        })
 
     @transaction.atomic
     def publish(self, request, pk, number):
