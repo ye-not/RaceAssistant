@@ -1,0 +1,10 @@
+**
+!requirements.txt
+!manage.py
+!openapi.json
+!config/*.py
+!catalog/*.py
+!catalog/migrations/*.py
+!drafts/*.py
+!drafts/migrations/*.py
+!drafts/templates/admin/drafts/draft/*.html
