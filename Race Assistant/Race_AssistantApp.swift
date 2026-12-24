@@ -26,10 +26,12 @@ struct Race_AssistantApp: App {
             let season = Season(year: calendar.component(.year, from: today), championship: series)
             store.mainContext.insert(series)
             store.mainContext.insert(season)
+            let track = Circuit(name: "Fixture Track")
+            store.mainContext.insert(track)
             // Today belongs in the full list but must not affect the hidden count.
             for index in 0...count {
                 let date = calendar.date(byAdding: .day, value: index, to: today)!
-                store.mainContext.insert(Stage(name: "Fixture-\(index)-end", startDate: date, endDate: date, season: season))
+                store.mainContext.insert(Stage(name: "Fixture-\(index)-end", startDate: date, endDate: date, season: season, circuit: index == 0 ? track : nil))
             }
             try store.mainContext.save()
             return store

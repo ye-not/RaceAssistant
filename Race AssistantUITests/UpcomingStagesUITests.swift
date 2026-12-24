@@ -74,3 +74,36 @@ final class UpcomingStagesUITests: XCTestCase {
     }
     func testTwelveStagesLandscapeLargeText() { check(12, landscape: true) }
 }
+
+extension UpcomingStagesUITests {
+    func testCalendarRoundTrip() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["RA_UI_FUTURE_STAGES"] = "1"
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Race Assistant"].waitForExistence(timeout: 12))
+        let all = app.buttons["Все предстоящие этапы"]
+        XCTAssertTrue(reveal(all, in: app))
+        all.tap()
+        let week = app.buttons["calendar.week"]
+        XCTAssertTrue(week.waitForExistence(timeout: 5))
+        week.tap()
+        let bar = app.navigationBars["Календарь недели"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        app.buttons["Следующая неделя"].tap()
+        app.buttons["Текущая неделя"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Fixture-0-end")).element
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let stage = app.navigationBars["Fixture-0-end"]
+        XCTAssertTrue(stage.waitForExistence(timeout: 5))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Fixture Track")).element.tap()
+        let track = app.navigationBars["Fixture Track"]
+        XCTAssertTrue(track.waitForExistence(timeout: 5))
+        track.buttons["BackButton"].tap()
+        XCTAssertTrue(stage.waitForExistence(timeout: 5))
+        stage.buttons["BackButton"].tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.exists)
+    }
+}

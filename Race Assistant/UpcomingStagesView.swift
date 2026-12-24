@@ -10,7 +10,23 @@ struct UpcomingStagesView: View {
     @State private var search = ""
     @State private var configuring = false
 
-    private var upcoming: [Stage] { SchedulePresentation.upcoming(stages, now: .now) }
+    @State private var week: Date?
+
+    static func overlaps(_ stage: Stage, week: Date, calendar: Calendar = .current) -> Bool {
+        guard let interval = calendar.dateInterval(of: .weekOfYear, for: week) else { return false }
+        let last = max(stage.endDate, stage.scheduleEvents.map(SchedulePresentation.end).max() ?? stage.endDate)
+        return stage.startDate < interval.end && last >= interval.start
+    }
+
+    private var upcoming: [Stage] {
+        guard let week else { return SchedulePresentation.upcoming(stages, now: .now) }
+        return stages.filter { $0.season?.championship != nil && Self.overlaps($0, week: week) }
+    }
+
+    private func shift(_ count: Int) {
+        week = Calendar.current.date(byAdding: .weekOfYear, value: count, to: week ?? .now)
+    }
+
     private var seriesNames: [String] { Array(Set(upcoming.compactMap { $0.season?.championship?.name })).sorted() }
     private var circuitNames: [String] { Array(Set(upcoming.compactMap { $0.circuit?.name })).sorted() }
 
@@ -38,6 +54,23 @@ struct UpcomingStagesView: View {
 
     var body: some View {
         List {
+            if let week, let interval = Calendar.current.dateInterval(of: .weekOfYear, for: week) {
+                Section {
+                    HStack {
+                        Button { shift(-1) } label: { Image(systemName: "chevron.left") }
+                            .accessibilityLabel("Предыдущая неделя")
+                        Spacer()
+                        Text(interval.start.formatted(date: .abbreviated, time: .omitted) + " – " +
+                             interval.end.addingTimeInterval(-1).formatted(date: .abbreviated, time: .omitted))
+                            .font(.subheadline).multilineTextAlignment(.center)
+                        Spacer()
+                        Button { shift(1) } label: { Image(systemName: "chevron.right") }
+                            .accessibilityLabel("Следующая неделя")
+                    }.buttonStyle(.borderless)
+                    Button("Текущая неделя") { self.week = .now }
+                    Button("Все предстоящие") { self.week = nil }
+                }
+            }
             Section("Мои этапы") { stageRows(visible.filter(\.isInterested)) }
             if !interestedOnly {
                 Section("Другие этапы") { stageRows(visible.filter { !$0.isInterested }) }
@@ -45,9 +78,12 @@ struct UpcomingStagesView: View {
             if visible.isEmpty { Text("Этапов с такими условиями нет").foregroundStyle(.secondary) }
         }
         .searchable(text: $search, prompt: "Этап, серия или автодром")
-        .navigationTitle("Текущие и предстоящие этапы")
+        .navigationTitle(week == nil ? "Текущие и предстоящие этапы" : "Календарь недели")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { Button { configuring = true } label: { Label("Настроить", systemImage: "slider.horizontal.3") } }
+        .toolbar {
+            Button { week = week == nil ? .now : nil } label: { Label("Неделя", systemImage: "calendar") }
+                .accessibilityIdentifier("calendar.week")
+            Button { configuring = true } label: { Label("Настроить", systemImage: "slider.horizontal.3") } }
         .sheet(isPresented: $configuring) { settings }
     }
 
