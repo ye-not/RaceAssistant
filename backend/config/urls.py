@@ -1,8 +1,14 @@
+from django.contrib import admin
 from django.urls import path
 
 from catalog.views import catalog
 
+admin.site.site_header = "Race Assistant · Кабинет редактора"
+admin.site.site_title = "Race Assistant"
+admin.site.index_title = "Рабочая область"
+
 urlpatterns = [
+    path("editor/", admin.site.urls),
     path("v<str:version>/catalog", catalog, name="catalog"),
     path("v<str:version>/catalog/<uuid:circuit_id>", catalog, name="circuit"),
 ]
