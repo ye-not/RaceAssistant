@@ -60,3 +60,44 @@ struct ParticipationTests {
         #expect(legacy.myRole == "SC")
     }
 }
+
+extension ParticipationTests {
+    @Test func subscriptionIsReversibleAndDoesNotReplaceAssignments() {
+        let series = Championship(name: "Series")
+        let season = Season(year: 2027, championship: series)
+        let stage = Stage(name: "Stage", startDate: .now, endDate: .now, season: season)
+        series.isFollowed = true
+        #expect(stage.participation == .spectator)
+        #expect(stage.explicitParticipation == .unspecified)
+        #expect(stage.isInterested)
+        #expect(stage.participationRawValue == "unspecified")
+        series.isFollowed = false
+        #expect(!stage.isInterested)
+        series.isFollowed = true
+        stage.myRole = Role(name: "Safety Car", shortName: "SC")
+        #expect(stage.participation == .official)
+        stage.myRole = nil
+        stage.participation = .athlete
+        #expect(stage.participation == .athlete)
+        stage.participation = .spectator
+        series.isFollowed = false
+        #expect(stage.participation == .spectator)
+    }
+
+    @Test func generalOfficialCoversAllAssignedRolesWithoutSpecialization() {
+        let stage = Stage(name: "Stage", startDate: .now, endDate: .now)
+        stage.participation = .official
+        stage.notificationMode = .myRole
+        let event = ScheduleEvent(title: "Briefing", plannedStart: .now, plannedDuration: 10, stage: stage)
+        for code in ["MC", "SC"] {
+            let role = Role(name: code, shortName: code)
+            event.eventRoles = [EventRole(scheduleEvent: event, role: role)]
+            #expect(SchedulePresentation.relevant(event, stage: stage))
+            #expect(NotificationManager.shared.shouldNotify(for: event, stage: stage))
+        }
+        stage.notificationMode = .none
+        #expect(!NotificationManager.shared.shouldNotify(for: event, stage: stage))
+        event.eventRoles = [EventRole(scheduleEvent: event, role: nil)]
+        #expect(!SchedulePresentation.relevant(event, stage: stage))
+    }
+}
