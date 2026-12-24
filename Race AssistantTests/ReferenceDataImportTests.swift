@@ -251,3 +251,89 @@ struct ReferenceDataImportTests {
         #expect(event.actualDuration == 8)
     }
 }
+
+extension ReferenceDataImportTests {
+    @Test func duplicateSeriesCannotBeSelectedByFetchOrder() throws {
+        let store = try container()
+        let context = store.mainContext
+        let first = try fixture(context)
+        let event = ScheduleEvent(title: "Keep", plannedStart: .now, plannedDuration: 10, stage: first)
+        context.insert(event)
+        try context.save()
+        let data = try SeedDataImporter.exportCurrentJSON(modelContext: context, stage: first)
+        let second = try fixture(context)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try data.write(to: url)
+        #expect(throws: Error.self) {
+            _ = try SeedDataImporter.importExternalJSON(from: url, modelContext: context, updateReminders: false)
+        }
+        #expect(first.scheduleEvents.first === event)
+        #expect(second.scheduleEvents.isEmpty)
+    }
+
+    @Test func shiftedRaceWithFactsAndSCIsNotReassigned() throws {
+        let store = try container()
+        let context = store.mainContext
+        let stage = try fixture(context)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let race = ScheduleEvent(title: "Race", plannedStart: start, plannedDuration: 60, stage: stage, isRace: true)
+        context.insert(race)
+        try context.save()
+        let data = try SeedDataImporter.exportCurrentJSON(modelContext: context, stage: stage)
+        race.plannedStart = start.addingTimeInterval(600)
+        race.actualDuration = 53
+        let id = race.notificationID
+        let period = SafetyCarPeriod(startedAt: race.plannedStart, lapCount: 2, notes: "", scheduleEvent: race)
+        context.insert(period)
+        try context.save()
+        #expect(throws: Error.self) { try reload(context, stage, data: data) }
+        #expect(period.scheduleEvent === race)
+        #expect(race.notificationID == id)
+        #expect(race.actualDuration == 53)
+        race.actualDuration = nil
+        try context.save()
+        try reload(context, stage, data: data)
+        #expect(period.scheduleEvent?.notificationID == id)
+        #expect(period.scheduleEvent?.plannedStart == start)
+    }
+
+    @Test func failedSeedLeavesNoPartialWrites() throws {
+        let store = try container()
+        let context = store.mainContext
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for _ in 0..<2 { context.insert(Championship(name: "REC")) }
+        try context.save()
+        SeedDataImporter.importIfNeeded(modelContext: context, defaults: defaults)
+        #expect(!context.hasChanges)
+        #expect(try context.fetchCount(FetchDescriptor<Championship>()) == 2)
+        #expect(try context.fetchCount(FetchDescriptor<Stage>()) == 0)
+        #expect(defaults.integer(forKey: "RaceAssistantSeedImportVersion") == 0)
+    }
+}
+
+extension ReferenceDataImportTests {
+    @Test func lateScheduleAmbiguityRollsBackAllSeedChanges() throws {
+        let store = try container()
+        let context = store.mainContext
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let series = Championship(name: "СМП РСКГ")
+        let season = Season(year: 2026, championship: series)
+        context.insert(series)
+        context.insert(season)
+        for _ in 0..<2 {
+            context.insert(Stage(name: "Спринт 5", startDate: .now, endDate: .now, season: season))
+        }
+        try context.save()
+        SeedDataImporter.importIfNeeded(modelContext: context, defaults: defaults)
+        #expect(!context.hasChanges)
+        #expect(try context.fetchCount(FetchDescriptor<Championship>()) == 1)
+        #expect(try context.fetchCount(FetchDescriptor<Stage>()) == 2)
+        #expect(try context.fetchCount(FetchDescriptor<Circuit>()) == 0)
+        #expect(defaults.integer(forKey: "RaceAssistantSeedImportVersion") == 0)
+    }
+}

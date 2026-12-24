@@ -19,7 +19,7 @@ enum SeedDataImporter {
         modelContext: ModelContext,
         defaults: UserDefaults = .standard
     ) {
-        guard let seed = loadSeed() else {
+        guard !modelContext.hasChanges, let seed = loadSeed() else {
             return
         }
 
@@ -53,6 +53,7 @@ enum SeedDataImporter {
             )
 
         } catch {
+            modelContext.rollback()
             print(
                 "❌ Ошибка импорта Seed: \(error)"
             )
@@ -105,9 +106,11 @@ enum SeedDataImporter {
         do {
             let championships = try modelContext.fetch(FetchDescriptor<Championship>())
             for series in seed.series {
-                guard let championship = championships.first(where: { normalized($0.name) == normalized(series.name) }) else { continue }
+                let matches = championships.filter { normalized($0.name) == normalized(series.name) }
+                guard matches.count == 1, let championship = matches.first else { continue }
                 for sourceSeason in series.seasons {
-                    guard let season = championship.seasons.first(where: { $0.displayName == sourceSeason.resolvedName }) else { continue }
+                    let seasons = championship.seasons.filter { $0.displayName == sourceSeason.resolvedName }
+                    guard seasons.count == 1, let season = seasons.first else { continue }
                     let groups = Dictionary(grouping: sourceSeason.stages) { normalized($0.name) }
                     for item in sourceSeason.stages {
                         let key = normalized(item.name)
@@ -207,8 +210,6 @@ enum SeedDataImporter {
             seed.series,
             modelContext: modelContext
         )
-
-        try modelContext.save()
 
         for scheduleImport in seed.scheduleImports {
             try importSchedule(
@@ -548,19 +549,11 @@ enum SeedDataImporter {
                 FetchDescriptor<Championship>()
             )
 
-        if let existing =
-            championships.first(
-                where: {
-                    normalized(
-                        $0.name
-                    )
-                    ==
-                    normalized(
-                        name
-                    )
-                }
-            ) {
-
+        let matches = championships.filter { normalized($0.name) == normalized(name) }
+        guard matches.count <= 1 else {
+            throw ExternalScheduleError.invalidSchedule("Неоднозначная серия. Импорт отменён.")
+        }
+        if let existing = matches.first {
             // Не перетираем пользовательское значение,
             // если организатор уже заполнен.
             if existing.organizer
@@ -1016,16 +1009,11 @@ enum SeedDataImporter {
                 FetchDescriptor<Championship>()
             )
 
-        guard let championship =
-            championships.first(
-                where: {
-                    normalized($0.name) ==
-                    normalized(seriesName)
-                }
-            )
-        else {
-            return nil
+        let seriesMatches = championships.filter { normalized($0.name) == normalized(seriesName) }
+        guard seriesMatches.count <= 1 else {
+            throw ExternalScheduleError.invalidSchedule("Неоднозначная серия. Импорт отменён.")
         }
+        guard let championship = seriesMatches.first else { return nil }
 
         let seasons = championship.seasons.filter { candidate in
             if let seasonName,
@@ -1442,8 +1430,8 @@ extension SeedDataImporter {
                 }
                 let exact = candidates.filter { abs(starts[$0].timeIntervalSince(old.plannedStart)) < 1 }
                 // Without a stable external ID a shifted row cannot safely inherit
-                // the recorded result of an otherwise unprotected session.
-                let matches = exact.isEmpty && hasRaceData ? candidates : exact
+                // any recorded result, even if a configuration or SC period exists.
+                let matches = exact.isEmpty && hasRaceData && !hasFact ? candidates : exact
                 guard matches.count == 1, let index = matches.first, usedIndexes.insert(index).inserted else {
                     throw ExternalScheduleError.invalidSchedule(
                         "Сессия с локальными данными (факт / SC / конфигурация) не найдена однозначно в новом расписании: \(old.title). Импорт отменён, записи сохранены.")
@@ -1497,7 +1485,7 @@ extension SeedDataImporter {
         }
         // Mutate notifications only after the database transaction succeeds.
         if updateReminders {
-            let ids = oldNotificationIDs.flatMap { id in [10, 5, 1].map { "raceassistant-\(id.uuidString)-\($0)" } }
+            let ids = oldNotificationIDs.flatMap { id in [10, 5, 1, 0].map { "raceassistant-\(id.uuidString)-\($0)" } }
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
             Task { @MainActor in
                 for plan in plans { await NotificationManager.shared.rescheduleNotifications(for: plan.stage) }
