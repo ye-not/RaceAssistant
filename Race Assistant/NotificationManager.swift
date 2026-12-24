@@ -352,12 +352,12 @@ final class NotificationManager: NSObject {
 
     @MainActor
     private func spectatorStartEnabledForStage(_ stage: Stage) -> Bool {
-        stage.isInterested
+        stage.explicitParticipation != .unspecified
     }
 
     @MainActor
-    private func spectatorStartEnabled(for event: ScheduleEvent, stage: Stage?) -> Bool {
-        guard let stage, stage.isInterested, event.status == "scheduled" else { return false }
+    func spectatorStartEnabled(for event: ScheduleEvent, stage: Stage?) -> Bool {
+        guard let stage, spectatorStartEnabledForStage(stage), event.status == "scheduled" else { return false }
         let title = event.title.lowercased()
         guard event.isRace || title.contains("квалификац") || title.contains("qualif") else { return false }
 

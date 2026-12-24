@@ -58,11 +58,18 @@ final class Stage {
     }
     var scheduleTimeZoneIdentifier: String?
 
+    // Retain legacy assignments and never persist an inherited subscription on edit.
+    var explicitParticipation: StageParticipation {
+        if participationRawValue == "unspecified", myRole != nil { return .official }
+        return StageParticipation(rawValue: participationRawValue) ?? .unspecified
+    }
+
     var participation: StageParticipation {
         get {
-            // Existing role assignments migrate without changing the stored relationship.
-            if participationRawValue == "unspecified", myRole != nil { return .official }
-            return StageParticipation(rawValue: participationRawValue) ?? .unspecified
+            if explicitParticipation == .unspecified, season?.championship?.isFollowed == true {
+                return .spectator
+            }
+            return explicitParticipation
         }
         set { participationRawValue = newValue.rawValue }
     }

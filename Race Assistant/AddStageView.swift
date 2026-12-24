@@ -58,8 +58,8 @@ struct AddStageView: View {
                         ForEach(StageParticipation.allCases, id: \.self) { value in Text(value.title).tag(value) }
                     }
                     if participation == .official {
-                        Picker("Служебная роль", selection: $officialRole) {
-                            Text("Не выбрана").tag(nil as Role?)
+                        Picker("Специализация", selection: $officialRole) {
+                            Text("Все судейские активности").tag(nil as Role?)
                             ForEach(roles.filter { $0.active || $0 === officialRole }) { role in
                                 Text(role.shortName.isEmpty ? role.name : "\(role.name) (\(role.shortName))").tag(role as Role?)
                             }

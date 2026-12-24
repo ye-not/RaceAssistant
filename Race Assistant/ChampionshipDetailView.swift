@@ -19,8 +19,27 @@ struct ChampionshipDetailView: View {
                 CatalogLogo(data: championship.logoData, symbol: "flag.checkered").frame(height: 70).frame(maxWidth: .infinity)
                 Toggle("Интересуюсь этой серией", isOn: Binding(
                     get: { championship.isFollowed },
-                    set: { championship.isFollowed = $0; do { try modelContext.save() } catch { modelContext.rollback(); errorMessage = error.localizedDescription } }
+                    set: { followed in
+                        championship.isFollowed = followed
+                        do {
+                            try modelContext.save()
+                            PhoneWatchConnectivityManager.shared.sendPreferredStage()
+                            let inherited = championship.seasons.flatMap(\.stages).filter {
+                                $0.explicitParticipation == .unspecified && $0.notificationMode == .myRole
+                            }
+                            Task {
+                                for stage in inherited {
+                                    await NotificationManager.shared.rescheduleNotifications(for: stage)
+                                }
+                            }
+                        } catch {
+                            modelContext.rollback()
+                            errorMessage = error.localizedDescription
+                        }
+                    }
                 ))
+                Text("Без выбора участия на этапе вы зритель. Подписка не включает оповещения о стартах автоматически.")
+                    .font(.caption).foregroundStyle(.secondary)
                 if let url = URL(string: championship.website), ["https", "http"].contains(url.scheme ?? "") { Link("Сайт серии", destination: url) }
             }
             if championship.seasons.isEmpty {

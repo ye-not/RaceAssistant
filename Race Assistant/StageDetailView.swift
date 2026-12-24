@@ -280,10 +280,10 @@ struct StageDetailView: View {
                     .padding(.vertical, 3)
 
                     if stage.notificationMode == .myRole,
-                       (!stage.isInterested || (stage.participation == .official && stage.myRole == nil) ||
+                       (!stage.isInterested ||
                         (stage.participation == .athlete && stage.participationClasses.isEmpty)) {
                         Label(
-                            "Сначала укажите участие, служебную роль или классы",
+                            "Сначала укажите участие или классы",
                             systemImage: "exclamationmark.circle"
                         )
                         .font(.caption)

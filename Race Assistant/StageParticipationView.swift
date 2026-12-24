@@ -7,7 +7,7 @@ enum StageParticipation: String, CaseIterable, Codable {
     var title: String {
         switch self {
         case .unspecified: return "Не выбрано"
-        case .official: return "Официальное лицо"
+        case .official: return "Судья / Official"
         case .athlete: return "Спортсмен"
         case .spectator: return "Зритель"
         }
@@ -30,7 +30,7 @@ struct StageParticipationSection: View {
     @AppStorage("spectatorRaceStartEnabled") private var spectatorRaceStartEnabled = true
 
     private var category: Binding<StageParticipation> {
-        Binding(get: { stage.participation }, set: { value in
+        Binding(get: { stage.explicitParticipation }, set: { value in
             stage.participation = value
             if value != .official { stage.myRole = nil }
             persist()
@@ -60,19 +60,23 @@ struct StageParticipationSection: View {
                 }
             }
             if stage.participation == .official {
-                Picker("Служебная роль", selection: role) {
-                    Text("Не выбрана").tag(nil as Role?)
+                Picker("Специализация", selection: role) {
+                    Text("Все судейские активности").tag(nil as Role?)
                     ForEach(roles.filter { $0.active || $0 === stage.myRole }) { value in
                         Text(value.shortName.isEmpty ? value.name : "\(value.name) (\(value.shortName))")
                             .tag(value as Role?)
                     }
                 }
             }
-            if stage.isInterested {
+            if stage.explicitParticipation == .unspecified && stage.participation == .spectator {
+                Text("По подписке на серию вы зритель. Выбор на этапе имеет приоритет.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if stage.explicitParticipation != .unspecified {
                 Text("Уведомления о начале гонок и квалификаций включены для отслеживаемых событий. Предварительные напоминания настраиваются отдельно.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if stage.participation == .athlete || stage.participation == .spectator {
+            if stage.participation == .athlete || stage.explicitParticipation == .spectator {
                 ForEach(classes) { value in
                     Toggle(value.shortName.isEmpty ? value.name : value.shortName,
                            isOn: Binding(get: { stage.participationClasses.contains { $0 === value } }, set: { selected in

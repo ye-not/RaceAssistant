@@ -65,3 +65,16 @@ struct CatalogRegressionTests {
         #expect(String(data: data, encoding: .utf8) == source)
     }
 }
+
+extension CatalogRegressionTests {
+    @Test func circuitSearchCoversLocationAndActiveLayouts() {
+        let circuit = Circuit(name: "Track", shortName: "T1", city: "Roma", country: "Италия")
+        let archived = CircuitConfiguration(name: "Old")
+        archived.isArchived = true
+        circuit.configurations = [CircuitConfiguration(name: "Karting"), archived]
+        for term in ["", "  ", "track", "T1", "rom", " италия ", "KART"] {
+            #expect(CircuitListView.matches(circuit, query: term))
+        }
+        #expect(!CircuitListView.matches(circuit, query: "old"))
+    }
+}
