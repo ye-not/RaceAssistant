@@ -3,7 +3,7 @@ from secrets import token_urlsafe
 
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Group, Permission, User
-from django.test import Client, TestCase
+from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 
 from .models import Draft, Session
@@ -25,7 +25,8 @@ class DraftTests(TestCase):
     def setUp(self):
         self.client.force_login(self.editor)
 
-    def form(self, **changes):
+    @staticmethod
+    def form(**changes):
         data = {
             "series": "Картинг", "stage": "Этап один", "day": "2027-01-14",
             "zone": "Europe/Rome", "rows-TOTAL_FORMS": "1", "rows-INITIAL_FORMS": "0",
@@ -116,9 +117,9 @@ class DraftTests(TestCase):
     def test_edit_log_and_rejected_change(self):
         draft = self.create()
         change = reverse("admin:drafts_draft_change", args=[draft.pk])
-        data = self.form(stage="Этап два", **{"rows-INITIAL_FORMS": "1", "rows-0-id": draft.rows.get().pk})
+        data = self.form(stage="Этап два", expected=1, **{"rows-INITIAL_FORMS": "1", "rows-0-id": draft.rows.get().pk})
         self.assertEqual(self.client.post(change, data).status_code, 302)
-        data.update({"stage": "Ошибка", "rows-0-minutes": "90"})
+        data.update({"expected": 2, "stage": "Ошибка", "rows-0-minutes": "90"})
         self.assertContains(self.client.post(change, data), "Длительность не совпадает")
         draft.refresh_from_db()
         self.assertEqual(draft.stage, "Этап два")
@@ -156,3 +157,102 @@ class DraftTests(TestCase):
             csrfmiddlewaretoken=client.cookies["csrftoken"].value), follow=True)
         self.assertContains(response, "Проверка пройдена")
         self.assertEqual(Draft.objects.get().author, self.editor)
+
+    def test_versions_and_admin_restore(self):
+        draft = self.create(**{"rows-0-title": "<b>Заезд</b>"})
+        first = draft.versions.get()
+        self.assertEqual((first.number, first.editor, first.created), (1, self.editor, draft.updated))
+        change = reverse("admin:drafts_draft_change", args=[draft.pk])
+        history = reverse("admin:draft_versions", args=[draft.pk])
+        detail = reverse("admin:draft_version", args=[draft.pk, 1])
+        page = self.client.get(change)
+        self.assertContains(page, history)
+        self.assertContains(page, 'name="expected" value="1"')
+        data = self.form(stage="Новый", expected=1, **{
+            "rows-INITIAL_FORMS": "1", "rows-0-id": draft.rows.get().pk,
+            "rows-TOTAL_FORMS": "2", "rows-1-title": "Ночь", "rows-1-start": "23:55",
+            "rows-1-end": "00:05", "rows-1-next_day": "on", "rows-1-minutes": "10",
+        })
+        self.assertEqual(self.client.post(change, data).status_code, 302)
+        self.assertContains(self.client.post(change, data), "уже изменён")
+        second = draft.versions.get(number=2)
+        self.assertTrue(second.snapshot["rows"][1]["next_day"])
+        self.assertContains(self.client.get(history), detail)
+        self.assertContains(self.client.get(detail), "&lt;b&gt;Заезд&lt;/b&gt;")
+        self.assertEqual(self.client.post(detail, {"expected": 2}).status_code, 403)
+        other = User.objects.create_user("other", is_staff=True)
+        other.groups.add(Group.objects.get())
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(detail).status_code, 404)
+        admin = User.objects.create_user("admin", is_staff=True, is_superuser=True)
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(admin)
+        self.assertEqual(strict.post(detail, {"expected": 2}).status_code, 403)
+        self.client.force_login(admin)
+        self.assertContains(self.client.get(detail), "Восстановить № 1")
+        self.assertRedirects(self.client.post(detail, {"expected": 2}), history)
+        self.assertEqual(self.client.post(detail, {"expected": 2}).status_code, 409)
+        draft.refresh_from_db()
+        self.assertEqual((draft.revision, draft.author, draft.stage), (3, self.editor, "Этап один"))
+        self.assertEqual(draft.rows.get().title, "<b>Заезд</b>")
+        third = draft.versions.get(number=3)
+        self.assertEqual((third.editor, third.restored_from), (admin, 1))
+        self.assertEqual(list(draft.versions.values_list("snapshot", flat=True)),
+                         [first.snapshot, second.snapshot, first.snapshot])
+        self.assertEqual(self.client.get("/v1/catalog").json()["items"], [])
+
+    def test_history_failure_rolls_back_rows_and_parent(self):
+        from unittest.mock import patch
+
+        draft = self.create()
+        change = reverse("admin:drafts_draft_change", args=[draft.pk])
+        data = self.form(stage="Изменён", expected=1, **{
+            "rows-INITIAL_FORMS": "1", "rows-0-id": draft.rows.get().pk, "rows-0-title": "Ночь"})
+        with patch("drafts.admin.record", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+            self.client.post(change, data)
+        draft.refresh_from_db()
+        self.assertEqual((draft.stage, draft.rows.get().title, draft.revision), ("Этап один", "Практика", 1))
+        self.assertEqual(self.client.post(change, data).status_code, 302)
+        self.client.force_login(User.objects.create_user("admin", is_staff=True, is_superuser=True))
+        detail = reverse("admin:draft_version", args=[draft.pk, 1])
+        with patch("drafts.history.record", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+            self.client.post(detail, {"expected": 2})
+        draft.refresh_from_db()
+        self.assertEqual((draft.stage, draft.rows.get().title, draft.revision), ("Изменён", "Ночь", 2))
+        self.assertEqual(draft.versions.count(), 2)
+
+
+class ParallelEditTests(TransactionTestCase):
+    def test_only_one_editor_can_commit_the_same_revision(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import connections
+
+        user = User.objects.create_user("operator", is_superuser=True, is_staff=True)
+        clients = [Client(), Client()]
+        for client in clients:
+            client.force_login(user)
+        data = DraftTests.form()
+        self.assertEqual(clients[0].post(reverse("admin:drafts_draft_add"), data).status_code, 302)
+        draft = Draft.objects.get()
+        data.update({"expected": 1, "rows-INITIAL_FORMS": 1, "rows-0-id": draft.rows.get().pk})
+        change = reverse("admin:drafts_draft_change", args=[draft.pk])
+        barrier = Barrier(2)
+
+        def submit(index):
+            try:
+                barrier.wait(timeout=30)
+                response = clients[index].post(change, dict(data, stage=f"Этап {index}"))
+                if response.status_code == 200:
+                    self.assertContains(response, "уже изменён")
+                return response.status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            codes = list(pool.map(submit, [0, 1]))
+        self.assertCountEqual(codes, [200, 302])
+        draft.refresh_from_db()
+        self.assertEqual(draft.stage, f"Этап {codes.index(302)}")
+        self.assertEqual(draft.versions.count(), 2)
+        self.assertEqual(draft.versions.get(number=2).snapshot["stage"], draft.stage)

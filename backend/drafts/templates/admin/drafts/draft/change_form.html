@@ -6,3 +6,7 @@
     <p>При сохранении проверяются все строки. Ошибки нужно исправить до записи. Черновик виден только автору и администратору.</p>
   </section>
 {% endblock %}
+{% block object-tools-items %}
+  <li><a href="{% url 'admin:draft_versions' original.pk %}">Версии расписания</a></li>
+  {{ block.super }}
+{% endblock %}

@@ -8,3 +8,4 @@
 !drafts/*.py
 !drafts/migrations/*.py
 !drafts/templates/admin/drafts/draft/*.html
+!drafts/templates/admin/drafts/*.html
