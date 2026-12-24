@@ -2,13 +2,14 @@ from django.contrib import admin
 from django.urls import path
 
 from catalog.views import catalog
-from drafts.publication import schedules
+from drafts.publication import schedules, schedule_update
 
 admin.site.site_header = "Race Assistant · Кабинет редактора"
 admin.site.site_title = "Race Assistant"
 admin.site.index_title = "Рабочая область"
 
 urlpatterns = [
+    path("v2/schedules/<uuid:publication_id>", schedule_update, name="schedule_update"),
     path("v1/schedules", schedules, name="schedules"),
     path("editor/", admin.site.urls),
     path("v<str:version>/catalog", catalog, name="catalog"),

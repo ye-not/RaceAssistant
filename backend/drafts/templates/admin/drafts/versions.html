@@ -1,7 +1,8 @@
 {% extends "admin/base_site.html" %}
 {% block content %}
 <p><a href="{% url 'admin:drafts_draft_change' draft.pk %}">Текущий черновик № {{ draft.revision }}</a></p>
-{% if draft.publication %}<p>Опубликована версия {{ draft.publication.revision.number }}</p>{% endif %}
+{% if draft.publication %}<p>Опубликована версия {{ draft.publication.revision.number }}
+{% if user.is_superuser %}<a href="{% url 'admin:draft_releases' draft.pk %}">История публикаций</a>{% endif %}</p>{% endif %}
 {% if selected %}
 {% with v=selected.snapshot %}
 <h2>Версия {{ selected.number }} · {{ selected.editor|default:"Автор изменения неизвестен" }} · {{ selected.created|date:"d.m.Y H:i:s T" }}</h2>
