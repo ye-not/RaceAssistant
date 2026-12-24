@@ -1,0 +1,76 @@
+import XCTest
+
+@MainActor
+final class UpcomingStagesUITests: XCTestCase {
+    private func reveal(_ item: XCUIElement, in app: XCUIApplication) -> Bool {
+        for _ in 0..<18 {
+            if item.exists && item.isHittable {
+                // A partially visible row can report hittable while its center
+                // is behind the bottom search bar, where tap() would land.
+                let search = app.searchFields.element(boundBy: 0)
+                if !search.exists || !search.frame.contains(CGPoint(x: item.frame.midX, y: item.frame.midY)) {
+                    return true
+                }
+            }
+            if !item.exists && app.buttons["Все предстоящие этапы"].exists && app.buttons["Все предстоящие этапы"].isHittable { return false }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        return false
+    }
+
+    private func check(_ count: Int, landscape: Bool = false) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["RA_UI_FUTURE_STAGES"] = String(count)
+        if landscape {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
+        }
+        app.launch()
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        defer {
+            XCUIDevice.shared.orientation = .portrait
+            app.terminate()
+        }
+        let full = app.buttons[count == 0 ? "Текущие и предстоящие этапы" : "Все предстоящие этапы"]
+        let counter = app.staticTexts["upcoming.hiddenCount"]
+        func row(_ number: Int) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Fixture-\(number)-end")).element
+        }
+        XCTAssertTrue(app.navigationBars["Race Assistant"].waitForExistence(timeout: 10))
+        if count == 0 {
+            XCTAssertTrue(reveal(app.staticTexts["Предстоящих этапов нет"], in: app))
+        } else {
+            for number in 1...min(5, count) {
+                XCTAssertTrue(reveal(row(number), in: app), "Missing stage \(number)")
+            }
+        }
+        if count > 5 {
+            XCTAssertTrue(reveal(counter, in: app))
+            XCTAssertEqual(counter.label, "Скрыто этапов — \(count - 5)")
+            XCTAssertFalse(row(6).exists)
+        } else {
+            XCTAssertFalse(counter.exists)
+        }
+        XCTAssertTrue(reveal(full, in: app))
+        full.tap()
+        let bar = app.navigationBars["Текущие и предстоящие этапы"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertTrue(reveal(row(count), in: app))
+        if count == 6 {
+            row(6).tap()
+            XCTAssertTrue(app.navigationBars["Fixture-6-end"].waitForExistence(timeout: 5))
+            app.navigationBars["Fixture-6-end"].buttons["BackButton"].tap()
+            XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        }
+        bar.buttons["BackButton"].tap()
+        XCTAssertTrue(app.navigationBars["Race Assistant"].waitForExistence(timeout: 5))
+    }
+
+    func testSixStages() { check(6) }
+    func testEmptyAndUntruncatedLists() {
+        for count in [0, 1, 5] { check(count) }
+    }
+    func testTwelveStagesLandscapeLargeText() { check(12, landscape: true) }
+}
