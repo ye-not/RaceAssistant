@@ -24,7 +24,7 @@ struct EditStageView: View {
         _endDate = State(initialValue: stage.endDate)
         _selectedCircuit = State(initialValue: stage.circuit)
         _selectedConfiguration = State(initialValue: stage.circuitConfiguration)
-        _participation = State(initialValue: stage.participation)
+        _participation = State(initialValue: stage.explicitParticipation)
         _officialRole = State(initialValue: stage.myRole)
         _selectedClasses = State(initialValue: stage.participationClasses)
     }
@@ -62,8 +62,8 @@ struct EditStageView: View {
                         ForEach(StageParticipation.allCases, id: \.self) { value in Text(value.title).tag(value) }
                     }
                     if participation == .official {
-                        Picker("Служебная роль", selection: $officialRole) {
-                            Text("Не выбрана").tag(nil as Role?)
+                        Picker("Специализация", selection: $officialRole) {
+                            Text("Все судейские активности").tag(nil as Role?)
                             ForEach(roles.filter { $0.active || $0 === officialRole }) { role in
                                 Text(role.shortName.isEmpty ? role.name : "\(role.name) (\(role.shortName))").tag(role as Role?)
                             }

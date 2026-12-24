@@ -101,3 +101,21 @@ extension ParticipationTests {
         #expect(!SchedulePresentation.relevant(event, stage: stage))
     }
 }
+
+extension ParticipationTests {
+    @Test func inheritedSpectatorDoesNotOptIntoStartAlerts() {
+        let series = Championship(name: "Series")
+        series.isFollowed = true
+        let season = Season(year: 2027, championship: series)
+        let stage = Stage(name: "Stage", startDate: .now, endDate: .now, season: season)
+        let qualifying = ScheduleEvent(title: "Qualifying", plannedStart: .now, plannedDuration: 10, stage: stage)
+        let notifications = NotificationManager.shared
+        #expect(!notifications.spectatorStartEnabled(for: qualifying, stage: stage))
+        #expect(!notifications.shouldNotify(for: qualifying, stage: stage))
+        stage.notificationMode = .myRole
+        #expect(notifications.shouldNotify(for: qualifying, stage: stage))
+        series.isFollowed = false
+        #expect(!notifications.shouldNotify(for: qualifying, stage: stage))
+        #expect(StageParticipation.official.title == "Судья / Official")
+    }
+}
