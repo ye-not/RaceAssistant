@@ -1,0 +1,32 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<p><a href="{% url 'admin:drafts_draft_change' draft.pk %}">Текущий черновик № {{ draft.revision }}</a></p>
+{% if selected %}
+{% with v=selected.snapshot %}
+<h2>Версия {{ selected.number }} · {{ selected.editor|default:"Автор изменения неизвестен" }} · {{ selected.created|date:"d.m.Y H:i:s T" }}</h2>
+<p>{{ v.series }} · {{ v.stage }} · {{ v.day }} · {{ v.zone }}</p>
+<table>
+<thead><tr><th>Активность</th><th>Начало</th><th>Окончание</th><th>Минуты</th></tr></thead>
+<tbody>{% for row in v.rows %}
+<tr><td>{{ row.title }}</td><td>{{ row.start }}</td><td>{{ row.end }}{% if row.next_day %} (+1 день){% endif %}</td><td>{{ row.minutes }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endwith %}
+{% if user.is_superuser %}
+<form method="post">{% csrf_token %}
+  <input type="hidden" name="expected" value="{{ draft.revision }}">
+  <p>Текущая версия останется в истории. Публикации и рассылки не будет.</p>
+  <input type="submit" value="Восстановить № {{ selected.number }} как новую версию">
+</form>
+{% endif %}
+{% endif %}
+<h2>История версий</h2>
+<table>
+<thead><tr><th>Версия</th><th>Время</th><th>Редактор</th><th>Источник</th></tr></thead>
+<tbody>{% for item in versions %}
+<tr><td><a href="{% url 'admin:draft_version' draft.pk item.number %}">№ {{ item.number }}</a></td>
+<td>{{ item.created|date:"d.m.Y H:i:s T" }}</td><td>{{ item.editor|default:"Неизвестен" }}</td>
+<td>{% if item.restored_from %}Восстановление № {{ item.restored_from }}{% elif not item.editor %}До включения истории{% else %}Редактирование{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endblock %}

@@ -10,6 +10,7 @@ def zones():
 
 
 class Draft(models.Model):
+    revision = models.PositiveIntegerField(default=1, editable=False)
     series = models.CharField("Серия", max_length=120)
     stage = models.CharField("Этап", max_length=160)
     day = models.DateField("Дата начала сессий")
@@ -42,3 +43,18 @@ class Session(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class Revision(models.Model):
+    draft = models.ForeignKey(Draft, on_delete=models.PROTECT, related_name="versions")
+    number = models.PositiveIntegerField()
+    editor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True)
+    created = models.DateTimeField()
+    snapshot = models.JSONField()
+    restored_from = models.PositiveIntegerField(null=True)
+
+    class Meta:
+        ordering = ["-number"]
+        constraints = [
+            models.UniqueConstraint(fields=["draft", "number"], name="draft_revision_number")
+        ]
