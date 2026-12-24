@@ -318,12 +318,10 @@ struct ContentView: View {
                     minLength: 4
                 )
 
-                if !schedule
-                    .myRole
-                    .isEmpty {
+                if !schedule.roleLabel.isEmpty {
 
                     Text(
-                        schedule.myRole
+                        schedule.roleLabel
                     )
                     .fontWeight(
                         .bold
@@ -813,38 +811,7 @@ struct ContentView: View {
                 $1.start
             }
 
-        guard
-            !schedule.myRole.isEmpty,
-            schedule.participationRawValue == nil || schedule.participationRawValue == "official"
-        else {
-            return sorted
-        }
-
-        let normalizedRole =
-            schedule.myRole
-                .trimmingCharacters(
-                    in: .whitespacesAndNewlines
-                )
-                .lowercased()
-
-        return sorted.filter { event in
-            // Для выбранной должности пустой список ролей не означает «всем».
-            if event.roles.contains(where: {
-                $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedRole
-            }) {
-                return true
-            }
-
-            // Safety Car должен видеть текущую гонку,
-            // даже если у самой строки гонки в исходном
-            // расписании указан только Medical Car.
-            if normalizedRole == "sc",
-               event.isRace == true {
-                return true
-            }
-
-            return false
-        }
+        return sorted.filter { schedule.includes($0) }
     }
 
     // MARK: - Personal Event
