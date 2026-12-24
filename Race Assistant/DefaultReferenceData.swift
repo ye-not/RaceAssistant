@@ -120,14 +120,15 @@ enum DefaultReferenceData {
                 modelContext: modelContext
             )
 
-        let existingKeys =
-            Set(
-                existingCircuits.map {
-                    normalized(
-                        $0.name
-                    )
-                }
-            )
+        // A legacy name already in the store represents the same default.
+        // Leave the stored circuit and its configurations untouched.
+        let existingKeys = Set(existingCircuits.map { circuit in
+            switch normalized(circuit.name) {
+            case "kazanring": return "kazanring canyon"
+            case "nring", "nring curcuit": return "nring circuit"
+            default: return normalized(circuit.name)
+            }
+        })
 
         let defaults: [
             (
@@ -152,7 +153,7 @@ enum DefaultReferenceData {
                 "Россия"
             ),
             (
-                "KazanRing",
+                "KazanRing Canyon",
                 "Казань",
                 "Россия"
             ),
@@ -172,7 +173,7 @@ enum DefaultReferenceData {
                 "Россия"
             ),
             (
-                "NRing",
+                "NRing Circuit",
                 "Нижний Новгород",
                 "Россия"
             )

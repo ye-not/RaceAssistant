@@ -16,14 +16,15 @@ enum SeedDataImporter {
     // MARK: - Public
 
     static func importIfNeeded(
-        modelContext: ModelContext
+        modelContext: ModelContext,
+        defaults: UserDefaults = .standard
     ) {
-        guard let seed = loadSeed() else {
+        guard !modelContext.hasChanges, let seed = loadSeed() else {
             return
         }
 
         let importedVersion =
-            UserDefaults.standard.integer(
+            defaults.integer(
                 forKey: importVersionKey
             )
 
@@ -42,7 +43,7 @@ enum SeedDataImporter {
 
             try modelContext.save()
 
-            UserDefaults.standard.set(
+            defaults.set(
                 seed.schemaVersion,
                 forKey: importVersionKey
             )
@@ -52,6 +53,7 @@ enum SeedDataImporter {
             )
 
         } catch {
+            modelContext.rollback()
             print(
                 "❌ Ошибка импорта Seed: \(error)"
             )
@@ -104,11 +106,21 @@ enum SeedDataImporter {
         do {
             let championships = try modelContext.fetch(FetchDescriptor<Championship>())
             for series in seed.series {
-                guard let championship = championships.first(where: { normalized($0.name) == normalized(series.name) }) else { continue }
+                let matches = championships.filter { normalized($0.name) == normalized(series.name) }
+                guard matches.count == 1, let championship = matches.first else { continue }
                 for sourceSeason in series.seasons {
-                    guard let season = championship.seasons.first(where: { $0.displayName == sourceSeason.resolvedName }) else { continue }
+                    let seasons = championship.seasons.filter { $0.displayName == sourceSeason.resolvedName }
+                    guard seasons.count == 1, let season = seasons.first else { continue }
+                    let groups = Dictionary(grouping: sourceSeason.stages) { normalized($0.name) }
                     for item in sourceSeason.stages {
-                        guard let stage = season.stages.first(where: { normalized($0.name) == normalized(item.name) }), stage.circuit == nil else { continue }
+                        let key = normalized(item.name)
+                        var candidates = season.stages.filter { normalized($0.name) == key }
+                        if let group = groups[key], group.count > 1 {
+                            let start = try parseDate(item.startDate)
+                            let end = try parseDate(item.endDate)
+                            candidates = candidates.filter { $0.startDate == start && $0.endDate == end }
+                        }
+                        guard candidates.count == 1, let stage = candidates.first, stage.circuit == nil else { continue }
                         if try findCircuit(name: item.circuitName, modelContext: modelContext) == nil,
                            let reference = seed.referenceData.circuits.first(where: { normalized($0.name) == normalized(item.circuitName) }) {
                             try importCircuits([reference], modelContext: modelContext)
@@ -198,8 +210,6 @@ enum SeedDataImporter {
             seed.series,
             modelContext: modelContext
         )
-
-        try modelContext.save()
 
         for scheduleImport in seed.scheduleImports {
             try importSchedule(
@@ -494,6 +504,7 @@ enum SeedDataImporter {
             for seasonItem in
                 seriesItem.seasons {
 
+                let previousSeasons = championship.seasons
                 let season =
                     try findOrCreateSeason(
                         item: seasonItem,
@@ -501,9 +512,17 @@ enum SeedDataImporter {
                         modelContext: modelContext
                     )
 
-                for stageItem in
-                    seasonItem.stages {
-
+                // Distinguish repeated names in the input without backfilling an
+                // existing group whose dates or membership a user may have edited.
+                let groups = Dictionary(grouping: seasonItem.stages) { normalized($0.name) }
+                let insertingSeason = !previousSeasons.contains { $0 === season }
+                for stageItem in seasonItem.stages {
+                    let key = normalized(stageItem.name)
+                    if let group = groups[key], group.count > 1 {
+                        guard insertingSeason else { continue }
+                        try insertStage(item: stageItem, season: season, modelContext: modelContext)
+                        continue
+                    }
                     try findOrCreateStage(
                         item:
                             stageItem,
@@ -530,19 +549,11 @@ enum SeedDataImporter {
                 FetchDescriptor<Championship>()
             )
 
-        if let existing =
-            championships.first(
-                where: {
-                    normalized(
-                        $0.name
-                    )
-                    ==
-                    normalized(
-                        name
-                    )
-                }
-            ) {
-
+        let matches = championships.filter { normalized($0.name) == normalized(name) }
+        guard matches.count <= 1 else {
+            throw ExternalScheduleError.invalidSchedule("Неоднозначная серия. Импорт отменён.")
+        }
+        if let existing = matches.first {
             // Не перетираем пользовательское значение,
             // если организатор уже заполнен.
             if existing.organizer
@@ -658,10 +669,14 @@ enum SeedDataImporter {
             return existing
         }
 
-        let startDate =
-            try parseDate(
-                item.startDate
-            )
+        return try insertStage(item: item, season: season, modelContext: modelContext)
+    }
+
+    @discardableResult
+    private static func insertStage(
+        item: SeedStage, season: Season, modelContext: ModelContext
+    ) throws -> Stage {
+        let startDate = try parseDate(item.startDate)
 
         let endDate =
             try parseDate(
@@ -781,14 +796,22 @@ enum SeedDataImporter {
                         timeZoneIdentifier: schedule.timeZoneIdentifier
                     )
 
-                let calculatedDuration =
-                    max(
-                        0,
-                        Int(
-                            plannedEnd
-                                .timeIntervalSince(plannedStart) / 60
-                        )
-                    )
+                let calculatedDuration: Int
+                if plannedEnd < plannedStart || (plannedEnd == plannedStart && item.durationMinutes > 0) {
+                    // The legacy format carries only a clock time for the end.
+                    // Accept rollover only when the elapsed minutes confirm it.
+                    var calendar = Calendar(identifier: .gregorian)
+                    calendar.timeZone = schedule.timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? .current
+                    let end = plannedStart.addingTimeInterval(Double(item.durationMinutes) * 60)
+                    let clock: Set<Calendar.Component> = [.hour, .minute, .second]
+                    guard item.durationMinutes > 0,
+                          calendar.dateComponents(clock, from: end) == calendar.dateComponents(clock, from: plannedEnd) else {
+                        throw ExternalScheduleError.invalidSchedule("Неоднозначное время окончания: \(item.title)")
+                    }
+                    calculatedDuration = item.durationMinutes
+                } else {
+                    calculatedDuration = Int(plannedEnd.timeIntervalSince(plannedStart) / 60)
+                }
 
                 plannedDuration = calculatedDuration
 
@@ -986,18 +1009,13 @@ enum SeedDataImporter {
                 FetchDescriptor<Championship>()
             )
 
-        guard let championship =
-            championships.first(
-                where: {
-                    normalized($0.name) ==
-                    normalized(seriesName)
-                }
-            )
-        else {
-            return nil
+        let seriesMatches = championships.filter { normalized($0.name) == normalized(seriesName) }
+        guard seriesMatches.count <= 1 else {
+            throw ExternalScheduleError.invalidSchedule("Неоднозначная серия. Импорт отменён.")
         }
+        guard let championship = seriesMatches.first else { return nil }
 
-        let season = championship.seasons.first { candidate in
+        let seasons = championship.seasons.filter { candidate in
             if let seasonName,
                normalized(candidate.displayName) == normalized(seasonName) {
                 return true
@@ -1010,16 +1028,16 @@ enum SeedDataImporter {
             return false
         }
 
-        guard let season else {
-            return nil
+        guard seasons.count <= 1 else {
+            throw ExternalScheduleError.invalidSchedule("Неоднозначный сезон для «\(stageName)». Импорт отменён.")
         }
+        guard let season = seasons.first else { return nil }
 
-        return season.stages.first(
-            where: {
-                normalized($0.name) ==
-                normalized(stageName)
-            }
-        )
+        let matches = season.stages.filter { normalized($0.name) == normalized(stageName) }
+        guard matches.count <= 1 else {
+            throw ExternalScheduleError.invalidSchedule("Несколько этапов с названием «\(stageName)». Импорт отменён.")
+        }
+        return matches.first
     }
 
     // MARK: - Find Circuit
@@ -1399,7 +1417,10 @@ extension SeedDataImporter {
             }
             var protected: [(ScheduleEvent, Int)] = []
             var usedIndexes = Set<Int>()
-            for old in stage.scheduleEvents where old.circuitConfiguration != nil || storedSC.contains(where: { $0.scheduleEvent === old }) {
+            for old in stage.scheduleEvents {
+                let hasFact = old.actualStart != nil || old.actualDuration != nil || old.status != "scheduled"
+                let hasRaceData = old.circuitConfiguration != nil || storedSC.contains { $0.scheduleEvent === old }
+                guard hasFact || hasRaceData else { continue }
                 let candidates = schedule.events.indices.filter { index in
                     let item = schedule.events[index]
                     guard item.isRace == old.isRace,
@@ -1408,10 +1429,12 @@ extension SeedDataImporter {
                         Set(item.classShortNames) == Set(old.eventClasses.compactMap { $0.raceClass?.shortName })
                 }
                 let exact = candidates.filter { abs(starts[$0].timeIntervalSince(old.plannedStart)) < 1 }
-                let matches = exact.isEmpty ? candidates : exact
+                // Without a stable external ID a shifted row cannot safely inherit
+                // any recorded result, even if a configuration or SC period exists.
+                let matches = exact.isEmpty && hasRaceData && !hasFact ? candidates : exact
                 guard matches.count == 1, let index = matches.first, usedIndexes.insert(index).inserted else {
                     throw ExternalScheduleError.invalidSchedule(
-                        "Гонка с локальными данными (SC / конфигурация) не найдена однозначно в новом расписании: \(old.title). Импорт отменён, записи сохранены.")
+                        "Сессия с локальными данными (факт / SC / конфигурация) не найдена однозначно в новом расписании: \(old.title). Импорт отменён, записи сохранены.")
                 }
                 protected.append((old, index))
             }
@@ -1462,7 +1485,7 @@ extension SeedDataImporter {
         }
         // Mutate notifications only after the database transaction succeeds.
         if updateReminders {
-            let ids = oldNotificationIDs.flatMap { id in [10, 5, 1].map { "raceassistant-\(id.uuidString)-\($0)" } }
+            let ids = oldNotificationIDs.flatMap { id in [10, 5, 1, 0].map { "raceassistant-\(id.uuidString)-\($0)" } }
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
             Task { @MainActor in
                 for plan in plans { await NotificationManager.shared.rescheduleNotifications(for: plan.stage) }
@@ -1529,7 +1552,8 @@ extension SeedDataImporter {
                         else { object["groupID"] = NSNull() }
 
                         if event.plannedDuration > 0,
-                           let end = Calendar.current.date(byAdding: .minute, value: event.plannedDuration, to: event.plannedStart) {
+                           let end = Calendar.current.date(byAdding: .minute, value: event.plannedDuration, to: event.plannedStart),
+                           dateFormatter.string(from: end) == dateFormatter.string(from: event.plannedStart) {
                             object["endTime"] = cleanTime(end)
                         } else {
                             object["endTime"] = NSNull()
