@@ -452,3 +452,41 @@ extension ReferenceDataImportTests {
         #expect(throws: Error.self) { try OfficialSchedule.decode(malformed, id: old.id, previous: old) }
     }
 }
+
+private final class OfflineScheduleProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+    }
+    override func stopLoading() {}
+}
+
+extension ReferenceDataImportTests {
+    @Test func networkFailureRetainsLastSnapshot() async throws {
+        let store = try container()
+        let context = store.mainContext
+        let stage = try fixture(context)
+        let row = OfficialSchedule.Row(id: UUID(), title: "Test", start: "08:00:00", end: "08:15:00", next_day: false, minutes: 15)
+        let old = sample(1, [row])
+        try old.apply(to: stage, context: context)
+        let saved = stage.officialSnapshot
+        let event = try #require(stage.scheduleEvents.first)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [OfflineScheduleProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        do {
+            let update = try await OfficialSchedule.fetch(from: URL(string: "https://example.invalid")!,
+                                                          id: old.id, previous: old, session: session)
+            try update.apply(to: stage, context: context)
+            Issue.record("Expected an offline error")
+        } catch let error as URLError {
+            #expect(error.code == .notConnectedToInternet)
+        }
+        #expect(stage.officialSnapshot == saved)
+        #expect(stage.scheduleEvents.count == 1)
+        #expect(stage.scheduleEvents.first === event)
+        #expect(!context.hasChanges)
+    }
+}

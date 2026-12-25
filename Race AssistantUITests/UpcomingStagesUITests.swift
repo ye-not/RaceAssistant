@@ -59,6 +59,11 @@ final class UpcomingStagesUITests: XCTestCase {
         XCTAssertTrue(bar.waitForExistence(timeout: 5))
         XCTAssertTrue(reveal(row(count), in: app))
         if count == 6 {
+            // Keep the tap clear of the floating search controls and safe area.
+            if row(6).frame.midY > app.frame.maxY - 140 {
+                app.swipeUp()
+            }
+            XCTAssertTrue(row(6).isHittable)
             row(6).tap()
             XCTAssertTrue(app.navigationBars["Fixture-6-end"].waitForExistence(timeout: 5))
             app.navigationBars["Fixture-6-end"].buttons["BackButton"].tap()
