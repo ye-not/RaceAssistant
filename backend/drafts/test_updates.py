@@ -5,6 +5,7 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
@@ -42,7 +43,8 @@ class UpdateTests(TestCase):
         self.assertEqual(UUID(item["versionId"]), self.release.pk)
         self.assertEqual(item["schemaVersion"], 2)
         self.assertEqual(item["rows"], [{"title": "Race", "start": "08:00:00", "end": "08:15:00",
-                                         "minutes": 15, "next_day": False, "id": str(self.row.uid)}])
+                                         "minutes": 15, "next_day": False, "id": str(self.row.uid),
+                                         "roles": [], "classes": [], "kind": "other", "venue": "", "isPublic": True}])
         self.assertEqual(item["changes"]["added"], [str(self.row.uid)])
         replay = self.client.get(self.url, {"since": item["versionId"].upper()}).json()
         self.assertFalse(replay["changed"])
@@ -97,3 +99,23 @@ class UpdateTests(TestCase):
             publish_locked(self.draft, self.draft.versions.get(number=2), self.editor)
         self.assertEqual([self.client.get(url).json() for url in (self.url, api)], original)
         self.assertEqual(Release.objects.count(), 1)
+
+    def test_legacy_defaults_and_audience_comparisons(self):
+        current = self.release.payload
+        legacy = dict(current, rows=[{k: v for k, v in current["rows"][0].items()
+                                     if k not in self.row.attributes()}])
+        self.assertFalse(any(changes(legacy, current).values()))
+        for key, value in [("roles", ["SC"]), ("classes", ["GT4"]), ("venue", "Pit"), ("kind", "race")]:
+            after = dict(current, rows=[dict(current["rows"][0], **{key: value})])
+            self.assertEqual(changes(current, after)["changed"], [str(self.row.uid)])
+
+    def test_partial_or_ambiguous_snapshot_is_not_published(self):
+        for values in ({"roles": ["A,B"]}, {"isPublic": None}):
+            version = self.draft.versions.get()
+            version.snapshot["rows"][0].update(values)
+            with self.assertRaises(ValidationError):
+                publish_locked(self.draft, version, self.editor)
+        version = self.draft.versions.get()
+        del version.snapshot["rows"][0]["isPublic"]
+        with self.assertRaises(ValidationError):
+            publish_locked(self.draft, version, self.editor)

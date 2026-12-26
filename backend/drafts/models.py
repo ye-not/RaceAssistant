@@ -2,6 +2,7 @@ import uuid
 from zoneinfo import available_timezones
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 
@@ -37,6 +38,31 @@ class Session(models.Model):
     end = models.TimeField("Окончание")
     next_day = models.BooleanField("Финиш завтра", default=False)
     minutes = models.PositiveIntegerField("Минуты", validators=[MinValueValidator(1)])
+
+    kind = models.CharField("Тип", max_length=64, default="other", help_text="Для гонки укажите race")
+    venue = models.CharField("Место", max_length=160, blank=True)
+    roles = models.JSONField("Коды ролей", default=list, blank=True)
+    classes = models.JSONField("Коды классов", default=list, blank=True)
+    is_public = models.BooleanField("Публиковать", default=True, choices=[(True, "Да"), (False, "Нет")])
+
+    def clean(self):
+        super().clean()
+        for name in ("roles", "classes"):
+            codes = getattr(self, name)
+            if (not isinstance(codes, list)
+                    or any(not isinstance(code, str) or not 1 <= len(code) <= 64
+                           or "," in code or code.strip() != code or not code.isprintable() for code in codes)
+                    or len(set(codes)) != len(codes)):
+                raise ValidationError({name: "Укажите уникальные коды длиной до 64 символов."})
+            setattr(self, name, sorted(codes))
+        for name in ("kind", "venue"):
+            text = getattr(self, name)
+            if not isinstance(text, str) or text != text.strip() or not text.isprintable():
+                raise ValidationError({name: "Укажите текст без пробелов по краям и управляющих символов."})
+
+    def attributes(self):
+        return dict(kind=self.kind, venue=self.venue, roles=self.roles,
+                    classes=self.classes, isPublic=self.is_public)
 
     class Meta:
         verbose_name = "сессия"

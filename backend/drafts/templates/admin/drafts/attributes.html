@@ -1,0 +1,1 @@
+<br>{{ row.kind|default:"other" }} · {{ row.venue|default:"—" }} · роли {{ row.roles|join:", "|default:"—" }} · классы {{ row.classes|join:", "|default:"—" }}{% if row.isPublic == False %} · Только в кабинете{% endif %}

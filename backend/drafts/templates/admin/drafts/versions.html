@@ -10,12 +10,15 @@
 <table>
 <thead><tr><th>Активность</th><th>Начало</th><th>Окончание</th><th>Минуты</th></tr></thead>
 <tbody>{% for row in v.rows %}
-<tr><td>{{ row.title }}</td><td>{{ row.start }}</td><td>{{ row.end }}{% if row.next_day %} (+1 день){% endif %}</td><td>{{ row.minutes }}</td></tr>
+<tr><td>{{ row.title }}{% include "admin/drafts/attributes.html" %}</td><td>{{ row.start }}</td><td>{{ row.end }}{% if row.next_day %} (+1 день){% endif %}</td><td>{{ row.minutes }}</td></tr>
 {% endfor %}</tbody>
 </table>
 {% endwith %}
 {% if user.is_superuser %}
 {% if selected.number == draft.revision %}
+<h2>Изменения публичного расписания</h2>
+{% if warning %}<p>{{ warning }}</p>{% endif %}
+{% if differences %}{% include "admin/drafts/comparison.html" %}{% endif %}
 <form method="post" action="{% url 'admin:draft_publish' draft.pk selected.number %}">{% csrf_token %}
   <input type="hidden" name="expected" value="{{ draft.revision }}">
   <input type="submit" value="Опубликовать проверенную версию № {{ selected.number }}">
