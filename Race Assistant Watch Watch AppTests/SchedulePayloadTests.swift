@@ -77,6 +77,28 @@ struct SchedulePayloadTests {
         #expect(manager.scheduleData?.stageName == "Replacement")
         await deliver(["schedule": clear, "sentAt": 3.0], expected: clear, sentAt: 3)
         #expect(manager.scheduleData?.stageAvailable == false)
+
+        // Reconnect after several missed revisions. Replay and delayed clears
+        // must leave the same offline snapshot, even after reopening defaults.
+        let source = UUID()
+        func transmit(_ bytes: Data, _ sequence: Int) async throws {
+            let version = WatchRevision(source: source, sequence: sequence)
+            manager.session(WCSession.default, didReceiveMessage: [
+                "schedule": bytes, "revision": try JSONEncoder().encode(version),
+                "sentAt": Double(sequence)
+            ])
+            await Task { @MainActor in
+                #expect(manager.scheduleData?.stageName == "Replacement")
+                #expect(WatchInbox.load(.standard)?.revision?.sequence == 9)
+            }.value
+        }
+        try await transmit(replacement, 9)
+        try await transmit(replacement, 9)
+        try await transmit(clear, 6)
+        try await transmit(Data("{".utf8), 10)
+        let saved = try #require(WatchInbox.load(.standard))
+        let offline = try JSONDecoder().decode(WatchScheduleData.self, from: saved.bytes)
+        #expect(offline.stageName == "Replacement")
     }
     #endif
 }

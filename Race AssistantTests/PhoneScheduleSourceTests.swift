@@ -152,3 +152,41 @@ extension PhoneScheduleSourceTests {
         #expect(recovered.entries.isEmpty)
     }
 }
+
+extension PhoneScheduleSourceTests {
+    @Test func carPlayOfflinePrefersAssignedStageAndSkipsEmptySchedules() {
+        let now = Date(timeIntervalSinceReferenceDate: 820_000_000)
+        let season = Season(year: 2027, championship: Championship(name: "Trial"))
+        let role = Role(name: "Safety Car", shortName: "SC")
+        let empty = Stage(name: "Empty", startDate: now, endDate: now, season: season)
+        #expect(CarPlaySceneDelegate.selectStage([empty], now: now) == nil)
+        let next = now.addingTimeInterval(172800)
+        let assigned = Stage(name: "Work", startDate: next, endDate: next, season: season, myRole: role)
+        assigned.scheduleEvents = [ScheduleEvent(title: "Race", plannedStart: next, plannedDuration: 20, stage: assigned)]
+        let earlier = now.addingTimeInterval(86400)
+        let spectator = Stage(name: "View", startDate: earlier, endDate: earlier, season: season)
+        spectator.scheduleEvents = [ScheduleEvent(title: "Heat", plannedStart: earlier, plannedDuration: 10, stage: spectator)]
+        #expect(CarPlaySceneDelegate.selectStage([empty, spectator, assigned], now: now) === assigned)
+        #expect(CarPlaySceneDelegate.selectStage([empty, spectator], now: now) === spectator)
+    }
+
+    @Test func reconnectAfterLostAckAndRestartRejectsLateReceipts() throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let reminder = WatchReminder(event: UUID(), start: Date(), minutes: 5)
+        let old = try WatchRevision.next(in: defaults)
+        let lost = PhoneWatchDelivery(token: "lost", revision: old, expected: [reminder])
+        #expect(lost.awaits("lost") && lost.accepted.isEmpty)
+        let reopened = try #require(UserDefaults(suiteName: name))
+        let new = try WatchRevision.next(in: reopened)
+        var delivery = PhoneWatchDelivery(token: "new", revision: new, expected: [reminder])
+        let late = WatchReceipt(revision: old, accepted: [reminder])
+        let rejected = delivery.confirm(token: "lost", allowed: true, receipt: late)
+        #expect(!rejected && delivery.accepted.isEmpty)
+        let current = WatchReceipt(revision: new, accepted: [reminder])
+        let first = delivery.confirm(token: "new", allowed: true, receipt: current)
+        let replay = delivery.confirm(token: "new", allowed: true, receipt: current)
+        #expect(first && !replay && delivery.accepted == [reminder])
+    }
+}
