@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "generatedFrom": "RA-CONTENT-001",
+  "sourceURL": "https://www.fiaformulae.com/en/miami",
+  "checkedAt": "2026-12-26",
+  "sourceNotes": "Track time",
+  "referenceData": {
+    "roles": [],
+    "raceClasses": [],
+    "circuits": []
+  },
+  "scheduleImports": [
+    {
+      "seriesName": "ABB FIA Formula E World Championship",
+      "seasonName": "2026/27",
+      "stageName": "Miami E-Prix · R3",
+      "timeZoneIdentifier": "America/New_York",
+      "events": [
+        {
+          "date": "2027-02-19",
+          "startTime": "16:15",
+          "endTime": "17:00",
+          "durationMinutes": 45,
+          "title": "Practice 1",
+          "type": "practice",
+          "isRace": false,
+          "sourceRow": 1,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": false
+        },
+        {
+          "date": "2027-02-20",
+          "startTime": "07:30",
+          "endTime": "08:15",
+          "durationMinutes": 45,
+          "title": "Practice 2",
+          "type": "practice",
+          "isRace": false,
+          "sourceRow": 2,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": false
+        },
+        {
+          "date": "2027-02-20",
+          "startTime": "10:00",
+          "endTime": "11:10",
+          "durationMinutes": 70,
+          "title": "Qualifying",
+          "type": "qualifying",
+          "isRace": false,
+          "sourceRow": 3,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": false
+        },
+        {
+          "date": "2027-02-20",
+          "startTime": "15:00",
+          "endTime": "16:00",
+          "durationMinutes": 60,
+          "title": "E Prix",
+          "type": "race",
+          "isRace": true,
+          "sourceRow": 4,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": false
+        }
+      ]
+    }
+  ]
+}

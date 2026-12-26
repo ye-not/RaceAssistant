@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "generatedFrom": "RA-CONTENT-001",
+  "sourceURL": "https://www.asianlemansseries.com/umbrella_media/2026-2027-asian-le-mans-series-event-schedule-r2-jerez-v1-6b119814115dc303822117.pdf#page=1",
+  "checkedAt": "2026-12-26",
+  "sourceNotes": "Track time",
+  "referenceData": {
+    "roles": [],
+    "raceClasses": [],
+    "circuits": []
+  },
+  "scheduleImports": [
+    {
+      "seriesName": "Asian Le Mans Cup",
+      "seasonName": "2026/27",
+      "stageName": "Jerez · Asian Le Mans Cup",
+      "timeZoneIdentifier": "Europe/Madrid",
+      "events": [
+        {
+          "date": "2027-01-15",
+          "startTime": "08:45",
+          "endTime": "10:15",
+          "durationMinutes": 90,
+          "title": "Free Practice 1",
+          "type": "practice",
+          "isRace": false,
+          "sourceRow": 1,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": false
+        },
+        {
+          "date": "2027-01-15",
+          "startTime": "12:15",
+          "endTime": "13:45",
+          "durationMinutes": 90,
+          "title": "Free Practice 2",
+          "type": "practice",
+          "isRace": false,
+          "sourceRow": 2,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": false
+        },
+        {
+          "date": "2027-01-15",
+          "startTime": "15:45",
+          "endTime": "16:05",
+          "durationMinutes": 20,
+          "title": "LMP3 & GT3 · Qualifying 1",
+          "type": "qualifying",
+          "isRace": false,
+          "sourceRow": 3,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": false
+        },
+        {
+          "date": "2027-01-15",
+          "startTime": "16:15",
+          "endTime": "16:35",
+          "durationMinutes": 20,
+          "title": "LMP3 & GT3 · Qualifying 2",
+          "type": "qualifying",
+          "isRace": false,
+          "sourceRow": 4,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": false
+        },
+        {
+          "date": "2027-01-16",
+          "startTime": "09:45",
+          "endTime": "11:45",
+          "durationMinutes": 120,
+          "title": "Race 1",
+          "type": "race",
+          "isRace": true,
+          "sourceRow": 5,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": false
+        },
+        {
+          "date": "2027-01-17",
+          "startTime": "09:45",
+          "endTime": "11:45",
+          "durationMinutes": 120,
+          "title": "Race 2",
+          "type": "race",
+          "isRace": true,
+          "sourceRow": 6,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,256 @@
+id	series	season	stage	start	weekend	sessions
+almc-27-01	Asian Le Mans Cup	2026/27	Jerez · Asian Le Mans Cup	2027-01-15	jerez27	almc-27-01-free-practice-1,almc-27-01-free-practice-2,almc-27-01-lmp3-gt3-qualifying-1,almc-27-01-lmp3-gt3-qualifying-2,almc-27-01-race-1,almc-27-01-race-2
+alms-27-01	Asian Le Mans Series	2026/27	4 Hours of Jerez by ALMS	2027-01-15	jerez27	alms-27-01-free-practice-1,alms-27-01-free-practice-2,alms-27-01-gt-qualifying-1,alms-27-01-gt-qualifying-2,alms-27-01-hypercar-lmp2-qualifying-1,alms-27-01-hypercar-lmp2-qualifying-2,alms-27-01-race-1,alms-27-01-race-2
+alms-27-02	Asian Le Mans Series	2026/27	4 Hours of Portimão by ALMS	2027-02-19	-	-
+classic-27-01	Classic Touring	2027	Этап 1 · Smolensk Ring	2027-05-08	-	-
+classic-27-02	Classic Touring	2027	Этап 2 · Moscow Raceway	2027-06-11	-	-
+classic-27-03	Classic Touring	2027	Этап 3 · Moscow Raceway	2027-07-24	-	-
+classic-27-04	Classic Touring	2027	Этап 4 · NRing Circuit	2027-08-27	-	-
+classic-27-05	Classic Touring	2027	Этап 5 · Smolensk Ring	2027-09-17	-	-
+dtm-27-01	DTM	2027	Round 1 · Red Bull Ring	2027-04-23	-	-
+dtm-27-02	DTM	2027	Round 2 · Motorsport Arena Oschersleben	2027-05-07	-	-
+dtm-27-03	DTM	2027	Round 3 · DEKRA Lausitzring	2027-06-18	-	-
+dtm-27-04	DTM	2027	Round 4 · Norisring	2027-07-02	-	-
+dtm-27-05	DTM	2027	Round 5 · Circuit Zandvoort	2027-08-06	-	-
+dtm-27-06	DTM	2027	Round 6 · Nürburgring	2027-08-20	-	-
+dtm-27-07	DTM	2027	Round 7 · Sachsenring	2027-09-24	-	-
+dtm-27-08	DTM	2027	Round 8 · Hockenheimring	2027-10-08	-	-
+dub-27-01	Dubai O Plate	2027	Dubai O Plate 2027	2027-01-22	-	-
+elms-27-00	European Le Mans Series	2027	Official Prologue	2027-03-08	-	-
+elms-27-01	European Le Mans Series	2027	4 Hours of Barcelona	2027-03-12	-	-
+elms-27-02	European Le Mans Series	2027	4 Hours of Le Castellet	2027-05-01	-	-
+elms-27-03	European Le Mans Series	2027	4 Hours of Imola	2027-07-02	-	-
+elms-27-04	European Le Mans Series	2027	4 Hours of Spa-Francorchamps	2027-08-20	-	-
+elms-27-05	European Le Mans Series	2027	4 Hours of Silverstone	2027-09-03	-	-
+elms-27-06	European Le Mans Series	2027	4 Hours of Portimão	2027-10-14	-	-
+f1-27-01	Formula 1	2027	FORMULA 1 GULF AIR BAHRAIN GRAND PRIX 2027	2027-03-12	gp27-Sakhir	-
+f1-27-02	Formula 1	2027	FORMULA 1 STC SAUDI ARABIAN GRAND PRIX 2027	2027-03-19	gp27-Jeddah	-
+f1-27-03	Formula 1	2027	FORMULA 1 MOËT & CHANDON AUSTRALIAN GRAND PRIX 2027	2027-04-02	gp27-Мельбурн	-
+f1-27-04	Formula 1	2027	FORMULA 1 LENOVO JAPANESE GRAND PRIX 2027	2027-04-09	gp27-Судзука	-
+f1-27-05	Formula 1	2027	FORMULA 1 HEINEKEN CHINESE GRAND PRIX 2027	2027-04-16	gp27-Шанхай	-
+f1-27-06	Formula 1	2027	FORMULA 1 HARD ROCK MIAMI GRAND PRIX 2027	2027-04-30	gp27-Майами-Гарденс	-
+f1-27-07	Formula 1	2027	FORMULA 1 AWS GRAND PRIX DU CANADA 2027	2027-05-21	gp27-Монреаль	-
+f1-27-08	Formula 1	2027	FORMULA 1 LOUIS VUITTON GRAND PRIX DE MONACO 2027	2027-06-04	gp27-Монте-Карло	-
+f1-27-09	Formula 1	2027	FORMULA 1 MSC CRUISES GRANDE PRÉMIO DE PORTUGAL 2027	2027-06-18	gp27-Portimão	-
+f1-27-10	Formula 1	2027	FORMULA 1 TAG HEUER BRITISH GRAND PRIX 2027	2027-07-02	gp27-Сильверстоун	-
+f1-27-11	Formula 1	2027	FORMULA 1 QATAR AIRWAYS AUSTRIAN GRAND PRIX 2027	2027-07-09	gp27-Шпильберг	-
+f1-27-12	Formula 1	2027	FORMULA 1 MSC CRUISES BELGIAN GRAND PRIX 2027	2027-07-23	gp27-Спа	-
+f1-27-13	Formula 1	2027	FORMULA 1 ARAMCO HUNGARIAN GRAND PRIX 2027	2027-07-30	gp27-Модьород	-
+f1-27-14	Formula 1	2027	FORMULA 1 PIRELLI GRAN PREMIO D'ITALIA 2027	2027-09-03	gp27-Монца	-
+f1-27-15	Formula 1	2027	FORMULA 1 LENOVO GRAN PREMIO DE ESPAÑA 2027	2027-09-10	gp27-Мадрид	-
+f1-27-16	Formula 1	2027	FORMULA 1 QATAR AIRWAYS AZERBAIJAN GRAND PRIX 2027	2027-09-24	gp27-Баку	-
+f1-27-17	Formula 1	2027	FORMULA 1 MSC CRUISES TURKISH GRAND PRIX 2027	2027-10-01	gp27-Istanbul	-
+f1-27-18	Formula 1	2027	FORMULA 1 SINGAPORE AIRLINES SINGAPORE GRAND PRIX 2027	2027-10-08	gp27-Сингапур	-
+f1-27-19	Formula 1	2027	FORMULA 1 PIRELLI UNITED STATES GRAND PRIX 2027	2027-10-22	gp27-Остин	-
+f1-27-20	Formula 1	2027	FORMULA 1 GRAN PREMIO DE LA CIUDAD DE MÉXICO 2027	2027-10-29	gp27-Мехико	-
+f1-27-21	Formula 1	2027	FORMULA 1 HEINEKEN GRANDE PRÊMIO DE SÃO PAULO 2027	2027-11-05	gp27-Сан-Паулу	-
+f1-27-22	Formula 1	2027	FORMULA 1 HEINEKEN LAS VEGAS GRAND PRIX 2027	2027-11-18	gp27-Лас-Вегас	-
+f1-27-23	Formula 1	2027	FORMULA 1 QATAR AIRWAYS QATAR GRAND PRIX 2027	2027-12-03	gp27-Лусаил	-
+f1-27-24	Formula 1	2027	FORMULA 1 ETIHAD AIRWAYS ABU DHABI GRAND PRIX 2027	2027-12-10	gp27-Абу-Даби	-
+f2-27-01	FIA Formula 2 Championship	2027	Round 1 · Bahrain International Circuit	2027-03-12	gp27-Sakhir	-
+f2-27-02	FIA Formula 2 Championship	2027	Round 2 · Jeddah Corniche Circuit	2027-03-19	gp27-Jeddah	-
+f2-27-03	FIA Formula 2 Championship	2027	Round 3 · Albert Park Grand Prix Circuit	2027-04-02	gp27-Мельбурн	-
+f2-27-04	FIA Formula 2 Championship	2027	Round 4 · Circuit Gilles-Villeneuve	2027-05-20	gp27-Монреаль	-
+f2-27-05	FIA Formula 2 Championship	2027	Round 5 · Circuit de Monaco	2027-06-03	gp27-Монте-Карло	-
+f2-27-06	FIA Formula 2 Championship	2027	Round 6 · Silverstone Circuit	2027-07-02	gp27-Сильверстоун	-
+f2-27-07	FIA Formula 2 Championship	2027	Round 7 · Red Bull Ring	2027-07-09	gp27-Шпильберг	-
+f2-27-08	FIA Formula 2 Championship	2027	Round 8 · Autodromo Nazionale Monza	2027-09-03	gp27-Монца	-
+f2-27-09	FIA Formula 2 Championship	2027	Round 9 · Madring	2027-09-10	gp27-Мадрид	-
+f2-27-10	FIA Formula 2 Championship	2027	Round 10 · Baku City Circuit	2027-09-24	gp27-Баку	-
+f2-27-11	FIA Formula 2 Championship	2027	Round 11 · Istanbul Park	2027-10-01	gp27-Istanbul	-
+f2-27-12	FIA Formula 2 Championship	2027	Round 12 · Autódromo Hermanos Rodríguez	2027-10-29	gp27-Мехико	-
+f2-27-13	FIA Formula 2 Championship	2027	Round 13 · Lusail International Circuit	2027-12-03	gp27-Лусаил	-
+f2-27-14	FIA Formula 2 Championship	2027	Round 14 · Yas Marina Circuit	2027-12-10	gp27-Абу-Даби	-
+f3-27-01	FIA Formula 3 Championship	2027	Round 1 · Bahrain International Circuit	2027-03-12	gp27-Sakhir	-
+f3-27-02	FIA Formula 3 Championship	2027	Round 2 · Jeddah Corniche Circuit	2027-03-19	gp27-Jeddah	-
+f3-27-03	FIA Formula 3 Championship	2027	Round 3 · Albert Park Grand Prix Circuit	2027-04-02	gp27-Мельбурн	-
+f3-27-04	FIA Formula 3 Championship	2027	Round 4 · Circuit Gilles-Villeneuve	2027-05-20	gp27-Монреаль	-
+f3-27-05	FIA Formula 3 Championship	2027	Round 5 · Circuit de Monaco	2027-06-03	gp27-Монте-Карло	-
+f3-27-06	FIA Formula 3 Championship	2027	Round 6 · Silverstone Circuit	2027-07-02	gp27-Сильверстоун	-
+f3-27-07	FIA Formula 3 Championship	2027	Round 7 · Red Bull Ring	2027-07-09	gp27-Шпильберг	-
+f3-27-08	FIA Formula 3 Championship	2027	Round 8 · Autodromo Nazionale Monza	2027-09-03	gp27-Монца	-
+f3-27-09	FIA Formula 3 Championship	2027	Round 9 · Madring	2027-09-10	gp27-Мадрид	-
+f3-27-10	FIA Formula 3 Championship	2027	Round 10 · Istanbul Park	2027-10-01	gp27-Istanbul	-
+fe-27-01	ABB FIA Formula E World Championship	2026/27	Mexico City E-Prix · R1	2027-01-15	-	fe-27-01-practice-1,fe-27-01-practice-2,fe-27-01-qualifying,fe-27-01-e-prix
+fe-27-02	ABB FIA Formula E World Championship	2026/27	Austin E-Prix · R2	2027-02-05	-	fe-27-02-practice-1,fe-27-02-practice-2,fe-27-02-qualifying,fe-27-02-e-prix
+fe-27-03	ABB FIA Formula E World Championship	2026/27	Miami E-Prix · R3	2027-02-19	-	fe-27-03-practice-1,fe-27-03-practice-2,fe-27-03-qualifying,fe-27-03-e-prix
+fe-27-04	ABB FIA Formula E World Championship	2026/27	São Paulo E-Prix · R4	2027-03-13	-	-
+fe-27-05	ABB FIA Formula E World Championship	2026/27	Sanya E-Prix · R5	2027-04-03	-	-
+fe-27-06	ABB FIA Formula E World Championship	2026/27	Jeddah E-Prix · R6	2027-04-16	-	-
+fe-27-07	ABB FIA Formula E World Championship	2026/27	Jeddah E-Prix · R7	2027-04-17	-	-
+fe-27-08	ABB FIA Formula E World Championship	2026/27	Monaco E-Prix · R8	2027-05-01	-	-
+fe-27-09	ABB FIA Formula E World Championship	2026/27	Monaco E-Prix · R9	2027-05-02	-	-
+fe-27-10	ABB FIA Formula E World Championship	2026/27	Berlin E-Prix · R10	2027-05-08	-	-
+fe-27-11	ABB FIA Formula E World Championship	2026/27	Berlin E-Prix · R11	2027-05-09	-	-
+fe-27-12	ABB FIA Formula E World Championship	2026/27	London E-Prix · R12	2027-05-29	-	-
+fe-27-13	ABB FIA Formula E World Championship	2026/27	London E-Prix · R13	2027-05-30	-	-
+fe-27-14	ABB FIA Formula E World Championship	2026/27	Zandvoort E-Prix · R14	2027-06-18	-	-
+fe-27-15	ABB FIA Formula E World Championship	2026/27	Zandvoort E-Prix · R15	2027-06-19	-	-
+fe-27-16	ABB FIA Formula E World Championship	2026/27	Madrid E-Prix · R16	2027-06-26	-	-
+fe-27-17	ABB FIA Formula E World Championship	2026/27	Madrid E-Prix · R17	2027-06-27	-	-
+fe-27-18	ABB FIA Formula E World Championship	2026/27	Shanghai E-Prix · R18	2027-07-10	-	-
+fe-27-19	ABB FIA Formula E World Championship	2026/27	Shanghai E-Prix · R19	2027-07-11	-	-
+fe-27-20	ABB FIA Formula E World Championship	2026/27	Tokyo E-Prix · R20	2027-07-24	-	-
+fe-27-21	ABB FIA Formula E World Championship	2026/27	Tokyo E-Prix · R21	2027-07-25	-	-
+fk-27-02	FIA Karting	2027	Arrive & Drive South America · Imperatriz	2027-04-16	-	-
+fk-27-03	FIA Karting	2027	European Championship · Kristianstad	2027-04-22	-	-
+fk-27-05	FIA Karting	2027	European Championship · Genk	2027-06-10	-	-
+fk-27-07	FIA Karting	2027	European Championship · Třinec	2027-07-29	-	-
+fk-27-09	FIA Karting	2027	World Championship · Ugento	2027-09-30	-	-
+fk-27-11	FIA Karting	2027	World Championship · Bahrain	2027-11-04	-	-
+gtam-27-01	GT World Challenge America	2027	Round 1 · Sonoma Raceway	2027-04-02	-	-
+gtam-27-02	GT World Challenge America	2027	Round 2 · Circuit of the Americas	2027-05-07	-	-
+gtam-27-03	GT World Challenge America	2027	Round 3 · Watkins Glen International	2027-05-21	-	-
+gtam-27-04	GT World Challenge America	2027	Round 4 · Michelin Raceway Road Atlanta	2027-06-18	-	-
+gtam-27-05	GT World Challenge America	2027	Round 5 · Road America	2027-08-27	-	-
+gtam-27-06	GT World Challenge America	2027	Round 6 · Barber Motorsports Park	2027-09-10	-	-
+gtam-27-07	GT World Challenge America	2027	Round 7 · Indianapolis Motor Speedway	2027-10-01	-	-
+gtas-27-01	GT World Challenge Asia	2027	Round 1 · Sepang International Circuit	2027-04-02	-	-
+gtas-27-02	GT World Challenge Asia	2027	Round 2 · Chang International Circuit	2027-04-30	-	-
+gtas-27-03	GT World Challenge Asia	2027	Round 3 · Suzuka International Racing Course	2027-06-11	-	-
+gtas-27-04	GT World Challenge Asia	2027	Round 4 · Fuji Speedway	2027-07-09	-	-
+gtas-27-05	GT World Challenge Asia	2027	Round 5 · Beijing Street Circuit	2027-10-01	-	-
+gtas-27-06	GT World Challenge Asia	2027	Round 6 · Shanghai International Circuit	2027-10-22	-	-
+gtau-27-01	GT World Challenge Australia	2027	Round 1 · Phillip Island Grand Prix Circuit	2027-04-16	-	-
+gtau-27-02	GT World Challenge Australia	2027	Round 2 · Shell V-Power Motorsport Park (The Bend)	2027-05-28	-	-
+gtau-27-03	GT World Challenge Australia	2027	Round 3 · Sydney Motorsport Park	2027-07-23	-	-
+gtau-27-04	GT World Challenge Australia	2027	Round 4 · Queensland Raceway	2027-09-24	-	-
+gtau-27-05	GT World Challenge Australia	2027	Round 5 · Mount Panorama Circuit	2027-10-29	-	-
+gtau-27-06	GT World Challenge Australia	2027	Round 6 · Adelaide Parklands Circuit	2027-11-25	-	-
+gteu-27-01	GT World Challenge Europe	2027	Round 1 · Circuit Paul Ricard	2027-04-15	-	-
+gteu-27-02	GT World Challenge Europe	2027	Round 2 · Brands Hatch	2027-05-01	-	-
+gteu-27-03	GT World Challenge Europe	2027	Round 3 · Autodromo Internazionale Enzo e Dino Ferrari	2027-05-21	-	-
+gteu-27-04	GT World Challenge Europe	2027	Round 4 · Circuit de Spa-Francorchamps	2027-06-24	-	-
+gteu-27-05	GT World Challenge Europe	2027	Round 5 · Misano World Circuit Marco Simoncelli	2027-07-16	-	-
+gteu-27-06	GT World Challenge Europe	2027	Round 6 · Circuit de Nevers Magny-Cours	2027-07-30	-	-
+gteu-27-07	GT World Challenge Europe	2027	Round 7 · Nürburgring	2027-08-27	-	-
+gteu-27-08	GT World Challenge Europe	2027	Round 8 · Circuit Zandvoort	2027-09-17	-	-
+gteu-27-09	GT World Challenge Europe	2027	Round 9 · Hungaroring	2027-10-01	-	-
+gteu-27-10	GT World Challenge Europe	2027	Round 10 · Circuit de Barcelona-Catalunya	2027-10-22	-	-
+ice-27-01	Чемпионат и Кубок России по ледовым гонкам	2027	Этап 1 · КВЦ ТСТК ЛАДА	2027-01-15	-	-
+imsa-27-00	IMSA WeatherTech SportsCar Championship	2027	Roar Before The Rolex 24	2027-01-22	-	-
+imsa-27-01	IMSA WeatherTech SportsCar Championship	2027	Rolex 24 At Daytona	2027-01-27	-	-
+imsa-27-02	IMSA WeatherTech SportsCar Championship	2027	Mobil 1 Twelve Hours of Sebring	2027-03-17	-	-
+imsa-27-03	IMSA WeatherTech SportsCar Championship	2027	Acura Grand Prix of Long Beach	2027-04-16	-	-
+imsa-27-04	IMSA WeatherTech SportsCar Championship	2027	WeatherTech Raceway Laguna Seca	2027-04-30	-	-
+imsa-27-05	IMSA WeatherTech SportsCar Championship	2027	Chevrolet Detroit Sports Car Classic	2027-06-04	-	-
+imsa-27-06	IMSA WeatherTech SportsCar Championship	2027	Sahlen's Six Hours of The Glen	2027-06-24	-	-
+imsa-27-07	IMSA WeatherTech SportsCar Championship	2027	Chevrolet Grand Prix	2027-07-09	-	-
+imsa-27-08	IMSA WeatherTech SportsCar Championship	2027	Motul SportsCar Endurance Grand Prix	2027-08-05	-	-
+imsa-27-09	IMSA WeatherTech SportsCar Championship	2027	Michelin GT Challenge at VIR	2027-08-20	-	-
+imsa-27-10	IMSA WeatherTech SportsCar Championship	2027	TireRack.com Battle on The Bricks	2027-09-17	-	-
+imsa-27-11	IMSA WeatherTech SportsCar Championship	2027	Motul Petit Le Mans	2027-10-06	-	-
+indy-27-01	NTT INDYCAR SERIES	2027	Round 1 · Streets of St. Petersburg	2027-03-07	-	-
+indy-27-02	NTT INDYCAR SERIES	2027	Round 2 · Phoenix Raceway	2027-03-13	-	-
+indy-27-03	NTT INDYCAR SERIES	2027	Round 3 · Streets of Arlington	2027-03-21	-	-
+indy-27-04	NTT INDYCAR SERIES	2027	Round 4 · Barber Motorsports Park	2027-04-04	-	-
+indy-27-05	NTT INDYCAR SERIES	2027	Round 5 · Streets of Long Beach	2027-04-18	-	-
+indy-27-06	NTT INDYCAR SERIES	2027	Round 6 · Kansas Speedway	2027-05-08	-	-
+indy-27-07	NTT INDYCAR SERIES	2027	Round 7 · Indianapolis Motor Speedway	2027-05-15	-	-
+indy-27-08	NTT INDYCAR SERIES	2027	Round 8 · Indianapolis Motor Speedway	2027-05-30	-	-
+indy-27-09	NTT INDYCAR SERIES	2027	Round 9 · Streets of Detroit	2027-06-06	-	-
+indy-27-10	NTT INDYCAR SERIES	2027	Round 10 · World Wide Technology Raceway	2027-06-13	-	-
+indy-27-11	NTT INDYCAR SERIES	2027	Round 11 · Road America	2027-06-27	-	-
+indy-27-12	NTT INDYCAR SERIES	2027	Round 12 · Mid-Ohio Sports Car Course	2027-07-04	-	-
+indy-27-13	NTT INDYCAR SERIES	2027	Round 13 · Circuit de Barcelona-Catalunya	2027-07-18	-	-
+indy-27-14	NTT INDYCAR SERIES	2027	Round 14 · Portland International Raceway	2027-08-01	-	-
+indy-27-15	NTT INDYCAR SERIES	2027	Round 15 · Streets of Markham	2027-08-15	-	-
+indy-27-16	NTT INDYCAR SERIES	2027	Round 16 · Milwaukee Mile	2027-08-28	-	-
+indy-27-17	NTT INDYCAR SERIES	2027	Round 17 · Milwaukee Mile	2027-08-29	-	-
+indy-27-18	NTT INDYCAR SERIES	2027	Round 18 · WeatherTech Raceway Laguna Seca	2027-09-05	-	-
+kya-27-01	Michelin 24H SERIES	2027	Michelin 24H KYALAMI 2027	2027-01-08	-	kya-27-01-free-practice,kya-27-01-qualifying-1-tce-gt4-gtx,kya-27-01-qualifying-2-tce-gt4-gtx,kya-27-01-qualifying-3-tce-gt4-gtx,kya-27-01-qualifying-1-992,kya-27-01-qualifying-2-992,kya-27-01-qualifying-3-992,kya-27-01-qualifying-1-gt3,kya-27-01-qualifying-2-gt3,kya-27-01-qualifying-3-gt3,kya-27-01-pit-walk-signature-session,kya-27-01-night-practice,kya-27-01-driver-parade,kya-27-01-michelin-24h-kyalami
+nas-27-01	NASCAR Cup Series	2027	Wheatley Vodka Clash (Daytona International Speedway)	2027-02-13	-	-
+nas-27-02	NASCAR Cup Series	2027	Duel at Daytona (Daytona International Speedway)	2027-02-18	-	-
+nas-27-03	NASCAR Cup Series	2027	Daytona 500 (Daytona International Speedway)	2027-02-21	-	-
+nas-27-04	NASCAR Cup Series	2027	Autotrader 400 (EchoPark Speedway)	2027-02-28	-	-
+nas-27-05	NASCAR Cup Series	2027	DuraMAX Texas Grand Prix (Circuit of The Americas)	2027-03-07	-	-
+nas-27-06	NASCAR Cup Series	2027	Phoenix Raceway	2027-03-14	-	-
+nas-27-07	NASCAR Cup Series	2027	Las Vegas Motor Speedway	2027-03-21	-	-
+nas-27-08	NASCAR Cup Series	2027	Darlington Raceway	2027-04-04	-	-
+nas-27-09	NASCAR Cup Series	2027	Bristol Motor Speedway	2027-04-11	-	-
+nas-27-10	NASCAR Cup Series	2027	Cook Out 400 (Martinsville Speedway)	2027-04-18	-	-
+nas-27-11	NASCAR Cup Series	2027	Jack Link's 500 (Talladega Superspeedway)	2027-04-25	-	-
+nas-27-12	NASCAR Cup Series	2027	Würth 400 presented by Liqui Moly (Texas Motor Speedway)	2027-05-02	-	-
+nas-27-13	NASCAR Cup Series	2027	Kansas Speedway	2027-05-09	-	-
+nas-27-14	NASCAR Cup Series	2027	Dover Motor Speedway	2027-05-16	-	-
+nas-27-15	NASCAR Cup Series	2027	All-Star Race (North Wilkesboro Speedway)	2027-05-23	-	-
+nas-27-16	NASCAR Cup Series	2027	Coca-Cola 600 (Charlotte Motor Speedway)	2027-05-30	-	-
+nas-27-17	NASCAR Cup Series	2027	Nashville Superspeedway	2027-06-06	-	-
+nas-27-18	NASCAR Cup Series	2027	Great American Getaway 400 presented by VISIT PA (Pocono Raceway)	2027-06-13	-	-
+nas-27-19	NASCAR Cup Series	2027	Michigan International Speedway	2027-06-20	-	-
+nas-27-20	NASCAR Cup Series	2027	Chicagoland Speedway	2027-06-27	-	-
+nas-27-21	NASCAR Cup Series	2027	Iowa Speedway	2027-07-04	-	-
+nas-27-22	NASCAR Cup Series	2027	Toyota/Save Mart 350 (Sonoma Raceway)	2027-07-11	-	-
+nas-27-23	NASCAR Cup Series	2027	Dollar Tree 400 (EchoPark Speedway)	2027-07-18	-	-
+nas-27-24	NASCAR Cup Series	2027	Brickyard 400 (Indianapolis Motor Speedway)	2027-07-25	-	-
+nas-27-25	NASCAR Cup Series	2027	Naval Base Coronado	2027-08-01	-	-
+nas-27-26	NASCAR Cup Series	2027	Bass Pro Shops Night Race (Bristol Motor Speedway)	2027-08-14	-	-
+nas-27-27	NASCAR Cup Series	2027	Enjoy Illinois 300 (World Wide Technology Raceway)	2027-08-22	-	-
+nas-27-28	NASCAR Cup Series	2027	Coke Zero Sugar 400 (Daytona International Speedway)	2027-08-28	-	-
+nas-27-29	NASCAR Cup Series	2027	Southern 500 (Darlington Raceway)	2027-09-05	-	-
+nas-27-30	NASCAR Cup Series	2027	Richmond Raceway	2027-09-11	-	-
+nas-27-31	NASCAR Cup Series	2027	Watkins Glen International	2027-09-19	-	-
+nas-27-32	NASCAR Cup Series	2027	New Hampshire Motor Speedway	2027-09-26	-	-
+nas-27-33	NASCAR Cup Series	2027	Kansas Speedway · Chase	2027-10-03	-	-
+nas-27-34	NASCAR Cup Series	2027	Las Vegas Motor Speedway · Chase	2027-10-10	-	-
+nas-27-35	NASCAR Cup Series	2027	Charlotte Motor Speedway	2027-10-17	-	-
+nas-27-36	NASCAR Cup Series	2027	Freeway Insurance 500 (Phoenix Raceway)	2027-10-24	-	-
+nas-27-37	NASCAR Cup Series	2027	YellaWood 500 (Talladega Superspeedway)	2027-10-31	-	-
+nas-27-38	NASCAR Cup Series	2027	Xfinity 500 (Martinsville Speedway)	2027-11-07	-	-
+nas-27-39	NASCAR Cup Series	2027	Homestead-Miami Speedway	2027-11-14	-	-
+nz-27-01	Castrol Toyota FR Oceania Trophy	2027	Allied Petroleum Hampton Downs International	2027-01-08	-	-
+nz-27-02	Castrol Toyota FR Oceania Trophy	2027	Giltrap Group Taupo Historic GP	2027-01-15	-	-
+nz-27-03	Castrol Toyota FR Oceania Trophy	2027	Ascot Park Hotel Teretonga Park International	2027-01-22	-	-
+nz-27-04	Castrol Toyota FR Oceania Trophy	2027	NAPA New Zealand Grand Prix	2027-01-29	-	-
+psc-27-01	Porsche Mobil 1 Supercup	2027	Monaco Grand Prix	2027-06-03	gp27-Монте-Карло	-
+psc-27-02	Porsche Mobil 1 Supercup	2027	Portugal Grand Prix	2027-06-18	gp27-Portimão	-
+psc-27-03	Porsche Mobil 1 Supercup	2027	Austrian Grand Prix	2027-07-09	gp27-Шпильберг	-
+psc-27-04	Porsche Mobil 1 Supercup	2027	Belgian Grand Prix	2027-07-23	gp27-Спа	-
+psc-27-05	Porsche Mobil 1 Supercup	2027	Hungarian Grand Prix	2027-07-30	gp27-Модьород	-
+psc-27-06	Porsche Mobil 1 Supercup	2027	Italian Grand Prix	2027-09-03	gp27-Монца	-
+psc-27-07	Porsche Mobil 1 Supercup	2027	Spain Grand Prix	2027-09-10	gp27-Мадрид	-
+psc-27-08	Porsche Mobil 1 Supercup	2027	Turkish Grand Prix	2027-10-01	gp27-Istanbul	-
+rdrc-27-01	RDRC	2027	Этап 1 · Чемпионат и Кубок России	2027-05-29	-	-
+rdrc-27-02	RDRC	2027	Этап 2 · Чемпионат и Кубок России	2027-06-19	-	-
+rdrc-27-03	RDRC	2027	Этап 3 · Чемпионат и Кубок России	2027-07-03	-	-
+rdrc-27-04	RDRC	2027	Этап 4 · Чемпионат и Кубок России	2027-08-07	-	-
+rdrc-27-05	RDRC	2027	Этап 5 · Чемпионат и Кубок России	2027-08-28	-	-
+rdrc-27-06	RDRC	2027	Суперкубок RDRC	2027-09-11	-	-
+rds-27-01	RDS GP	2027	Этап 1 · Moscow Raceway	2027-05-01	-	-
+rds-27-02	RDS GP	2027	Этап 2 · NRing Circuit	2027-05-22	-	-
+rds-27-03	RDS GP	2027	Этап 3 · Igora Drive	2027-06-19	-	-
+rds-27-04	RDS GP	2027	Этап 4 · Красное кольцо	2027-07-10	-	-
+rec-27-01	REC	2027	Этап 1 · 4 часа	2027-05-29	-	-
+rec-27-02	REC	2027	Этап 2 · 4 часа	2027-06-26	-	-
+rec-27-03	REC	2027	Этап 3 · 4 часа	2027-07-31	-	-
+rec-27-04	REC	2027	Этап 4 · 4 часа	2027-09-04	-	-
+rec-27-05	REC	2027	Этап 5 · 500 верст	2027-10-02	-	-
+rk-27-01	Чемпионат и Первенство России по картингу	2027	Этап 1 · Картодром Сочи (Пластунка)	2027-03-25	-	-
+rk-27-02	Чемпионат и Первенство России по картингу	2027	Этап 2 · Грозный	2027-04-15	-	-
+rk-27-03	Чемпионат и Первенство России по картингу	2027	Этап 3 · Атрон	2027-05-27	-	-
+rk-27-04	Чемпионат и Первенство России по картингу	2027	Этап 4 · Атрон	2027-06-24	-	-
+rk-27-05	Чемпионат и Первенство России по картингу	2027	Этап 5 · ADM Raceway	2027-07-15	-	-
+rk-27-06	Чемпионат и Первенство России по картингу	2027	Этап 6 · Аргамак	2027-08-19	-	-
+rskg-27-01	СМП РСКГ	2027	Уик-энд 1 · Эндуранс	2027-04-16	-	-
+rskg-27-02	СМП РСКГ	2027	Уик-энд 2 · Эндуранс	2027-05-13	-	-
+rskg-27-03	СМП РСКГ	2027	Уик-энд 3	2027-06-26	-	-
+rskg-27-04	СМП РСКГ	2027	Уик-энд 4	2027-07-31	-	-
+rskg-27-05	СМП РСКГ	2027	Уик-энд 5 · Эндуранс	2027-08-19	-	-
+rskg-27-06	СМП РСКГ	2027	Уик-энд 6	2027-09-04	-	-
+rskg-27-07	СМП РСКГ	2027	Уик-энд 7 · Эндуранс	2027-09-23	-	-
+track-27-01	Чемпионат России по трековым гонкам	2027	Этап 1 · Ижевск	2027-01-06	-	-
+track-27-02	Чемпионат России по трековым гонкам	2027	Этап 2 · Курган	2027-01-30	-	-
+wec-27-00	FIA WEC	2027	Official Prologue	2027-03-21	-	-
+wec-27-01	FIA WEC	2027	Qatar 1812km	2027-03-25	-	-
+wec-27-02	FIA WEC	2027	6 Hours of Imola	2027-04-09	-	-
+wec-27-03	FIA WEC	2027	6 Hours of Silverstone	2027-04-23	-	-
+wec-27-04	FIA WEC	2027	TotalEnergies 6 Hours of Spa-Francorchamps	2027-05-13	-	-
+wec-27-05	FIA WEC	2027	24 Hours of Le Mans	2027-06-09	-	-
+wec-27-06	FIA WEC	2027	Rolex 6 Hours of São Paulo	2027-07-09	-	-
+wec-27-07	FIA WEC	2027	Lone Star Le Mans	2027-09-10	-	-
+wec-27-08	FIA WEC	2027	6 Hours of Fuji	2027-09-24	-	-
+wec-27-09	FIA WEC	2027	Bapco Energies 8 Hours of Bahrain	2027-11-04	-	-
+wk-27-03	Зимний Кубок СМП Картинг	2026/27	Этап 3 · Картодром Сочи (Пластунка)	2027-01-15	-	-
+yas-27-01	Yas Speed Festival	2027	Yas Speed Festival · Edition 1	2027-01-15	-	-
+yas-27-02	Yas Speed Festival	2027	Yas Speed Festival · Edition 2	2027-02-12	-	-
+yas-27-03	Yas Speed Festival	2027	Yas Speed Festival · Edition 3	2027-02-19	-	-

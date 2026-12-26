@@ -1,5 +1,6 @@
 """Permutations below change in-memory copies, never the pinned resources."""
 
+import csv
 import json
 import unittest
 from itertools import permutations
@@ -18,6 +19,22 @@ class IdentityTests(unittest.TestCase):
         self.rec = next(s for s in self.seed["series"] if s["name"] == "REC")
         self.season = self.rec["seasons"][0]
         self.qatar = self.documents["Schedule_F1_Qatar_2026.json"]["scheduleImports"][0]
+
+    def test_r2_delivery_keys_and_shared_weekends(self):
+        with (ROOT / "docs/data/content-001-r2.tsv").open(encoding="utf-8") as file:
+            rows = list(csv.DictReader(file, delimiter="\t"))
+        expected = {(series["name"], season["name"], stage["name"], stage["startDate"])
+                    for series in self.seed["series"] for season in series["seasons"]
+                    if season["declaredEndYear"] == 2027 for stage in season["stages"]}
+        self.assertEqual(len(rows), 255)
+        self.assertEqual(len({r["id"] for r in rows}), 255)
+        self.assertEqual({(r["series"], r["season"], r["stage"], r["start"]) for r in rows}, expected)
+        sessions = [key for r in rows if r["sessions"] != "-" for key in r["sessions"].split(",")]
+        self.assertEqual(len(sessions), 40)
+        self.assertEqual(len(set(sessions)), 40)
+        self.assertEqual(sorted(r["start"] for r in rows if r["weekend"] == "gp27-Монреаль"),
+                         ["2027-05-20", "2027-05-20", "2027-05-21"])
+        self.assertEqual(sorted(len(r["sessions"].split(",")) for r in rows if r["weekend"] == "jerez27"), [6, 8])
 
     def test_rec_named_target_stays_ambiguous_in_all_24_orders(self):
         stages = self.season["stages"]
@@ -44,7 +61,7 @@ class IdentityTests(unittest.TestCase):
             f1["seasons"].reverse()
             self.seed["series"].reverse()
             stats, _ = inventory(self.documents)
-            self.assertEqual(stats["schedules"], 19)
+            self.assertEqual(stats["schedules"], 25)
             self.assertEqual(stats["outside_stage"], 36)
 
     def test_legacy_year_is_resolved_without_a_name(self):
@@ -53,7 +70,7 @@ class IdentityTests(unittest.TestCase):
         self.qatar.update(seriesName="REC", stageName="500 Вёрст")
         self.qatar.pop("seasonName")
         stats, _ = inventory(self.documents)
-        self.assertEqual(stats["schedules"], 19)
+        self.assertEqual(stats["schedules"], 25)
 
     def test_conflicting_name_and_year_reject_both_orders(self):
         self.rec["seasons"].append({"name": "Earlier", "declaredStartYear": 2025, "stages": []})
@@ -95,12 +112,12 @@ class IdentityTests(unittest.TestCase):
     def test_short_name_overlap_is_reported_without_merging(self):
         circuits = self.catalog["circuits"]
         self.seed["referenceData"]["circuits"].append({"name": "NRing", "shortName": "Z"})
-        circuits.append({"name": "NRing", "shortName": "Z"})
+        circuits.append({"name": "NRing", "shortName": "Z", "lengthMeters": 1234})
         for _ in range(2):
             circuits.reverse()
             stats, _ = inventory(self.documents)
             self.assertEqual(stats["circuit_label_overlap"], 1)
-            self.assertEqual(stats["circuits"], 35)
+            self.assertEqual(stats["circuits"], 116)
 
     def test_reversing_arrays_preserves_all_schedule_assignments(self):
         def assignments():
@@ -114,7 +131,7 @@ class IdentityTests(unittest.TestCase):
                     for part in pointer.split("#/")[1].split("/"):
                         target = target[int(part)] if isinstance(target, list) else target[part]
                     result[source] = (target["name"], target["startDate"], target["circuitName"])
-            self.assertEqual(len(result), 19)
+            self.assertEqual(len(result), 25)
             return result
 
         before = assignments()
@@ -131,10 +148,10 @@ class IdentityTests(unittest.TestCase):
 
     def test_karting_markers_are_evidence_not_a_track_classification(self):
         stats, _ = inventory(self.documents)
-        self.assertEqual(stats["karting_mentions"], 0)
+        self.assertEqual(stats["karting_mentions"], 46)
         self.rec["discipline"] = "Картинг"
         self.catalog["circuits"][0].update(description="Kartodromo", notes="Go-kart")
         self.qatar["events"][0]["title"] = "Karting"
         stats, notes = inventory(self.documents)
-        self.assertEqual(stats["karting_mentions"], 4)
+        self.assertEqual(stats["karting_mentions"], 50)
         self.assertIn(f"{CATALOG}#/circuits/0/notes karting_marker", notes)

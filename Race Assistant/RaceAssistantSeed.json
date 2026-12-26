@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 4,
-  "generatedFrom": "Приложение_v3.xlsx + WEC/F1 2026 + Lone Star Le Mans TIMETABLE V2 (17/08/2026) + test day 2026-09-09",
+  "schemaVersion": 5,
+  "generatedFrom": "Приложение_v3.xlsx + WEC/F1 2026 + Lone Star Le Mans TIMETABLE V2 (17/08/2026) + test day 2026-09-09 + RA-CONTENT-001 (2026-12-26)",
   "referenceData": {
     "roles": [
       {
@@ -479,6 +479,573 @@
         "city": "Абу-Даби",
         "country": "ОАЭ",
         "lengthMeters": 5281
+      },
+      {
+        "name": "Bahrain International Circuit",
+        "shortName": "Bahrain International Circuit",
+        "city": "Sakhir",
+        "country": "BH",
+        "lengthMeters": 5412
+      },
+      {
+        "name": "Jeddah Corniche Circuit",
+        "shortName": "Jeddah Corniche Circuit",
+        "city": "Jeddah",
+        "country": "SA",
+        "lengthMeters": null
+      },
+      {
+        "name": "Autódromo Internacional do Algarve",
+        "shortName": "Autódromo Internacional do Algarve",
+        "city": "Portimão",
+        "country": "PT",
+        "lengthMeters": null
+      },
+      {
+        "name": "Istanbul Park",
+        "shortName": "Istanbul Park",
+        "city": "Istanbul",
+        "country": "TR",
+        "lengthMeters": 5338
+      },
+      {
+        "name": "Circuit Paul Ricard",
+        "shortName": "Circuit Paul Ricard",
+        "city": "Le Castellet",
+        "country": "FR",
+        "lengthMeters": 5771
+      },
+      {
+        "name": "Anhembi Sambadrome Circuit",
+        "shortName": "Anhembi Sambadrome Circuit",
+        "city": "São Paulo",
+        "country": "BR",
+        "lengthMeters": 2933
+      },
+      {
+        "name": "Haitang Bay Circuit",
+        "shortName": "Haitang Bay Circuit",
+        "city": "Sanya",
+        "country": "CN",
+        "lengthMeters": null
+      },
+      {
+        "name": "Tempelhof Airport Street Circuit",
+        "shortName": "Tempelhof Airport Street Circuit",
+        "city": "Berlin",
+        "country": "DE",
+        "lengthMeters": 2374
+      },
+      {
+        "name": "Brands Hatch",
+        "shortName": "Brands Hatch",
+        "city": "West Kingsdown",
+        "country": "GB",
+        "lengthMeters": null
+      },
+      {
+        "name": "Circuito de Madrid Jarama-RACE",
+        "shortName": "Circuito de Madrid Jarama-RACE",
+        "city": "Madrid",
+        "country": "ES",
+        "lengthMeters": null
+      },
+      {
+        "name": "Tokyo Street Circuit",
+        "shortName": "Tokyo Street Circuit",
+        "city": "Tokyo",
+        "country": "JP",
+        "lengthMeters": null
+      },
+      {
+        "name": "Motorsport Arena Oschersleben",
+        "shortName": "Motorsport Arena Oschersleben",
+        "city": "Oschersleben",
+        "country": "DE",
+        "lengthMeters": null
+      },
+      {
+        "name": "DEKRA Lausitzring",
+        "shortName": "DEKRA Lausitzring",
+        "city": "Klettwitz",
+        "country": "DE",
+        "lengthMeters": 3478
+      },
+      {
+        "name": "Norisring",
+        "shortName": "Norisring",
+        "city": "Nürnberg",
+        "country": "DE",
+        "lengthMeters": 2162
+      },
+      {
+        "name": "Nürburgring",
+        "shortName": "Nürburgring",
+        "city": "Nürburg",
+        "country": "DE",
+        "lengthMeters": null
+      },
+      {
+        "name": "Sachsenring",
+        "shortName": "Sachsenring",
+        "city": "Hohenstein-Ernstthal",
+        "country": "DE",
+        "lengthMeters": 3645
+      },
+      {
+        "name": "Hockenheimring",
+        "shortName": "Hockenheimring",
+        "city": "Hockenheim",
+        "country": "DE",
+        "lengthMeters": 4574
+      },
+      {
+        "name": "Misano World Circuit Marco Simoncelli",
+        "shortName": "Misano World Circuit Marco Simoncelli",
+        "city": "Misano",
+        "country": "IT",
+        "lengthMeters": 4226
+      },
+      {
+        "name": "Circuit de Nevers Magny-Cours",
+        "shortName": "Circuit de Nevers Magny-Cours",
+        "city": "Magny-Cours",
+        "country": "FR",
+        "lengthMeters": 4411
+      },
+      {
+        "name": "Chang International Circuit",
+        "shortName": "Chang International Circuit",
+        "city": "Buriram",
+        "country": "TH",
+        "lengthMeters": 4554
+      },
+      {
+        "name": "Beijing Street Circuit",
+        "shortName": "Beijing Street Circuit",
+        "city": "Beijing",
+        "country": "CN",
+        "lengthMeters": 4894
+      },
+      {
+        "name": "Phillip Island Grand Prix Circuit",
+        "shortName": "Phillip Island Grand Prix Circuit",
+        "city": "Phillip Island",
+        "country": "AU",
+        "lengthMeters": null
+      },
+      {
+        "name": "Shell V-Power Motorsport Park (The Bend)",
+        "shortName": "Shell V-Power Motorsport Park (The Bend)",
+        "city": "Tailem Bend",
+        "country": "AU",
+        "lengthMeters": 4950
+      },
+      {
+        "name": "Sydney Motorsport Park",
+        "shortName": "Sydney Motorsport Park",
+        "city": "Sydney",
+        "country": "AU",
+        "lengthMeters": null
+      },
+      {
+        "name": "Queensland Raceway",
+        "shortName": "Queensland Raceway",
+        "city": "Ipswich",
+        "country": "AU",
+        "lengthMeters": 3126
+      },
+      {
+        "name": "Mount Panorama Circuit",
+        "shortName": "Mount Panorama Circuit",
+        "city": "Bathurst",
+        "country": "AU",
+        "lengthMeters": 6213
+      },
+      {
+        "name": "Adelaide Parklands Circuit",
+        "shortName": "Adelaide Parklands Circuit",
+        "city": "Adelaide",
+        "country": "AU",
+        "lengthMeters": 3219
+      },
+      {
+        "name": "Sonoma Raceway",
+        "shortName": "Sonoma Raceway",
+        "city": "Sonoma",
+        "country": "US",
+        "lengthMeters": null
+      },
+      {
+        "name": "Watkins Glen International",
+        "shortName": "Watkins Glen International",
+        "city": "Watkins Glen",
+        "country": "US",
+        "lengthMeters": null
+      },
+      {
+        "name": "Michelin Raceway Road Atlanta",
+        "shortName": "Michelin Raceway Road Atlanta",
+        "city": "Braselton",
+        "country": "US",
+        "lengthMeters": 4088
+      },
+      {
+        "name": "Road America",
+        "shortName": "Road America",
+        "city": "Elkhart Lake",
+        "country": "US",
+        "lengthMeters": null
+      },
+      {
+        "name": "Barber Motorsports Park",
+        "shortName": "Barber Motorsports Park",
+        "city": "Birmingham",
+        "country": "US",
+        "lengthMeters": null
+      },
+      {
+        "name": "Indianapolis Motor Speedway",
+        "shortName": "Indianapolis Motor Speedway",
+        "city": "Indianapolis",
+        "country": "US",
+        "lengthMeters": null
+      },
+      {
+        "name": "Daytona International Speedway",
+        "shortName": "Daytona International Speedway",
+        "city": "Daytona Beach",
+        "country": "US",
+        "lengthMeters": null
+      },
+      {
+        "name": "Sebring International Raceway",
+        "shortName": "Sebring International Raceway",
+        "city": "Sebring",
+        "country": "US",
+        "lengthMeters": 6019
+      },
+      {
+        "name": "Streets of Long Beach",
+        "shortName": "Streets of Long Beach",
+        "city": "Long Beach",
+        "country": "US",
+        "lengthMeters": 3167
+      },
+      {
+        "name": "WeatherTech Raceway Laguna Seca",
+        "shortName": "WeatherTech Raceway Laguna Seca",
+        "city": "Monterey",
+        "country": "US",
+        "lengthMeters": 3602
+      },
+      {
+        "name": "Streets of Detroit",
+        "shortName": "Streets of Detroit",
+        "city": "Detroit",
+        "country": "US",
+        "lengthMeters": 2647
+      },
+      {
+        "name": "Canadian Tire Motorsport Park",
+        "shortName": "Canadian Tire Motorsport Park",
+        "city": "Bowmanville",
+        "country": "CA",
+        "lengthMeters": 3957
+      },
+      {
+        "name": "VIRginia International Raceway",
+        "shortName": "VIRginia International Raceway",
+        "city": "Alton",
+        "country": "US",
+        "lengthMeters": 5263
+      },
+      {
+        "name": "Streets of St. Petersburg",
+        "shortName": "Streets of St. Petersburg",
+        "city": "St. Petersburg",
+        "country": "US",
+        "lengthMeters": 2897
+      },
+      {
+        "name": "Phoenix Raceway",
+        "shortName": "Phoenix Raceway",
+        "city": "Avondale",
+        "country": "US",
+        "lengthMeters": 1609
+      },
+      {
+        "name": "Streets of Arlington",
+        "shortName": "Streets of Arlington",
+        "city": "Arlington",
+        "country": "US",
+        "lengthMeters": 4394
+      },
+      {
+        "name": "Kansas Speedway",
+        "shortName": "Kansas Speedway",
+        "city": "Kansas City",
+        "country": "US",
+        "lengthMeters": 2414
+      },
+      {
+        "name": "World Wide Technology Raceway",
+        "shortName": "World Wide Technology Raceway",
+        "city": "Madison",
+        "country": "US",
+        "lengthMeters": 2012
+      },
+      {
+        "name": "Mid-Ohio Sports Car Course",
+        "shortName": "Mid-Ohio Sports Car Course",
+        "city": "Lexington",
+        "country": "US",
+        "lengthMeters": 3634
+      },
+      {
+        "name": "Portland International Raceway",
+        "shortName": "Portland International Raceway",
+        "city": "Portland",
+        "country": "US",
+        "lengthMeters": null
+      },
+      {
+        "name": "Streets of Markham",
+        "shortName": "Streets of Markham",
+        "city": "Markham",
+        "country": "CA",
+        "lengthMeters": 3524
+      },
+      {
+        "name": "Milwaukee Mile",
+        "shortName": "Milwaukee Mile",
+        "city": "West Allis",
+        "country": "US",
+        "lengthMeters": 1633
+      },
+      {
+        "name": "EchoPark Speedway",
+        "shortName": "EchoPark Speedway",
+        "city": "Hampton",
+        "country": "US",
+        "lengthMeters": 2478
+      },
+      {
+        "name": "Las Vegas Motor Speedway",
+        "shortName": "Las Vegas Motor Speedway",
+        "city": "Las Vegas",
+        "country": "US",
+        "lengthMeters": 2414
+      },
+      {
+        "name": "Darlington Raceway",
+        "shortName": "Darlington Raceway",
+        "city": "Darlington",
+        "country": "US",
+        "lengthMeters": 2198
+      },
+      {
+        "name": "Bristol Motor Speedway",
+        "shortName": "Bristol Motor Speedway",
+        "city": "Bristol",
+        "country": "US",
+        "lengthMeters": 858
+      },
+      {
+        "name": "Martinsville Speedway",
+        "shortName": "Martinsville Speedway",
+        "city": "Martinsville",
+        "country": "US",
+        "lengthMeters": 847
+      },
+      {
+        "name": "Talladega Superspeedway",
+        "shortName": "Talladega Superspeedway",
+        "city": "Talladega",
+        "country": "US",
+        "lengthMeters": 4281
+      },
+      {
+        "name": "Texas Motor Speedway",
+        "shortName": "Texas Motor Speedway",
+        "city": "Fort Worth",
+        "country": "US",
+        "lengthMeters": 2414
+      },
+      {
+        "name": "Dover Motor Speedway",
+        "shortName": "Dover Motor Speedway",
+        "city": "Dover",
+        "country": "US",
+        "lengthMeters": 1609
+      },
+      {
+        "name": "North Wilkesboro Speedway",
+        "shortName": "North Wilkesboro Speedway",
+        "city": "North Wilkesboro",
+        "country": "US",
+        "lengthMeters": 1006
+      },
+      {
+        "name": "Charlotte Motor Speedway",
+        "shortName": "Charlotte Motor Speedway",
+        "city": "Concord",
+        "country": "US",
+        "lengthMeters": 2414
+      },
+      {
+        "name": "Nashville Superspeedway",
+        "shortName": "Nashville Superspeedway",
+        "city": "Lebanon",
+        "country": "US",
+        "lengthMeters": 2140
+      },
+      {
+        "name": "Pocono Raceway",
+        "shortName": "Pocono Raceway",
+        "city": "Long Pond",
+        "country": "US",
+        "lengthMeters": 4023
+      },
+      {
+        "name": "Michigan International Speedway",
+        "shortName": "Michigan International Speedway",
+        "city": "Brooklyn",
+        "country": "US",
+        "lengthMeters": 3219
+      },
+      {
+        "name": "Chicagoland Speedway",
+        "shortName": "Chicagoland Speedway",
+        "city": "Joliet",
+        "country": "US",
+        "lengthMeters": 2414
+      },
+      {
+        "name": "Iowa Speedway",
+        "shortName": "Iowa Speedway",
+        "city": "Newton",
+        "country": "US",
+        "lengthMeters": 1408
+      },
+      {
+        "name": "Naval Base Coronado",
+        "shortName": "Naval Base Coronado",
+        "city": "Coronado",
+        "country": "US",
+        "lengthMeters": 5472
+      },
+      {
+        "name": "Richmond Raceway",
+        "shortName": "Richmond Raceway",
+        "city": "Richmond",
+        "country": "US",
+        "lengthMeters": 1207
+      },
+      {
+        "name": "New Hampshire Motor Speedway",
+        "shortName": "New Hampshire Motor Speedway",
+        "city": "Loudon",
+        "country": "US",
+        "lengthMeters": 1703
+      },
+      {
+        "name": "Homestead-Miami Speedway",
+        "shortName": "Homestead-Miami Speedway",
+        "city": "Homestead",
+        "country": "US",
+        "lengthMeters": 2414
+      },
+      {
+        "name": "Красное кольцо",
+        "shortName": "Красное кольцо",
+        "city": "Красноярск",
+        "country": "RU",
+        "lengthMeters": 2160
+      },
+      {
+        "name": "RDRC Racepark",
+        "shortName": "RDRC Racepark",
+        "city": "Московская область",
+        "country": "RU",
+        "lengthMeters": null
+      },
+      {
+        "name": "Картодром Сочи (Пластунка)",
+        "shortName": "Картодром Сочи (Пластунка)",
+        "city": "Сочи",
+        "country": "RU",
+        "lengthMeters": 1206
+      },
+      {
+        "name": "Атрон",
+        "shortName": "Атрон",
+        "city": "Рязань",
+        "country": "RU",
+        "lengthMeters": 1400
+      },
+      {
+        "name": "Аргамак",
+        "shortName": "Аргамак",
+        "city": "Богатые Сабы",
+        "country": "RU",
+        "lengthMeters": 1608
+      },
+      {
+        "name": "КВЦ ТСТК ЛАДА",
+        "shortName": "КВЦ ТСТК ЛАДА",
+        "city": "Тольятти",
+        "country": "RU",
+        "lengthMeters": null
+      },
+      {
+        "name": "Hampton Downs Motorsport Park",
+        "shortName": "Hampton Downs Motorsport Park",
+        "city": "Hampton Downs",
+        "country": "NZ",
+        "lengthMeters": null
+      },
+      {
+        "name": "Taupo International Motorsport Park",
+        "shortName": "Taupo International Motorsport Park",
+        "city": "Taupō",
+        "country": "NZ",
+        "lengthMeters": 3320
+      },
+      {
+        "name": "Teretonga Park",
+        "shortName": "Teretonga Park",
+        "city": "Invercargill",
+        "country": "NZ",
+        "lengthMeters": 2620
+      },
+      {
+        "name": "Highlands Motorsport Park",
+        "shortName": "Highlands Motorsport Park",
+        "city": "Cromwell",
+        "country": "NZ",
+        "lengthMeters": null
+      },
+      {
+        "name": "Dubai Kartdrome",
+        "shortName": "Dubai Kartdrome",
+        "city": "Dubai",
+        "country": "AE",
+        "lengthMeters": 1204
+      },
+      {
+        "name": "Kyalami Grand Prix Circuit",
+        "shortName": "Kyalami Grand Prix Circuit",
+        "city": "Midrand",
+        "country": "ZA",
+        "lengthMeters": 4522
+      },
+      {
+        "name": "Circuito de Jerez-Ángel Nieto",
+        "shortName": "Circuito de Jerez-Ángel Nieto",
+        "city": "Jerez de la Frontera",
+        "country": "ES",
+        "lengthMeters": 4428
       }
     ]
   },
@@ -590,6 +1157,69 @@
           "name": "2026",
           "declaredStartYear": 2026,
           "declaredEndYear": 2026
+        },
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Уик-энд 1 · Эндуранс",
+              "format": "Кольцевые гонки",
+              "startDate": "2027-04-16",
+              "endDate": "2027-04-18",
+              "circuitName": "Крепость Грозная",
+              "streamURL": null
+            },
+            {
+              "name": "Уик-энд 2 · Эндуранс",
+              "format": "Кольцевые гонки",
+              "startDate": "2027-05-13",
+              "endDate": "2027-05-16",
+              "circuitName": "Moscow Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Уик-энд 3",
+              "format": "Кольцевые гонки",
+              "startDate": "2027-06-26",
+              "endDate": "2027-06-27",
+              "circuitName": "NRing Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Уик-энд 4",
+              "format": "Кольцевые гонки",
+              "startDate": "2027-07-31",
+              "endDate": "2027-08-01",
+              "circuitName": "KazanRing Canyon",
+              "streamURL": null
+            },
+            {
+              "name": "Уик-энд 5 · Эндуранс",
+              "format": "Кольцевые гонки",
+              "startDate": "2027-08-19",
+              "endDate": "2027-08-22",
+              "circuitName": "Igora Drive",
+              "streamURL": null
+            },
+            {
+              "name": "Уик-энд 6",
+              "format": "Кольцевые гонки",
+              "startDate": "2027-09-04",
+              "endDate": "2027-09-05",
+              "circuitName": "NRing Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Уик-энд 7 · Эндуранс",
+              "format": "Кольцевые гонки",
+              "startDate": "2027-09-23",
+              "endDate": "2027-09-26",
+              "circuitName": "Moscow Raceway",
+              "streamURL": null
+            }
+          ]
         }
       ]
     },
@@ -644,6 +1274,53 @@
           "name": "2026",
           "declaredStartYear": 2026,
           "declaredEndYear": 2026
+        },
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Этап 1 · 4 часа",
+              "format": "Гонки на выносливость",
+              "startDate": "2027-05-29",
+              "endDate": "2027-05-29",
+              "circuitName": "Moscow Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 2 · 4 часа",
+              "format": "Гонки на выносливость",
+              "startDate": "2027-06-26",
+              "endDate": "2027-06-26",
+              "circuitName": "Moscow Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 3 · 4 часа",
+              "format": "Гонки на выносливость",
+              "startDate": "2027-07-31",
+              "endDate": "2027-07-31",
+              "circuitName": "Moscow Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 4 · 4 часа",
+              "format": "Гонки на выносливость",
+              "startDate": "2027-09-04",
+              "endDate": "2027-09-04",
+              "circuitName": "Igora Drive",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 5 · 500 верст",
+              "format": "Гонки на выносливость",
+              "startDate": "2027-10-02",
+              "endDate": "2027-10-02",
+              "circuitName": "Moscow Raceway",
+              "streamURL": null
+            }
+          ]
         }
       ]
     },
@@ -744,6 +1421,53 @@
           "name": "2026",
           "declaredStartYear": 2026,
           "declaredEndYear": 2026
+        },
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Этап 1 · Smolensk Ring",
+              "format": "Кольцевые гонки",
+              "startDate": "2027-05-08",
+              "endDate": "2027-05-09",
+              "circuitName": "Smolensk Ring",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 2 · Moscow Raceway",
+              "format": "Кольцевые гонки",
+              "startDate": "2027-06-11",
+              "endDate": "2027-06-12",
+              "circuitName": "Moscow Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 3 · Moscow Raceway",
+              "format": "Кольцевые гонки",
+              "startDate": "2027-07-24",
+              "endDate": "2027-07-25",
+              "circuitName": "Moscow Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 4 · NRing Circuit",
+              "format": "Кольцевые гонки",
+              "startDate": "2027-08-27",
+              "endDate": "2027-08-28",
+              "circuitName": "NRing Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 5 · Smolensk Ring",
+              "format": "Кольцевые гонки",
+              "startDate": "2027-09-17",
+              "endDate": "2027-09-18",
+              "circuitName": "Smolensk Ring",
+              "streamURL": null
+            }
+          ]
         }
       ]
     },
@@ -830,6 +1554,93 @@
           "name": "2026",
           "declaredStartYear": 2026,
           "declaredEndYear": 2026
+        },
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Official Prologue",
+              "format": "Endurance",
+              "startDate": "2027-03-21",
+              "endDate": "2027-03-22",
+              "circuitName": "Lusail International Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Qatar 1812km",
+              "format": "Endurance",
+              "startDate": "2027-03-25",
+              "endDate": "2027-03-27",
+              "circuitName": "Lusail International Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "6 Hours of Imola",
+              "format": "Endurance",
+              "startDate": "2027-04-09",
+              "endDate": "2027-04-11",
+              "circuitName": "Autodromo Internazionale Enzo e Dino Ferrari",
+              "streamURL": null
+            },
+            {
+              "name": "6 Hours of Silverstone",
+              "format": "Endurance",
+              "startDate": "2027-04-23",
+              "endDate": "2027-04-25",
+              "circuitName": "Silverstone Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "TotalEnergies 6 Hours of Spa-Francorchamps",
+              "format": "Endurance",
+              "startDate": "2027-05-13",
+              "endDate": "2027-05-15",
+              "circuitName": "Circuit de Spa-Francorchamps",
+              "streamURL": null
+            },
+            {
+              "name": "24 Hours of Le Mans",
+              "format": "Endurance",
+              "startDate": "2027-06-09",
+              "endDate": "2027-06-13",
+              "circuitName": "Circuit de la Sarthe",
+              "streamURL": null
+            },
+            {
+              "name": "Rolex 6 Hours of São Paulo",
+              "format": "Endurance",
+              "startDate": "2027-07-09",
+              "endDate": "2027-07-11",
+              "circuitName": "Autódromo José Carlos Pace",
+              "streamURL": null
+            },
+            {
+              "name": "Lone Star Le Mans",
+              "format": "Endurance",
+              "startDate": "2027-09-10",
+              "endDate": "2027-09-12",
+              "circuitName": "Circuit of the Americas",
+              "streamURL": null
+            },
+            {
+              "name": "6 Hours of Fuji",
+              "format": "Endurance",
+              "startDate": "2027-09-24",
+              "endDate": "2027-09-26",
+              "circuitName": "Fuji Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Bapco Energies 8 Hours of Bahrain",
+              "format": "Endurance",
+              "startDate": "2027-11-04",
+              "endDate": "2027-11-06",
+              "circuitName": "Bahrain International Circuit",
+              "streamURL": null
+            }
+          ]
         }
       ]
     },
@@ -1028,6 +1839,2201 @@
           "name": "2026",
           "declaredStartYear": 2026,
           "declaredEndYear": 2026
+        },
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "FORMULA 1 GULF AIR BAHRAIN GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-03-12",
+              "endDate": "2027-03-14",
+              "circuitName": "Bahrain International Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 STC SAUDI ARABIAN GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-03-19",
+              "endDate": "2027-03-21",
+              "circuitName": "Jeddah Corniche Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 MOËT & CHANDON AUSTRALIAN GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-04-02",
+              "endDate": "2027-04-04",
+              "circuitName": "Albert Park Grand Prix Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 LENOVO JAPANESE GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-04-09",
+              "endDate": "2027-04-11",
+              "circuitName": "Suzuka International Racing Course",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 HEINEKEN CHINESE GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-04-16",
+              "endDate": "2027-04-18",
+              "circuitName": "Shanghai International Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 HARD ROCK MIAMI GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-04-30",
+              "endDate": "2027-05-02",
+              "circuitName": "Miami International Autodrome",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 AWS GRAND PRIX DU CANADA 2027",
+              "format": "Formula",
+              "startDate": "2027-05-21",
+              "endDate": "2027-05-23",
+              "circuitName": "Circuit Gilles-Villeneuve",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 LOUIS VUITTON GRAND PRIX DE MONACO 2027",
+              "format": "Formula",
+              "startDate": "2027-06-04",
+              "endDate": "2027-06-06",
+              "circuitName": "Circuit de Monaco",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 MSC CRUISES GRANDE PRÉMIO DE PORTUGAL 2027",
+              "format": "Formula",
+              "startDate": "2027-06-18",
+              "endDate": "2027-06-20",
+              "circuitName": "Autódromo Internacional do Algarve",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 TAG HEUER BRITISH GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-07-02",
+              "endDate": "2027-07-04",
+              "circuitName": "Silverstone Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 QATAR AIRWAYS AUSTRIAN GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-07-09",
+              "endDate": "2027-07-11",
+              "circuitName": "Red Bull Ring",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 MSC CRUISES BELGIAN GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-07-23",
+              "endDate": "2027-07-25",
+              "circuitName": "Circuit de Spa-Francorchamps",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 ARAMCO HUNGARIAN GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-07-30",
+              "endDate": "2027-08-01",
+              "circuitName": "Hungaroring",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 PIRELLI GRAN PREMIO D'ITALIA 2027",
+              "format": "Formula",
+              "startDate": "2027-09-03",
+              "endDate": "2027-09-05",
+              "circuitName": "Autodromo Nazionale Monza",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 LENOVO GRAN PREMIO DE ESPAÑA 2027",
+              "format": "Formula",
+              "startDate": "2027-09-10",
+              "endDate": "2027-09-12",
+              "circuitName": "Madring",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 QATAR AIRWAYS AZERBAIJAN GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-09-24",
+              "endDate": "2027-09-26",
+              "circuitName": "Baku City Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 MSC CRUISES TURKISH GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-10-01",
+              "endDate": "2027-10-03",
+              "circuitName": "Istanbul Park",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 SINGAPORE AIRLINES SINGAPORE GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-10-08",
+              "endDate": "2027-10-10",
+              "circuitName": "Marina Bay Street Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 PIRELLI UNITED STATES GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-10-22",
+              "endDate": "2027-10-24",
+              "circuitName": "Circuit of the Americas",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 GRAN PREMIO DE LA CIUDAD DE MÉXICO 2027",
+              "format": "Formula",
+              "startDate": "2027-10-29",
+              "endDate": "2027-10-31",
+              "circuitName": "Autódromo Hermanos Rodríguez",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 HEINEKEN GRANDE PRÊMIO DE SÃO PAULO 2027",
+              "format": "Formula",
+              "startDate": "2027-11-05",
+              "endDate": "2027-11-07",
+              "circuitName": "Autódromo José Carlos Pace",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 HEINEKEN LAS VEGAS GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-11-18",
+              "endDate": "2027-11-20",
+              "circuitName": "Las Vegas Strip Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 QATAR AIRWAYS QATAR GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-12-03",
+              "endDate": "2027-12-05",
+              "circuitName": "Lusail International Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "FORMULA 1 ETIHAD AIRWAYS ABU DHABI GRAND PRIX 2027",
+              "format": "Formula",
+              "startDate": "2027-12-10",
+              "endDate": "2027-12-12",
+              "circuitName": "Yas Marina Circuit",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FIA Formula 2 Championship",
+      "organizer": "FIA",
+      "discipline": "Formula",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Round 1 · Bahrain International Circuit",
+              "format": "Formula",
+              "startDate": "2027-03-12",
+              "endDate": "2027-03-14",
+              "circuitName": "Bahrain International Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 2 · Jeddah Corniche Circuit",
+              "format": "Formula",
+              "startDate": "2027-03-19",
+              "endDate": "2027-03-21",
+              "circuitName": "Jeddah Corniche Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 3 · Albert Park Grand Prix Circuit",
+              "format": "Formula",
+              "startDate": "2027-04-02",
+              "endDate": "2027-04-04",
+              "circuitName": "Albert Park Grand Prix Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 4 · Circuit Gilles-Villeneuve",
+              "format": "Formula",
+              "startDate": "2027-05-20",
+              "endDate": "2027-05-23",
+              "circuitName": "Circuit Gilles-Villeneuve",
+              "streamURL": null
+            },
+            {
+              "name": "Round 5 · Circuit de Monaco",
+              "format": "Formula",
+              "startDate": "2027-06-03",
+              "endDate": "2027-06-06",
+              "circuitName": "Circuit de Monaco",
+              "streamURL": null
+            },
+            {
+              "name": "Round 6 · Silverstone Circuit",
+              "format": "Formula",
+              "startDate": "2027-07-02",
+              "endDate": "2027-07-04",
+              "circuitName": "Silverstone Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 7 · Red Bull Ring",
+              "format": "Formula",
+              "startDate": "2027-07-09",
+              "endDate": "2027-07-11",
+              "circuitName": "Red Bull Ring",
+              "streamURL": null
+            },
+            {
+              "name": "Round 8 · Autodromo Nazionale Monza",
+              "format": "Formula",
+              "startDate": "2027-09-03",
+              "endDate": "2027-09-05",
+              "circuitName": "Autodromo Nazionale Monza",
+              "streamURL": null
+            },
+            {
+              "name": "Round 9 · Madring",
+              "format": "Formula",
+              "startDate": "2027-09-10",
+              "endDate": "2027-09-12",
+              "circuitName": "Madring",
+              "streamURL": null
+            },
+            {
+              "name": "Round 10 · Baku City Circuit",
+              "format": "Formula",
+              "startDate": "2027-09-24",
+              "endDate": "2027-09-26",
+              "circuitName": "Baku City Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 11 · Istanbul Park",
+              "format": "Formula",
+              "startDate": "2027-10-01",
+              "endDate": "2027-10-03",
+              "circuitName": "Istanbul Park",
+              "streamURL": null
+            },
+            {
+              "name": "Round 12 · Autódromo Hermanos Rodríguez",
+              "format": "Formula",
+              "startDate": "2027-10-29",
+              "endDate": "2027-10-31",
+              "circuitName": "Autódromo Hermanos Rodríguez",
+              "streamURL": null
+            },
+            {
+              "name": "Round 13 · Lusail International Circuit",
+              "format": "Formula",
+              "startDate": "2027-12-03",
+              "endDate": "2027-12-05",
+              "circuitName": "Lusail International Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 14 · Yas Marina Circuit",
+              "format": "Formula",
+              "startDate": "2027-12-10",
+              "endDate": "2027-12-12",
+              "circuitName": "Yas Marina Circuit",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FIA Formula 3 Championship",
+      "organizer": "FIA",
+      "discipline": "Formula",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Round 1 · Bahrain International Circuit",
+              "format": "Formula",
+              "startDate": "2027-03-12",
+              "endDate": "2027-03-14",
+              "circuitName": "Bahrain International Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 2 · Jeddah Corniche Circuit",
+              "format": "Formula",
+              "startDate": "2027-03-19",
+              "endDate": "2027-03-21",
+              "circuitName": "Jeddah Corniche Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 3 · Albert Park Grand Prix Circuit",
+              "format": "Formula",
+              "startDate": "2027-04-02",
+              "endDate": "2027-04-04",
+              "circuitName": "Albert Park Grand Prix Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 4 · Circuit Gilles-Villeneuve",
+              "format": "Formula",
+              "startDate": "2027-05-20",
+              "endDate": "2027-05-23",
+              "circuitName": "Circuit Gilles-Villeneuve",
+              "streamURL": null
+            },
+            {
+              "name": "Round 5 · Circuit de Monaco",
+              "format": "Formula",
+              "startDate": "2027-06-03",
+              "endDate": "2027-06-06",
+              "circuitName": "Circuit de Monaco",
+              "streamURL": null
+            },
+            {
+              "name": "Round 6 · Silverstone Circuit",
+              "format": "Formula",
+              "startDate": "2027-07-02",
+              "endDate": "2027-07-04",
+              "circuitName": "Silverstone Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 7 · Red Bull Ring",
+              "format": "Formula",
+              "startDate": "2027-07-09",
+              "endDate": "2027-07-11",
+              "circuitName": "Red Bull Ring",
+              "streamURL": null
+            },
+            {
+              "name": "Round 8 · Autodromo Nazionale Monza",
+              "format": "Formula",
+              "startDate": "2027-09-03",
+              "endDate": "2027-09-05",
+              "circuitName": "Autodromo Nazionale Monza",
+              "streamURL": null
+            },
+            {
+              "name": "Round 9 · Madring",
+              "format": "Formula",
+              "startDate": "2027-09-10",
+              "endDate": "2027-09-12",
+              "circuitName": "Madring",
+              "streamURL": null
+            },
+            {
+              "name": "Round 10 · Istanbul Park",
+              "format": "Formula",
+              "startDate": "2027-10-01",
+              "endDate": "2027-10-03",
+              "circuitName": "Istanbul Park",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Porsche Mobil 1 Supercup",
+      "organizer": "Porsche",
+      "discipline": "GT",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Monaco Grand Prix",
+              "format": "GT",
+              "startDate": "2027-06-03",
+              "endDate": "2027-06-06",
+              "circuitName": "Circuit de Monaco",
+              "streamURL": null
+            },
+            {
+              "name": "Portugal Grand Prix",
+              "format": "GT",
+              "startDate": "2027-06-18",
+              "endDate": "2027-06-20",
+              "circuitName": "Autódromo Internacional do Algarve",
+              "streamURL": null
+            },
+            {
+              "name": "Austrian Grand Prix",
+              "format": "GT",
+              "startDate": "2027-07-09",
+              "endDate": "2027-07-11",
+              "circuitName": "Red Bull Ring",
+              "streamURL": null
+            },
+            {
+              "name": "Belgian Grand Prix",
+              "format": "GT",
+              "startDate": "2027-07-23",
+              "endDate": "2027-07-25",
+              "circuitName": "Circuit de Spa-Francorchamps",
+              "streamURL": null
+            },
+            {
+              "name": "Hungarian Grand Prix",
+              "format": "GT",
+              "startDate": "2027-07-30",
+              "endDate": "2027-08-01",
+              "circuitName": "Hungaroring",
+              "streamURL": null
+            },
+            {
+              "name": "Italian Grand Prix",
+              "format": "GT",
+              "startDate": "2027-09-03",
+              "endDate": "2027-09-05",
+              "circuitName": "Autodromo Nazionale Monza",
+              "streamURL": null
+            },
+            {
+              "name": "Spain Grand Prix",
+              "format": "GT",
+              "startDate": "2027-09-10",
+              "endDate": "2027-09-12",
+              "circuitName": "Madring",
+              "streamURL": null
+            },
+            {
+              "name": "Turkish Grand Prix",
+              "format": "GT",
+              "startDate": "2027-10-01",
+              "endDate": "2027-10-03",
+              "circuitName": "Istanbul Park",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "European Le Mans Series",
+      "organizer": "ACO",
+      "discipline": "Endurance",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Official Prologue",
+              "format": "Endurance",
+              "startDate": "2027-03-08",
+              "endDate": "2027-03-09",
+              "circuitName": "Circuit de Barcelona-Catalunya",
+              "streamURL": null
+            },
+            {
+              "name": "4 Hours of Barcelona",
+              "format": "Endurance",
+              "startDate": "2027-03-12",
+              "endDate": "2027-03-14",
+              "circuitName": "Circuit de Barcelona-Catalunya",
+              "streamURL": null
+            },
+            {
+              "name": "4 Hours of Le Castellet",
+              "format": "Endurance",
+              "startDate": "2027-05-01",
+              "endDate": "2027-05-01",
+              "circuitName": "Circuit Paul Ricard",
+              "streamURL": null
+            },
+            {
+              "name": "4 Hours of Imola",
+              "format": "Endurance",
+              "startDate": "2027-07-02",
+              "endDate": "2027-07-04",
+              "circuitName": "Autodromo Internazionale Enzo e Dino Ferrari",
+              "streamURL": null
+            },
+            {
+              "name": "4 Hours of Spa-Francorchamps",
+              "format": "Endurance",
+              "startDate": "2027-08-20",
+              "endDate": "2027-08-22",
+              "circuitName": "Circuit de Spa-Francorchamps",
+              "streamURL": null
+            },
+            {
+              "name": "4 Hours of Silverstone",
+              "format": "Endurance",
+              "startDate": "2027-09-03",
+              "endDate": "2027-09-05",
+              "circuitName": "Silverstone Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "4 Hours of Portimão",
+              "format": "Endurance",
+              "startDate": "2027-10-14",
+              "endDate": "2027-10-16",
+              "circuitName": "Autódromo Internacional do Algarve",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ABB FIA Formula E World Championship",
+      "organizer": "FIA / Formula E",
+      "discipline": "Formula",
+      "seasons": [
+        {
+          "name": "2026/27",
+          "declaredStartYear": 2026,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Mexico City E-Prix · R1",
+              "format": "Formula",
+              "startDate": "2027-01-15",
+              "endDate": "2027-01-16",
+              "circuitName": "Autódromo Hermanos Rodríguez",
+              "streamURL": null
+            },
+            {
+              "name": "Austin E-Prix · R2",
+              "format": "Formula",
+              "startDate": "2027-02-05",
+              "endDate": "2027-02-06",
+              "circuitName": "Circuit of the Americas",
+              "streamURL": null
+            },
+            {
+              "name": "Miami E-Prix · R3",
+              "format": "Formula",
+              "startDate": "2027-02-19",
+              "endDate": "2027-02-20",
+              "circuitName": "Miami International Autodrome",
+              "streamURL": null
+            },
+            {
+              "name": "São Paulo E-Prix · R4",
+              "format": "Formula",
+              "startDate": "2027-03-13",
+              "endDate": "2027-03-13",
+              "circuitName": "Anhembi Sambadrome Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Sanya E-Prix · R5",
+              "format": "Formula",
+              "startDate": "2027-04-03",
+              "endDate": "2027-04-03",
+              "circuitName": "Haitang Bay Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Jeddah E-Prix · R6",
+              "format": "Formula",
+              "startDate": "2027-04-16",
+              "endDate": "2027-04-16",
+              "circuitName": "Jeddah Corniche Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Jeddah E-Prix · R7",
+              "format": "Formula",
+              "startDate": "2027-04-17",
+              "endDate": "2027-04-17",
+              "circuitName": "Jeddah Corniche Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Monaco E-Prix · R8",
+              "format": "Formula",
+              "startDate": "2027-05-01",
+              "endDate": "2027-05-01",
+              "circuitName": "Circuit de Monaco",
+              "streamURL": null
+            },
+            {
+              "name": "Monaco E-Prix · R9",
+              "format": "Formula",
+              "startDate": "2027-05-02",
+              "endDate": "2027-05-02",
+              "circuitName": "Circuit de Monaco",
+              "streamURL": null
+            },
+            {
+              "name": "Berlin E-Prix · R10",
+              "format": "Formula",
+              "startDate": "2027-05-08",
+              "endDate": "2027-05-08",
+              "circuitName": "Tempelhof Airport Street Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Berlin E-Prix · R11",
+              "format": "Formula",
+              "startDate": "2027-05-09",
+              "endDate": "2027-05-09",
+              "circuitName": "Tempelhof Airport Street Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "London E-Prix · R12",
+              "format": "Formula",
+              "startDate": "2027-05-29",
+              "endDate": "2027-05-29",
+              "circuitName": "Brands Hatch",
+              "streamURL": null
+            },
+            {
+              "name": "London E-Prix · R13",
+              "format": "Formula",
+              "startDate": "2027-05-30",
+              "endDate": "2027-05-30",
+              "circuitName": "Brands Hatch",
+              "streamURL": null
+            },
+            {
+              "name": "Zandvoort E-Prix · R14",
+              "format": "Formula",
+              "startDate": "2027-06-18",
+              "endDate": "2027-06-18",
+              "circuitName": "Circuit Zandvoort",
+              "streamURL": null
+            },
+            {
+              "name": "Zandvoort E-Prix · R15",
+              "format": "Formula",
+              "startDate": "2027-06-19",
+              "endDate": "2027-06-19",
+              "circuitName": "Circuit Zandvoort",
+              "streamURL": null
+            },
+            {
+              "name": "Madrid E-Prix · R16",
+              "format": "Formula",
+              "startDate": "2027-06-26",
+              "endDate": "2027-06-26",
+              "circuitName": "Circuito de Madrid Jarama-RACE",
+              "streamURL": null
+            },
+            {
+              "name": "Madrid E-Prix · R17",
+              "format": "Formula",
+              "startDate": "2027-06-27",
+              "endDate": "2027-06-27",
+              "circuitName": "Circuito de Madrid Jarama-RACE",
+              "streamURL": null
+            },
+            {
+              "name": "Shanghai E-Prix · R18",
+              "format": "Formula",
+              "startDate": "2027-07-10",
+              "endDate": "2027-07-10",
+              "circuitName": "Shanghai International Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Shanghai E-Prix · R19",
+              "format": "Formula",
+              "startDate": "2027-07-11",
+              "endDate": "2027-07-11",
+              "circuitName": "Shanghai International Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Tokyo E-Prix · R20",
+              "format": "Formula",
+              "startDate": "2027-07-24",
+              "endDate": "2027-07-24",
+              "circuitName": "Tokyo Street Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Tokyo E-Prix · R21",
+              "format": "Formula",
+              "startDate": "2027-07-25",
+              "endDate": "2027-07-25",
+              "circuitName": "Tokyo Street Circuit",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DTM",
+      "organizer": "ADAC",
+      "discipline": "GT",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Round 1 · Red Bull Ring",
+              "format": "GT",
+              "startDate": "2027-04-23",
+              "endDate": "2027-04-25",
+              "circuitName": "Red Bull Ring",
+              "streamURL": null
+            },
+            {
+              "name": "Round 2 · Motorsport Arena Oschersleben",
+              "format": "GT",
+              "startDate": "2027-05-07",
+              "endDate": "2027-05-09",
+              "circuitName": "Motorsport Arena Oschersleben",
+              "streamURL": null
+            },
+            {
+              "name": "Round 3 · DEKRA Lausitzring",
+              "format": "GT",
+              "startDate": "2027-06-18",
+              "endDate": "2027-06-20",
+              "circuitName": "DEKRA Lausitzring",
+              "streamURL": null
+            },
+            {
+              "name": "Round 4 · Norisring",
+              "format": "GT",
+              "startDate": "2027-07-02",
+              "endDate": "2027-07-04",
+              "circuitName": "Norisring",
+              "streamURL": null
+            },
+            {
+              "name": "Round 5 · Circuit Zandvoort",
+              "format": "GT",
+              "startDate": "2027-08-06",
+              "endDate": "2027-08-08",
+              "circuitName": "Circuit Zandvoort",
+              "streamURL": null
+            },
+            {
+              "name": "Round 6 · Nürburgring",
+              "format": "GT",
+              "startDate": "2027-08-20",
+              "endDate": "2027-08-22",
+              "circuitName": "Nürburgring",
+              "streamURL": null
+            },
+            {
+              "name": "Round 7 · Sachsenring",
+              "format": "GT",
+              "startDate": "2027-09-24",
+              "endDate": "2027-09-26",
+              "circuitName": "Sachsenring",
+              "streamURL": null
+            },
+            {
+              "name": "Round 8 · Hockenheimring",
+              "format": "GT",
+              "startDate": "2027-10-08",
+              "endDate": "2027-10-10",
+              "circuitName": "Hockenheimring",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "GT World Challenge Europe",
+      "organizer": "SRO Motorsports Group",
+      "discipline": "GT",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Round 1 · Circuit Paul Ricard",
+              "format": "GT",
+              "startDate": "2027-04-15",
+              "endDate": "2027-04-18",
+              "circuitName": "Circuit Paul Ricard",
+              "streamURL": null
+            },
+            {
+              "name": "Round 2 · Brands Hatch",
+              "format": "GT",
+              "startDate": "2027-05-01",
+              "endDate": "2027-05-02",
+              "circuitName": "Brands Hatch",
+              "streamURL": null
+            },
+            {
+              "name": "Round 3 · Autodromo Internazionale Enzo e Dino Ferrari",
+              "format": "GT",
+              "startDate": "2027-05-21",
+              "endDate": "2027-05-23",
+              "circuitName": "Autodromo Internazionale Enzo e Dino Ferrari",
+              "streamURL": null
+            },
+            {
+              "name": "Round 4 · Circuit de Spa-Francorchamps",
+              "format": "GT",
+              "startDate": "2027-06-24",
+              "endDate": "2027-06-27",
+              "circuitName": "Circuit de Spa-Francorchamps",
+              "streamURL": null
+            },
+            {
+              "name": "Round 5 · Misano World Circuit Marco Simoncelli",
+              "format": "GT",
+              "startDate": "2027-07-16",
+              "endDate": "2027-07-18",
+              "circuitName": "Misano World Circuit Marco Simoncelli",
+              "streamURL": null
+            },
+            {
+              "name": "Round 6 · Circuit de Nevers Magny-Cours",
+              "format": "GT",
+              "startDate": "2027-07-30",
+              "endDate": "2027-08-01",
+              "circuitName": "Circuit de Nevers Magny-Cours",
+              "streamURL": null
+            },
+            {
+              "name": "Round 7 · Nürburgring",
+              "format": "GT",
+              "startDate": "2027-08-27",
+              "endDate": "2027-08-29",
+              "circuitName": "Nürburgring",
+              "streamURL": null
+            },
+            {
+              "name": "Round 8 · Circuit Zandvoort",
+              "format": "GT",
+              "startDate": "2027-09-17",
+              "endDate": "2027-09-19",
+              "circuitName": "Circuit Zandvoort",
+              "streamURL": null
+            },
+            {
+              "name": "Round 9 · Hungaroring",
+              "format": "GT",
+              "startDate": "2027-10-01",
+              "endDate": "2027-10-03",
+              "circuitName": "Hungaroring",
+              "streamURL": null
+            },
+            {
+              "name": "Round 10 · Circuit de Barcelona-Catalunya",
+              "format": "GT",
+              "startDate": "2027-10-22",
+              "endDate": "2027-10-24",
+              "circuitName": "Circuit de Barcelona-Catalunya",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "GT World Challenge Asia",
+      "organizer": "SRO Motorsports Group",
+      "discipline": "GT",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Round 1 · Sepang International Circuit",
+              "format": "GT",
+              "startDate": "2027-04-02",
+              "endDate": "2027-04-04",
+              "circuitName": "Sepang International Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 2 · Chang International Circuit",
+              "format": "GT",
+              "startDate": "2027-04-30",
+              "endDate": "2027-05-02",
+              "circuitName": "Chang International Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 3 · Suzuka International Racing Course",
+              "format": "GT",
+              "startDate": "2027-06-11",
+              "endDate": "2027-06-13",
+              "circuitName": "Suzuka International Racing Course",
+              "streamURL": null
+            },
+            {
+              "name": "Round 4 · Fuji Speedway",
+              "format": "GT",
+              "startDate": "2027-07-09",
+              "endDate": "2027-07-11",
+              "circuitName": "Fuji Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Round 5 · Beijing Street Circuit",
+              "format": "GT",
+              "startDate": "2027-10-01",
+              "endDate": "2027-10-03",
+              "circuitName": "Beijing Street Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 6 · Shanghai International Circuit",
+              "format": "GT",
+              "startDate": "2027-10-22",
+              "endDate": "2027-10-24",
+              "circuitName": "Shanghai International Circuit",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "GT World Challenge Australia",
+      "organizer": "SRO Motorsports Group",
+      "discipline": "GT",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Round 1 · Phillip Island Grand Prix Circuit",
+              "format": "GT",
+              "startDate": "2027-04-16",
+              "endDate": "2027-04-18",
+              "circuitName": "Phillip Island Grand Prix Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 2 · Shell V-Power Motorsport Park (The Bend)",
+              "format": "GT",
+              "startDate": "2027-05-28",
+              "endDate": "2027-05-30",
+              "circuitName": "Shell V-Power Motorsport Park (The Bend)",
+              "streamURL": null
+            },
+            {
+              "name": "Round 3 · Sydney Motorsport Park",
+              "format": "GT",
+              "startDate": "2027-07-23",
+              "endDate": "2027-07-25",
+              "circuitName": "Sydney Motorsport Park",
+              "streamURL": null
+            },
+            {
+              "name": "Round 4 · Queensland Raceway",
+              "format": "GT",
+              "startDate": "2027-09-24",
+              "endDate": "2027-09-26",
+              "circuitName": "Queensland Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Round 5 · Mount Panorama Circuit",
+              "format": "GT",
+              "startDate": "2027-10-29",
+              "endDate": "2027-10-31",
+              "circuitName": "Mount Panorama Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 6 · Adelaide Parklands Circuit",
+              "format": "GT",
+              "startDate": "2027-11-25",
+              "endDate": "2027-11-28",
+              "circuitName": "Adelaide Parklands Circuit",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "GT World Challenge America",
+      "organizer": "SRO Motorsports Group",
+      "discipline": "GT",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Round 1 · Sonoma Raceway",
+              "format": "GT",
+              "startDate": "2027-04-02",
+              "endDate": "2027-04-04",
+              "circuitName": "Sonoma Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Round 2 · Circuit of the Americas",
+              "format": "GT",
+              "startDate": "2027-05-07",
+              "endDate": "2027-05-08",
+              "circuitName": "Circuit of the Americas",
+              "streamURL": null
+            },
+            {
+              "name": "Round 3 · Watkins Glen International",
+              "format": "GT",
+              "startDate": "2027-05-21",
+              "endDate": "2027-05-23",
+              "circuitName": "Watkins Glen International",
+              "streamURL": null
+            },
+            {
+              "name": "Round 4 · Michelin Raceway Road Atlanta",
+              "format": "GT",
+              "startDate": "2027-06-18",
+              "endDate": "2027-06-20",
+              "circuitName": "Michelin Raceway Road Atlanta",
+              "streamURL": null
+            },
+            {
+              "name": "Round 5 · Road America",
+              "format": "GT",
+              "startDate": "2027-08-27",
+              "endDate": "2027-08-29",
+              "circuitName": "Road America",
+              "streamURL": null
+            },
+            {
+              "name": "Round 6 · Barber Motorsports Park",
+              "format": "GT",
+              "startDate": "2027-09-10",
+              "endDate": "2027-09-12",
+              "circuitName": "Barber Motorsports Park",
+              "streamURL": null
+            },
+            {
+              "name": "Round 7 · Indianapolis Motor Speedway",
+              "format": "GT",
+              "startDate": "2027-10-01",
+              "endDate": "2027-10-03",
+              "circuitName": "Indianapolis Motor Speedway",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IMSA WeatherTech SportsCar Championship",
+      "organizer": "IMSA",
+      "discipline": "Endurance",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Roar Before The Rolex 24",
+              "format": "Endurance",
+              "startDate": "2027-01-22",
+              "endDate": "2027-01-24",
+              "circuitName": "Daytona International Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Rolex 24 At Daytona",
+              "format": "Endurance",
+              "startDate": "2027-01-27",
+              "endDate": "2027-01-31",
+              "circuitName": "Daytona International Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Mobil 1 Twelve Hours of Sebring",
+              "format": "Endurance",
+              "startDate": "2027-03-17",
+              "endDate": "2027-03-20",
+              "circuitName": "Sebring International Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Acura Grand Prix of Long Beach",
+              "format": "Endurance",
+              "startDate": "2027-04-16",
+              "endDate": "2027-04-17",
+              "circuitName": "Streets of Long Beach",
+              "streamURL": null
+            },
+            {
+              "name": "WeatherTech Raceway Laguna Seca",
+              "format": "Endurance",
+              "startDate": "2027-04-30",
+              "endDate": "2027-05-02",
+              "circuitName": "WeatherTech Raceway Laguna Seca",
+              "streamURL": null
+            },
+            {
+              "name": "Chevrolet Detroit Sports Car Classic",
+              "format": "Endurance",
+              "startDate": "2027-06-04",
+              "endDate": "2027-06-05",
+              "circuitName": "Streets of Detroit",
+              "streamURL": null
+            },
+            {
+              "name": "Sahlen's Six Hours of The Glen",
+              "format": "Endurance",
+              "startDate": "2027-06-24",
+              "endDate": "2027-06-27",
+              "circuitName": "Watkins Glen International",
+              "streamURL": null
+            },
+            {
+              "name": "Chevrolet Grand Prix",
+              "format": "Endurance",
+              "startDate": "2027-07-09",
+              "endDate": "2027-07-11",
+              "circuitName": "Canadian Tire Motorsport Park",
+              "streamURL": null
+            },
+            {
+              "name": "Motul SportsCar Endurance Grand Prix",
+              "format": "Endurance",
+              "startDate": "2027-08-05",
+              "endDate": "2027-08-08",
+              "circuitName": "Road America",
+              "streamURL": null
+            },
+            {
+              "name": "Michelin GT Challenge at VIR",
+              "format": "Endurance",
+              "startDate": "2027-08-20",
+              "endDate": "2027-08-22",
+              "circuitName": "VIRginia International Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "TireRack.com Battle on The Bricks",
+              "format": "Endurance",
+              "startDate": "2027-09-17",
+              "endDate": "2027-09-19",
+              "circuitName": "Indianapolis Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Motul Petit Le Mans",
+              "format": "Endurance",
+              "startDate": "2027-10-06",
+              "endDate": "2027-10-09",
+              "circuitName": "Michelin Raceway Road Atlanta",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "NTT INDYCAR SERIES",
+      "organizer": "INDYCAR",
+      "discipline": "Formula",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Round 1 · Streets of St. Petersburg",
+              "format": "Formula",
+              "startDate": "2027-03-07",
+              "endDate": "2027-03-07",
+              "circuitName": "Streets of St. Petersburg",
+              "streamURL": null
+            },
+            {
+              "name": "Round 2 · Phoenix Raceway",
+              "format": "Formula",
+              "startDate": "2027-03-13",
+              "endDate": "2027-03-13",
+              "circuitName": "Phoenix Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Round 3 · Streets of Arlington",
+              "format": "Formula",
+              "startDate": "2027-03-21",
+              "endDate": "2027-03-21",
+              "circuitName": "Streets of Arlington",
+              "streamURL": null
+            },
+            {
+              "name": "Round 4 · Barber Motorsports Park",
+              "format": "Formula",
+              "startDate": "2027-04-04",
+              "endDate": "2027-04-04",
+              "circuitName": "Barber Motorsports Park",
+              "streamURL": null
+            },
+            {
+              "name": "Round 5 · Streets of Long Beach",
+              "format": "Formula",
+              "startDate": "2027-04-18",
+              "endDate": "2027-04-18",
+              "circuitName": "Streets of Long Beach",
+              "streamURL": null
+            },
+            {
+              "name": "Round 6 · Kansas Speedway",
+              "format": "Formula",
+              "startDate": "2027-05-08",
+              "endDate": "2027-05-08",
+              "circuitName": "Kansas Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Round 7 · Indianapolis Motor Speedway",
+              "format": "Formula",
+              "startDate": "2027-05-15",
+              "endDate": "2027-05-15",
+              "circuitName": "Indianapolis Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Round 8 · Indianapolis Motor Speedway",
+              "format": "Formula",
+              "startDate": "2027-05-30",
+              "endDate": "2027-05-30",
+              "circuitName": "Indianapolis Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Round 9 · Streets of Detroit",
+              "format": "Formula",
+              "startDate": "2027-06-06",
+              "endDate": "2027-06-06",
+              "circuitName": "Streets of Detroit",
+              "streamURL": null
+            },
+            {
+              "name": "Round 10 · World Wide Technology Raceway",
+              "format": "Formula",
+              "startDate": "2027-06-13",
+              "endDate": "2027-06-13",
+              "circuitName": "World Wide Technology Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Round 11 · Road America",
+              "format": "Formula",
+              "startDate": "2027-06-27",
+              "endDate": "2027-06-27",
+              "circuitName": "Road America",
+              "streamURL": null
+            },
+            {
+              "name": "Round 12 · Mid-Ohio Sports Car Course",
+              "format": "Formula",
+              "startDate": "2027-07-04",
+              "endDate": "2027-07-04",
+              "circuitName": "Mid-Ohio Sports Car Course",
+              "streamURL": null
+            },
+            {
+              "name": "Round 13 · Circuit de Barcelona-Catalunya",
+              "format": "Formula",
+              "startDate": "2027-07-18",
+              "endDate": "2027-07-18",
+              "circuitName": "Circuit de Barcelona-Catalunya",
+              "streamURL": null
+            },
+            {
+              "name": "Round 14 · Portland International Raceway",
+              "format": "Formula",
+              "startDate": "2027-08-01",
+              "endDate": "2027-08-01",
+              "circuitName": "Portland International Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Round 15 · Streets of Markham",
+              "format": "Formula",
+              "startDate": "2027-08-15",
+              "endDate": "2027-08-15",
+              "circuitName": "Streets of Markham",
+              "streamURL": null
+            },
+            {
+              "name": "Round 16 · Milwaukee Mile",
+              "format": "Formula",
+              "startDate": "2027-08-28",
+              "endDate": "2027-08-28",
+              "circuitName": "Milwaukee Mile",
+              "streamURL": null
+            },
+            {
+              "name": "Round 17 · Milwaukee Mile",
+              "format": "Formula",
+              "startDate": "2027-08-29",
+              "endDate": "2027-08-29",
+              "circuitName": "Milwaukee Mile",
+              "streamURL": null
+            },
+            {
+              "name": "Round 18 · WeatherTech Raceway Laguna Seca",
+              "format": "Formula",
+              "startDate": "2027-09-05",
+              "endDate": "2027-09-05",
+              "circuitName": "WeatherTech Raceway Laguna Seca",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "NASCAR Cup Series",
+      "organizer": "NASCAR",
+      "discipline": "Stock car",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Wheatley Vodka Clash (Daytona International Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-02-13",
+              "endDate": "2027-02-13",
+              "circuitName": "Daytona International Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Duel at Daytona (Daytona International Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-02-18",
+              "endDate": "2027-02-18",
+              "circuitName": "Daytona International Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Daytona 500 (Daytona International Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-02-21",
+              "endDate": "2027-02-21",
+              "circuitName": "Daytona International Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Autotrader 400 (EchoPark Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-02-28",
+              "endDate": "2027-02-28",
+              "circuitName": "EchoPark Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "DuraMAX Texas Grand Prix (Circuit of The Americas)",
+              "format": "Stock car",
+              "startDate": "2027-03-07",
+              "endDate": "2027-03-07",
+              "circuitName": "Circuit of the Americas",
+              "streamURL": null
+            },
+            {
+              "name": "Phoenix Raceway",
+              "format": "Stock car",
+              "startDate": "2027-03-14",
+              "endDate": "2027-03-14",
+              "circuitName": "Phoenix Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Las Vegas Motor Speedway",
+              "format": "Stock car",
+              "startDate": "2027-03-21",
+              "endDate": "2027-03-21",
+              "circuitName": "Las Vegas Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Darlington Raceway",
+              "format": "Stock car",
+              "startDate": "2027-04-04",
+              "endDate": "2027-04-04",
+              "circuitName": "Darlington Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Bristol Motor Speedway",
+              "format": "Stock car",
+              "startDate": "2027-04-11",
+              "endDate": "2027-04-11",
+              "circuitName": "Bristol Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Cook Out 400 (Martinsville Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-04-18",
+              "endDate": "2027-04-18",
+              "circuitName": "Martinsville Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Jack Link's 500 (Talladega Superspeedway)",
+              "format": "Stock car",
+              "startDate": "2027-04-25",
+              "endDate": "2027-04-25",
+              "circuitName": "Talladega Superspeedway",
+              "streamURL": null
+            },
+            {
+              "name": "Würth 400 presented by Liqui Moly (Texas Motor Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-05-02",
+              "endDate": "2027-05-02",
+              "circuitName": "Texas Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Kansas Speedway",
+              "format": "Stock car",
+              "startDate": "2027-05-09",
+              "endDate": "2027-05-09",
+              "circuitName": "Kansas Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Dover Motor Speedway",
+              "format": "Stock car",
+              "startDate": "2027-05-16",
+              "endDate": "2027-05-16",
+              "circuitName": "Dover Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "All-Star Race (North Wilkesboro Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-05-23",
+              "endDate": "2027-05-23",
+              "circuitName": "North Wilkesboro Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Coca-Cola 600 (Charlotte Motor Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-05-30",
+              "endDate": "2027-05-30",
+              "circuitName": "Charlotte Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Nashville Superspeedway",
+              "format": "Stock car",
+              "startDate": "2027-06-06",
+              "endDate": "2027-06-06",
+              "circuitName": "Nashville Superspeedway",
+              "streamURL": null
+            },
+            {
+              "name": "Great American Getaway 400 presented by VISIT PA (Pocono Raceway)",
+              "format": "Stock car",
+              "startDate": "2027-06-13",
+              "endDate": "2027-06-13",
+              "circuitName": "Pocono Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Michigan International Speedway",
+              "format": "Stock car",
+              "startDate": "2027-06-20",
+              "endDate": "2027-06-20",
+              "circuitName": "Michigan International Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Chicagoland Speedway",
+              "format": "Stock car",
+              "startDate": "2027-06-27",
+              "endDate": "2027-06-27",
+              "circuitName": "Chicagoland Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Iowa Speedway",
+              "format": "Stock car",
+              "startDate": "2027-07-04",
+              "endDate": "2027-07-04",
+              "circuitName": "Iowa Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Toyota/Save Mart 350 (Sonoma Raceway)",
+              "format": "Stock car",
+              "startDate": "2027-07-11",
+              "endDate": "2027-07-11",
+              "circuitName": "Sonoma Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Dollar Tree 400 (EchoPark Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-07-18",
+              "endDate": "2027-07-18",
+              "circuitName": "EchoPark Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Brickyard 400 (Indianapolis Motor Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-07-25",
+              "endDate": "2027-07-25",
+              "circuitName": "Indianapolis Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Naval Base Coronado",
+              "format": "Stock car",
+              "startDate": "2027-08-01",
+              "endDate": "2027-08-01",
+              "circuitName": "Naval Base Coronado",
+              "streamURL": null
+            },
+            {
+              "name": "Bass Pro Shops Night Race (Bristol Motor Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-08-14",
+              "endDate": "2027-08-14",
+              "circuitName": "Bristol Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Enjoy Illinois 300 (World Wide Technology Raceway)",
+              "format": "Stock car",
+              "startDate": "2027-08-22",
+              "endDate": "2027-08-22",
+              "circuitName": "World Wide Technology Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Coke Zero Sugar 400 (Daytona International Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-08-28",
+              "endDate": "2027-08-28",
+              "circuitName": "Daytona International Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Southern 500 (Darlington Raceway)",
+              "format": "Stock car",
+              "startDate": "2027-09-05",
+              "endDate": "2027-09-05",
+              "circuitName": "Darlington Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Richmond Raceway",
+              "format": "Stock car",
+              "startDate": "2027-09-11",
+              "endDate": "2027-09-11",
+              "circuitName": "Richmond Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Watkins Glen International",
+              "format": "Stock car",
+              "startDate": "2027-09-19",
+              "endDate": "2027-09-19",
+              "circuitName": "Watkins Glen International",
+              "streamURL": null
+            },
+            {
+              "name": "New Hampshire Motor Speedway",
+              "format": "Stock car",
+              "startDate": "2027-09-26",
+              "endDate": "2027-09-26",
+              "circuitName": "New Hampshire Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Kansas Speedway · Chase",
+              "format": "Stock car",
+              "startDate": "2027-10-03",
+              "endDate": "2027-10-03",
+              "circuitName": "Kansas Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Las Vegas Motor Speedway · Chase",
+              "format": "Stock car",
+              "startDate": "2027-10-10",
+              "endDate": "2027-10-10",
+              "circuitName": "Las Vegas Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Charlotte Motor Speedway",
+              "format": "Stock car",
+              "startDate": "2027-10-17",
+              "endDate": "2027-10-17",
+              "circuitName": "Charlotte Motor Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Freeway Insurance 500 (Phoenix Raceway)",
+              "format": "Stock car",
+              "startDate": "2027-10-24",
+              "endDate": "2027-10-24",
+              "circuitName": "Phoenix Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "YellaWood 500 (Talladega Superspeedway)",
+              "format": "Stock car",
+              "startDate": "2027-10-31",
+              "endDate": "2027-10-31",
+              "circuitName": "Talladega Superspeedway",
+              "streamURL": null
+            },
+            {
+              "name": "Xfinity 500 (Martinsville Speedway)",
+              "format": "Stock car",
+              "startDate": "2027-11-07",
+              "endDate": "2027-11-07",
+              "circuitName": "Martinsville Speedway",
+              "streamURL": null
+            },
+            {
+              "name": "Homestead-Miami Speedway",
+              "format": "Stock car",
+              "startDate": "2027-11-14",
+              "endDate": "2027-11-14",
+              "circuitName": "Homestead-Miami Speedway",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDS GP",
+      "organizer": "Российская Дрифт Серия",
+      "discipline": "Дрифт",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Этап 1 · Moscow Raceway",
+              "format": "Дрифт",
+              "startDate": "2027-05-01",
+              "endDate": "2027-05-02",
+              "circuitName": "Moscow Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 2 · NRing Circuit",
+              "format": "Дрифт",
+              "startDate": "2027-05-22",
+              "endDate": "2027-05-23",
+              "circuitName": "NRing Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 3 · Igora Drive",
+              "format": "Дрифт",
+              "startDate": "2027-06-19",
+              "endDate": "2027-06-20",
+              "circuitName": "Igora Drive",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 4 · Красное кольцо",
+              "format": "Дрифт",
+              "startDate": "2027-07-10",
+              "endDate": "2027-07-11",
+              "circuitName": "Красное кольцо",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDRC",
+      "organizer": "RDRC",
+      "discipline": "Дрэг-рейсинг",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Этап 1 · Чемпионат и Кубок России",
+              "format": "Дрэг-рейсинг",
+              "startDate": "2027-05-29",
+              "endDate": "2027-05-30",
+              "circuitName": "RDRC Racepark",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 2 · Чемпионат и Кубок России",
+              "format": "Дрэг-рейсинг",
+              "startDate": "2027-06-19",
+              "endDate": "2027-06-20",
+              "circuitName": "RDRC Racepark",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 3 · Чемпионат и Кубок России",
+              "format": "Дрэг-рейсинг",
+              "startDate": "2027-07-03",
+              "endDate": "2027-07-04",
+              "circuitName": "RDRC Racepark",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 4 · Чемпионат и Кубок России",
+              "format": "Дрэг-рейсинг",
+              "startDate": "2027-08-07",
+              "endDate": "2027-08-08",
+              "circuitName": "RDRC Racepark",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 5 · Чемпионат и Кубок России",
+              "format": "Дрэг-рейсинг",
+              "startDate": "2027-08-28",
+              "endDate": "2027-08-29",
+              "circuitName": "RDRC Racepark",
+              "streamURL": null
+            },
+            {
+              "name": "Суперкубок RDRC",
+              "format": "Дрэг-рейсинг",
+              "startDate": "2027-09-11",
+              "endDate": "2027-09-12",
+              "circuitName": "RDRC Racepark",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Чемпионат и Первенство России по картингу",
+      "organizer": "SMP Karting",
+      "discipline": "Картинг",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Этап 1 · Картодром Сочи (Пластунка)",
+              "format": "Картинг",
+              "startDate": "2027-03-25",
+              "endDate": "2027-03-27",
+              "circuitName": "Картодром Сочи (Пластунка)",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 2 · Грозный",
+              "format": "Картинг",
+              "startDate": "2027-04-15",
+              "endDate": "2027-04-18",
+              "circuitName": "",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 3 · Атрон",
+              "format": "Картинг",
+              "startDate": "2027-05-27",
+              "endDate": "2027-05-30",
+              "circuitName": "Атрон",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 4 · Атрон",
+              "format": "Картинг",
+              "startDate": "2027-06-24",
+              "endDate": "2027-06-27",
+              "circuitName": "Атрон",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 5 · ADM Raceway",
+              "format": "Картинг",
+              "startDate": "2027-07-15",
+              "endDate": "2027-07-18",
+              "circuitName": "ADM Raceway",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 6 · Аргамак",
+              "format": "Картинг",
+              "startDate": "2027-08-19",
+              "endDate": "2027-08-22",
+              "circuitName": "Аргамак",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Зимний Кубок СМП Картинг",
+      "organizer": "SMP Karting",
+      "discipline": "Картинг",
+      "seasons": [
+        {
+          "name": "2026/27",
+          "declaredStartYear": 2026,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Этап 3 · Картодром Сочи (Пластунка)",
+              "format": "Картинг",
+              "startDate": "2027-01-15",
+              "endDate": "2027-01-17",
+              "circuitName": "Картодром Сочи (Пластунка)",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Чемпионат России по трековым гонкам",
+      "organizer": "РАФ",
+      "discipline": "Трековые гонки",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Этап 1 · Ижевск",
+              "format": "Трековые гонки",
+              "startDate": "2027-01-06",
+              "endDate": "2027-01-07",
+              "circuitName": "",
+              "streamURL": null
+            },
+            {
+              "name": "Этап 2 · Курган",
+              "format": "Трековые гонки",
+              "startDate": "2027-01-30",
+              "endDate": "2027-01-31",
+              "circuitName": "",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Чемпионат и Кубок России по ледовым гонкам",
+      "organizer": "РАФ",
+      "discipline": "Ледовые гонки",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Этап 1 · КВЦ ТСТК ЛАДА",
+              "format": "Ледовые гонки",
+              "startDate": "2027-01-15",
+              "endDate": "2027-01-17",
+              "circuitName": "КВЦ ТСТК ЛАДА",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FIA Karting",
+      "organizer": "FIA",
+      "discipline": "Karting",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Arrive & Drive South America · Imperatriz",
+              "format": "Karting",
+              "startDate": "2027-04-16",
+              "endDate": "2027-04-18",
+              "circuitName": "",
+              "streamURL": null
+            },
+            {
+              "name": "European Championship · Kristianstad",
+              "format": "Karting",
+              "startDate": "2027-04-22",
+              "endDate": "2027-04-25",
+              "circuitName": "",
+              "streamURL": null
+            },
+            {
+              "name": "European Championship · Genk",
+              "format": "Karting",
+              "startDate": "2027-06-10",
+              "endDate": "2027-06-13",
+              "circuitName": "",
+              "streamURL": null
+            },
+            {
+              "name": "European Championship · Třinec",
+              "format": "Karting",
+              "startDate": "2027-07-29",
+              "endDate": "2027-08-01",
+              "circuitName": "",
+              "streamURL": null
+            },
+            {
+              "name": "World Championship · Ugento",
+              "format": "Karting",
+              "startDate": "2027-09-30",
+              "endDate": "2027-10-03",
+              "circuitName": "",
+              "streamURL": null
+            },
+            {
+              "name": "World Championship · Bahrain",
+              "format": "Karting",
+              "startDate": "2027-11-04",
+              "endDate": "2027-11-07",
+              "circuitName": "",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Castrol Toyota FR Oceania Trophy",
+      "organizer": "Toyota GAZOO Racing New Zealand",
+      "discipline": "Formula",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Allied Petroleum Hampton Downs International",
+              "format": "Formula",
+              "startDate": "2027-01-08",
+              "endDate": "2027-01-10",
+              "circuitName": "Hampton Downs Motorsport Park",
+              "streamURL": null
+            },
+            {
+              "name": "Giltrap Group Taupo Historic GP",
+              "format": "Formula",
+              "startDate": "2027-01-15",
+              "endDate": "2027-01-17",
+              "circuitName": "Taupo International Motorsport Park",
+              "streamURL": null
+            },
+            {
+              "name": "Ascot Park Hotel Teretonga Park International",
+              "format": "Formula",
+              "startDate": "2027-01-22",
+              "endDate": "2027-01-24",
+              "circuitName": "Teretonga Park",
+              "streamURL": null
+            },
+            {
+              "name": "NAPA New Zealand Grand Prix",
+              "format": "Formula",
+              "startDate": "2027-01-29",
+              "endDate": "2027-01-31",
+              "circuitName": "Highlands Motorsport Park",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Dubai O Plate",
+      "organizer": "Dubai Kartdrome",
+      "discipline": "Karting",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Dubai O Plate 2027",
+              "format": "Karting",
+              "startDate": "2027-01-22",
+              "endDate": "2027-01-24",
+              "circuitName": "Dubai Kartdrome",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Yas Speed Festival",
+      "organizer": "Yas Marina Circuit",
+      "discipline": "Motorsport",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Yas Speed Festival · Edition 1",
+              "format": "Motorsport",
+              "startDate": "2027-01-15",
+              "endDate": "2027-01-17",
+              "circuitName": "Yas Marina Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Yas Speed Festival · Edition 2",
+              "format": "Motorsport",
+              "startDate": "2027-02-12",
+              "endDate": "2027-02-14",
+              "circuitName": "Yas Marina Circuit",
+              "streamURL": null
+            },
+            {
+              "name": "Yas Speed Festival · Edition 3",
+              "format": "Motorsport",
+              "startDate": "2027-02-19",
+              "endDate": "2027-02-20",
+              "circuitName": "Yas Marina Circuit",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Michelin 24H SERIES",
+      "organizer": "CREVENTIC",
+      "discipline": "Endurance",
+      "seasons": [
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Michelin 24H KYALAMI 2027",
+              "format": "Endurance",
+              "startDate": "2027-01-08",
+              "endDate": "2027-01-10",
+              "circuitName": "Kyalami Grand Prix Circuit",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Asian Le Mans Series",
+      "organizer": "ACO",
+      "discipline": "Endurance",
+      "seasons": [
+        {
+          "name": "2026/27",
+          "declaredStartYear": 2026,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "4 Hours of Jerez by ALMS",
+              "format": "Endurance",
+              "startDate": "2027-01-15",
+              "endDate": "2027-01-17",
+              "circuitName": "Circuito de Jerez-Ángel Nieto",
+              "streamURL": null
+            },
+            {
+              "name": "4 Hours of Portimão by ALMS",
+              "format": "Endurance",
+              "startDate": "2027-02-19",
+              "endDate": "2027-02-21",
+              "circuitName": "Autódromo Internacional do Algarve",
+              "streamURL": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Asian Le Mans Cup",
+      "organizer": "ACO",
+      "discipline": "Endurance",
+      "seasons": [
+        {
+          "name": "2026/27",
+          "declaredStartYear": 2026,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "Jerez · Asian Le Mans Cup",
+              "format": "Endurance",
+              "startDate": "2027-01-15",
+              "endDate": "2027-01-17",
+              "circuitName": "Circuito de Jerez-Ángel Nieto",
+              "streamURL": null
+            }
+          ]
         }
       ]
     }
@@ -1052,6 +4058,12 @@
     "Schedule_F1_Qatar_2026",
     "Schedule_F1_AbuDhabi_2026",
     "Schedule_WEC_Barcelona_2026",
-    "Schedule_WEC_Monza_2026"
+    "Schedule_WEC_Monza_2026",
+    "Schedule_fe_27_01",
+    "Schedule_fe_27_02",
+    "Schedule_fe_27_03",
+    "Schedule_kya_27_01",
+    "Schedule_alms_27_01",
+    "Schedule_almc_27_01"
   ]
 }

@@ -13,11 +13,11 @@ ROOT = Path(__file__).resolve().parents[2]
 SEED = "RaceAssistantSeed.json"
 CATALOG = "CircuitCatalog.json"
 EXPECTED = Counter(
-    files=21, circuits=34, series=6, stages=58, rec_4h=4,
-    schema_1=17, schema_4=2, schedules=19, events=1065,
+    files=27, circuits=115, series=32, stages=313, rec_4h=4,
+    schema_1=23, schema_4=2, schedules=25, events=1105,
     empty=2, missing_start=6, missing_zone=2, duration_conflict=10,
     same_start=119, same_start_rows=258, event_collision=1,
-    stage_collision=1, outside_stage=36, needs_clarification=6, empty_type=2,
+    stage_collision=1, outside_stage=36, needs_clarification=11, overnight=1, karting_mentions=46, withheld_lengths=21, unassigned=9, empty_type=2,
 )
 
 
@@ -186,16 +186,19 @@ def karting_markers(item, path):
 
 def inventory(documents):
     seed, catalog = documents[SEED], documents[CATALOG]
-    check(seed["schemaVersion"] == 4 and catalog["version"] == 15, "seed or catalog version")
+    check(seed["schemaVersion"] == 5 and catalog["version"] == 16, "seed or catalog version")
     check(seed["scheduleImports"] == [], "unexpected inline schedules")
     schedules = [stem + ".json" for stem in field(seed, "scheduleFiles", list)]
     check(len(set(schedules)) == len(schedules), "duplicate schedule reference")
     check(set(documents) == {SEED, CATALOG, *schedules}, "missing or unreferenced resource")
-    circuits = names(field(catalog, "circuits", list))
+    catalogued = names(field(catalog, "circuits", list))
     series = names(field(catalog, "series", list))
-    check(circuits == names(seed["referenceData"]["circuits"]), "circuit sets differ")
+    circuits = names(seed["referenceData"]["circuits"])
+    check(catalogued <= circuits, "unknown catalog circuit")
+    for entry in catalog["circuits"]:
+        check(type(entry["lengthMeters"]) in (int, float) and entry["lengthMeters"] > 0, "invalid length")
     check(series == names(seed["series"]), "series sets differ")
-    stats = Counter(files=len(documents), circuits=len(circuits), series=len(series),
+    stats = Counter(files=len(documents), circuits=len(circuits), series=len(series), withheld_lengths=len(circuits - catalogued),
                     circuit_label_overlap=0, karting_mentions=0)
     findings = []
     for pointers in circuit_overlaps(seed, catalog):
@@ -219,7 +222,11 @@ def inventory(documents):
             by_name = defaultdict(list)
             for k, stage in enumerate(field(season, "stages", list)):
                 pointer = f"{SEED}#/series/{i}/seasons/{j}/stages/{k}"
-                check(name(stage, "circuitName") in circuits, f"{pointer} unknown circuit")
+                if stage.get("circuitName") == "":
+                    stats["unassigned"] += 1
+                    findings.append(f"{pointer} unassigned circuit")
+                else:
+                    check(name(stage, "circuitName") in circuits, f"{pointer} unknown circuit")
                 check(date.fromisoformat(stage["startDate"]) <= date.fromisoformat(stage["endDate"]),
                       f"{pointer} inverted dates")
                 by_name[name(stage)].append(k)

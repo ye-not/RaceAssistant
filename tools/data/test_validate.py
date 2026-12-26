@@ -66,7 +66,7 @@ class BundleTests(unittest.TestCase):
         stats, notes, errors = result
         self.assertEqual(errors, [])
         self.assertEqual(stats, EXPECTED)
-        self.assertEqual(sum("no_file" in note for note in notes), 39)
+        self.assertEqual(sum("no_file" in note for note in notes), 288)
         self.assertEqual(result, validate(dict(reversed(self.data.items())), self.baseline))
 
     def test_invalid_json_and_duplicate_members(self):
