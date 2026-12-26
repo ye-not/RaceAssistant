@@ -1,8 +1,9 @@
+import Foundation
 import SwiftData
 
 @MainActor
 enum AppModelContainer {
-    static let shared: ModelContainer = {
+    static let shared = Result<ModelContainer, Error> {
         let schema = Schema([
             Championship.self,
             Season.self,
@@ -26,13 +27,11 @@ enum AppModelContainer {
             isStoredInMemoryOnly: false
         )
 
-        do {
-            return try ModelContainer(
-                for: schema,
-                configurations: [configuration]
-            )
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
+        guard let domain = Bundle.main.bundleIdentifier else { throw StoreTransition.Failure.incomplete }
+        let transition = StoreTransition(source: configuration.url, defaults: .standard, domain: domain)
+        return try transition.open { url in
+            let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+            return try ModelContainer(for: schema, configurations: [config])
         }
-    }()
+    }
 }

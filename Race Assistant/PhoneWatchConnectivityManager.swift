@@ -95,7 +95,7 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
         let ids = Set(snapshot.keys.compactMap(UUID.init(uuidString:)))
         if !ids.isEmpty {
             do {
-                let stages = try AppModelContainer.shared.mainContext.fetch(FetchDescriptor<Stage>())
+                let stages = try AppModelContainer.shared.get().mainContext.fetch(FetchDescriptor<Stage>())
                 let previous = stages.filter { stage in
                     stage.scheduleEvents.contains { ids.contains($0.notificationID) }
                 }
@@ -226,7 +226,7 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
     func sendPreferredStage() {
         do {
             try Self.routePreferredStage(fetch: {
-                try AppModelContainer.shared.mainContext.fetch(FetchDescriptor<Stage>())
+                try AppModelContainer.shared.get().mainContext.fetch(FetchDescriptor<Stage>())
             }) { stage, stages in
                 if let stage {
                     send(stage: stage, stages: stages)
@@ -269,7 +269,7 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
     @MainActor
     func send(stage requestedStage: Stage) {
         do {
-            let stages = try AppModelContainer.shared.mainContext.fetch(FetchDescriptor<Stage>())
+            let stages = try AppModelContainer.shared.get().mainContext.fetch(FetchDescriptor<Stage>())
             send(stage: requestedStage, stages: stages)
         } catch {
             lastSyncError = "Не удалось прочитать расписание для Watch."
