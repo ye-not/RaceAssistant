@@ -28,8 +28,10 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private var context: ModelContext!
     private var workingStage: Stage? {
         let stages = (try? context.fetch(FetchDescriptor<Stage>())) ?? []
-        let now = Date()
+        return Self.selectStage(stages, now: Date())
+    }
 
+    static func selectStage(_ stages: [Stage], now: Date) -> Stage? {
         if let current = SchedulePresentation.workingStage(stages, now: now) {
             return current
         }
