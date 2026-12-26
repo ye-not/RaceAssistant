@@ -143,8 +143,22 @@ struct SportsUpdateTests {
         try value.apply(to: stage, context: store.mainContext)
         let event = try #require(stage.scheduleEvents.first { $0.officialSessionID == row.id })
         #expect(event.isRace && event.eventRoles.first?.role === role && event.eventClasses.first?.raceClass === gt)
+        let saved = stage.officialSnapshot
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [OfflineScheduleProtocol.self]
+        let offline = URLSession(configuration: config)
+        defer { offline.invalidateAndCancel() }
+        do {
+            _ = try await OfficialSchedule.fetch(from: endpoint, id: key, previous: value, session: offline)
+            Issue.record("Expected an offline error")
+        } catch let error as URLError {
+            #expect(error.code == .notConnectedToInternet)
+        }
+        #expect(stage.officialSnapshot == saved)
         let next = try await OfficialSchedule.fetch(from: endpoint, id: key, previous: value)
         let replay = try next.applyWithSummary(to: stage, context: store.mainContext)
         #expect(replay.isEmpty)
+        #expect(stage.scheduleEvents.filter { $0.officialSessionID == row.id }.count == 1)
+        #expect(stage.scheduleEvents.contains { $0 === event })
     }
 }
