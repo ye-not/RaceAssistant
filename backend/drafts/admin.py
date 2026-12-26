@@ -13,7 +13,7 @@ from django.urls import path
 
 from .history import record, restore_locked, validate_interval
 from .models import Draft, Session, Publication
-from .publication import changes, publish_locked
+from .publication import changes, normalized, projections, publish_locked
 
 
 class DraftForm(forms.ModelForm):
@@ -57,7 +57,25 @@ class ScheduleRows(BaseInlineFormSet):
                 form.add_error(None, error)
 
 
+class Codes(forms.CharField):
+    def __init__(self, label):
+        super().__init__(label=label, required=False, help_text="Через запятую")
+
+    def prepare_value(self, value):
+        return ", ".join(value) if isinstance(value, list) else value
+
+    def to_python(self, value):
+        value = super().to_python(value)
+        return [v.strip() for v in value.split(",")] if value else []
+
+
+class SessionForm(forms.ModelForm):
+    roles = Codes("Коды ролей")
+    classes = Codes("Коды классов")
+
+
 class SessionInline(admin.TabularInline):
+    form = SessionForm
     model = Session
     formset = ScheduleRows
     min_num = 1
@@ -65,6 +83,15 @@ class SessionInline(admin.TabularInline):
 
     def get_formset(self, request, obj=None, **kwargs):
         return super().get_formset(request, obj, validate_min=True, **kwargs)
+
+
+def comparison(base, target):
+    diff = changes(base, target)
+    before = {item["id"]: item for item in base["rows"]} if base else {}
+    after = {item["id"]: item for item in target["rows"]}
+    return [(label, [(before.get(uid), after.get(uid)) for uid in diff[key]])
+            for label, key in [("Добавлены", "added"), ("Изменены", "changed"),
+                               ("Отменены", "cancelled")]]
 
 
 @admin.register(Draft)
@@ -144,7 +171,12 @@ class DraftAdmin(admin.ModelAdmin):
                     # The immutable release, not today's editable draft, is authoritative.
                     if source.draft_id != draft.pk or source.number != selected.number:
                         raise ValidationError("Версия не соответствует черновику.")
-                    source.snapshot = dict(selected.payload, author_id=draft.author_id)
+                    # Restore private rows from that draft too, but never trust
+                    # the draft to alter the immutable public projection.
+                    _, projection = projections(draft, source)
+                    expected = dict(selected.payload, rows=[normalized(r) for r in selected.payload["rows"]])
+                    if projection != expected:
+                        raise ValidationError("Версия не соответствует публикации.")
                     restore_locked(draft, source, request.user)
                     new = publish_locked(draft, draft.versions.get(number=draft.revision), request.user)
                     self.log_change(request, draft, f"Откат публикации № {current.number} к № {number}. "
@@ -164,12 +196,7 @@ class DraftAdmin(admin.ModelAdmin):
                 return HttpResponse("Неверная версия.", status=400)
             base = get_object_or_404(versions, number=base_number)
             if not selected.legacy and not base.legacy:
-                diff = changes(base.payload, selected.payload)
-                before = {item["id"]: item for item in base.payload["rows"]}
-                after = {item["id"]: item for item in selected.payload["rows"]}
-                differences = [(label, [(before.get(uid), after.get(uid)) for uid in diff[key]])
-                               for label, key in [("Добавлены", "added"), ("Изменены", "changed"),
-                                                  ("Отменены", "cancelled")]]
+                differences = comparison(base.payload, selected.payload)
         return render(request, "admin/drafts/releases.html", {
             **self.admin_site.each_context(request), "title": f"История публикаций · {draft}",
             "draft": draft, "versions": versions, "selected": selected, "current": current,
@@ -225,7 +252,21 @@ class DraftAdmin(admin.ModelAdmin):
             self.log_change(request, draft, f"Восстановлена версия {number} как {draft.revision}")
             self.message_user(request, f"Создана версия {draft.revision} из версии {number}.")
             return redirect("admin:draft_versions", pk)
+        differences = None
+        warning = None
+        if selected and selected.number == draft.revision and request.user.is_superuser:
+            current = Publication.objects.filter(draft=draft).first()
+            previous = current.releases.first() if current else None
+            try:
+                _, proposed = projections(draft, selected)
+                if previous and previous.legacy:
+                    warning = "Архив без идентификаторов. Сравнение невозможно, проверьте все строки."
+                else:
+                    differences = comparison(previous.payload if previous else None, proposed)
+            except ValidationError:
+                warning = "Версия не готова к публикации. Проверьте поля и наличие публичных сессий."
         return render(request, "admin/drafts/versions.html", {
+            "differences": differences, "warning": warning,
             **self.admin_site.each_context(request), "title": f"Версии · {draft}",
             "draft": draft, "versions": versions, "selected": selected,
         })

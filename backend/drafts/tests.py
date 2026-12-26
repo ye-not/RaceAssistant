@@ -33,6 +33,9 @@ class DraftTests(TestCase):
             "rows-0-title": "Практика", "rows-0-start": "10:00",
             "rows-0-end": "10:30", "rows-0-minutes": "30",
         }
+        for i in range(int(changes.get("rows-TOTAL_FORMS", 1))):
+            data[f"rows-{i}-is_public"] = "True"
+            data[f"rows-{i}-kind"] = "other"
         data.update(changes)
         return data
 
@@ -40,6 +43,69 @@ class DraftTests(TestCase):
         response = self.client.post(self.add, self.form(**changes), follow=True)
         self.assertContains(response, "Проверка пройдена")
         return Draft.objects.get(series=changes.get("series", "Картинг"))
+
+    def test_sports_preview_publication_withdrawal_and_rollback(self):
+        admin = User.objects.create_user("publisher", is_staff=True, is_superuser=True)
+        self.client.force_login(admin)
+        fields = {"rows-TOTAL_FORMS": 2, "rows-0-kind": "race", "rows-0-roles": "SC, LC",
+                  "rows-0-classes": "GT4", "rows-0-venue": "Pit", "rows-1-title": "Closed",
+                  "rows-1-start": "12:00", "rows-1-end": "12:30", "rows-1-minutes": 30,
+                  "rows-1-is_public": "False"}
+        draft = self.create(**fields)
+
+        def preview(n):
+            return self.client.get(reverse("admin:draft_version", args=[draft.pk, n]))
+
+        def publish(n):
+            return self.client.post(reverse("admin:draft_publish", args=[draft.pk, n]), {"expected": n})
+
+        self.assertContains(preview(1), "Добавлены (1)")
+        self.assertFalse(hasattr(draft, "publication"))
+        self.assertEqual(publish(1).status_code, 302)
+        draft.refresh_from_db()
+        url = reverse("schedule_update", args=[draft.publication.pk])
+        first = self.client.get(url).json()
+        self.assertNotContains(Client().get("/v1/schedules"), "Closed")
+        self.assertEqual(len(first["rows"]), 1)
+        row = first["rows"][0]
+        self.assertEqual(row["roles"], ["LC", "SC"])
+        self.assertEqual(row["classes"], ["GT4"])
+        self.assertEqual((row["kind"], row["venue"], row["isPublic"]), ("race", "Pit", True))
+        ids = [r.pk for r in draft.rows.all()]
+        fields.update({"rows-INITIAL_FORMS": 2, "rows-0-id": ids[0], "rows-1-id": ids[1],
+                       "rows-0-venue": "Grid", "rows-1-title": "New", "rows-1-is_public": "True"})
+        change = reverse("admin:drafts_draft_change", args=[draft.pk])
+        self.assertEqual(self.client.post(change, self.form(expected=1, **fields)).status_code, 302)
+        page = preview(2)
+        for label in ["Добавлены (1)", "Изменены (1)", "Pit", "Grid"]:
+            self.assertContains(page, label)
+        self.assertEqual(self.client.get(url).json(), first)
+        self.assertEqual(publish(2).status_code, 302)
+        second = self.client.get(url, {"since": first["versionId"]}).json()
+        self.assertEqual(second["changes"]["changed"], [row["id"]])
+        fields["rows-0-is_public"] = "False"
+        self.assertEqual(self.client.post(change, self.form(expected=2, **fields)).status_code, 302)
+        self.assertContains(preview(3), "Отменены (1)")
+        self.assertEqual(publish(3).status_code, 302)
+        third = self.client.get(url, {"since": second["versionId"]}).json()
+        self.assertEqual(third["changes"]["cancelled"], [row["id"]])
+        self.assertEqual([r["title"] for r in third["rows"]], ["New"])
+        self.assertNotContains(Client().get("/v1/schedules"), "Практика")
+        fields["rows-1-is_public"] = "False"
+        self.assertEqual(self.client.post(change, self.form(expected=3, **fields)).status_code, 302)
+        self.assertEqual(publish(4).status_code, 422)
+        self.assertEqual(self.client.get(url).json()["versionId"], third["versionId"])
+        rollback = reverse("admin:draft_release", args=[draft.pk, 1])
+        self.assertEqual(self.client.post(rollback, {"expected": 4, "current": third["versionId"],
+                                                     "confirm": "publish"}).status_code, 302)
+        self.assertEqual(self.client.get(url).json()["rows"], first["rows"])
+        self.assertEqual(draft.rows.get(is_public=False).title, "Closed")
+
+    def test_bad_audience_not_saved(self):
+        for fields in ({"rows-0-roles": "SC, SC"}, {"rows-0-classes": "GT4,"},
+                       {"rows-0-classes": "x" * 65}, {"rows-0-is_public": ""}):
+            self.assertContains(self.client.post(self.add, self.form(**fields)), "errorlist")
+            self.assertFalse(Draft.objects.exists())
 
     def test_closed_access_and_csrf(self):
         self.client.logout()

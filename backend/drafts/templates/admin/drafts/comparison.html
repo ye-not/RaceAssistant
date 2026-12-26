@@ -1,0 +1,12 @@
+{% for label, pairs in differences %}
+<h3>{{ label }} ({{ pairs|length }})</h3>
+{% if pairs %}
+<table><thead><tr><th>Идентификатор</th><th>Было</th><th>Стало</th></tr></thead><tbody>
+{% for old, new in pairs %}
+<tr><td>{{ old.id|default_if_none:"" }}{% if not old %}{{ new.id }}{% endif %}</td>
+<td>{% if old %}{{ old.title }} · {{ old.start }}–{{ old.end }}{% if old.next_day %} (+1 день){% endif %} · {{ old.minutes }} мин{% include "admin/drafts/attributes.html" with row=old %}{% else %}—{% endif %}</td>
+<td>{% if new %}{{ new.title }} · {{ new.start }}–{{ new.end }}{% if new.next_day %} (+1 день){% endif %} · {{ new.minutes }} мин{% include "admin/drafts/attributes.html" with row=new %}{% else %}—{% endif %}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endif %}
+{% endfor %}

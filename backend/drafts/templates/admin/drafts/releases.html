@@ -12,7 +12,7 @@
 <h2>Версия № {{ selected.number }} · {{ v.series }} · {{ v.stage }} · {{ v.day }} · {{ v.zone }}</h2>
 <table><thead><tr><th>Активность</th><th>Начало</th><th>Окончание</th><th>Минуты</th></tr></thead>
 <tbody>{% for row in v.rows %}
-<tr><td>{{ row.title }}</td><td>{{ row.start }}</td><td>{{ row.end }}{% if row.next_day %} (+1 день){% endif %}</td><td>{{ row.minutes }}</td></tr>
+<tr><td>{{ row.title }}{% include "admin/drafts/attributes.html" %}</td><td>{{ row.start }}</td><td>{{ row.end }}{% if row.next_day %} (+1 день){% endif %}</td><td>{{ row.minutes }}</td></tr>
 {% endfor %}</tbody></table>
 {% endwith %}
 <form method="get" action="{% url 'admin:draft_release' draft.pk selected.number %}">
@@ -26,18 +26,7 @@
 <h2>№ {{ base.number }} → № {{ selected.number }}</h2>
 <p>Ранее — {{ base.payload.series }} · {{ base.payload.stage }} · {{ base.payload.day }} · {{ base.payload.zone }}</p>
 {% if differences %}
-{% for label, pairs in differences %}
-<h3>{{ label }} ({{ pairs|length }})</h3>
-{% if pairs %}
-<table><thead><tr><th>Идентификатор</th><th>Было</th><th>Стало</th></tr></thead><tbody>
-{% for old, new in pairs %}
-<tr><td>{{ old.id|default_if_none:"" }}{% if not old %}{{ new.id }}{% endif %}</td>
-<td>{% if old %}{{ old.title }} · {{ old.start }}–{{ old.end }}{% if old.next_day %} (+1 день){% endif %} · {{ old.minutes }} мин{% else %}—{% endif %}</td>
-<td>{% if new %}{{ new.title }} · {{ new.start }}–{{ new.end }}{% if new.next_day %} (+1 день){% endif %} · {{ new.minutes }} мин{% else %}—{% endif %}</td></tr>
-{% endfor %}
-</tbody></table>
-{% endif %}
-{% endfor %}
+{% include "admin/drafts/comparison.html" %}
 {% else %}<p>Для архивных строк без идентификаторов сравнение недоступно.</p>{% endif %}
 {% endif %}
 {% if not selected.legacy and selected.pk != current.pk %}

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Race Assistant · Local catalog and schedules",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Draft C02 for synthetic examples. Catalog and schedule list use v1. Schedule updates use v2 with portable IDs and comparison."
   },
   "paths": {
@@ -118,6 +118,11 @@
             "required": ["id", "title", "start", "end", "minutes", "next_day"],
             "properties": {
               "id": {"type": "string", "format": "uuid", "description": "Stable session identity"},
+              "roles": {"type": "array", "default": [], "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^,]+$"}, "description": "Sorted exact official role codes. Audience, not access control."},
+              "classes": {"type": "array", "default": [], "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^,]+$"}, "description": "Sorted exact competition class codes."},
+              "kind": {"type": "string", "minLength": 1, "maxLength": 64, "default": "other", "description": "race denotes a race, other values do not."},
+              "venue": {"type": "string", "maxLength": 160, "default": ""},
+              "isPublic": {"const": true, "default": true, "description": "Private rows are never returned. Withdrawal appears as cancellation."},
               "title": {"type": "string"},
               "start": {"type": "string", "description": "Local HH:mm:ss on day"},
               "end": {"type": "string", "description": "Local HH:mm:ss on day or following day"},
