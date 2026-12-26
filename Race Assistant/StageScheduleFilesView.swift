@@ -13,13 +13,15 @@ struct StageScheduleFilesView: View {
     #if DEBUG && targetEnvironment(simulator)
     @State private var scheduleKey = ""
     @State private var preview: OfficialSchedule?
+    @State private var previewBase: Data?
     @State private var loading = false
 
     private func checkLocalServer() async {
         loading = true
         defer { loading = false }
         do {
-            let previous = try stage.officialSnapshot.map { try JSONDecoder().decode(OfficialSchedule.self, from: $0) }
+            let base = stage.officialSnapshot
+            let previous = try base.map { try JSONDecoder().decode(OfficialSchedule.self, from: $0) }
             guard let id = previous?.id ?? UUID(uuidString: scheduleKey) else {
                 message = "Укажите UUID расписания."
                 return
@@ -30,6 +32,7 @@ struct StageScheduleFilesView: View {
             if value == previous {
                 message = "Установлена последняя версия."
             } else {
+                previewBase = base
                 preview = value
             }
         } catch {
@@ -39,9 +42,15 @@ struct StageScheduleFilesView: View {
 
     private func applyPreview(_ value: OfficialSchedule) {
         do {
-            try value.apply(to: stage, context: modelContext)
+            guard previewBase == stage.officialSnapshot else {
+                preview = nil
+                message = "Расписание уже изменилось. Проверьте обновления ещё раз."
+                return
+            }
+            let summary = try value.applyWithSummary(to: stage, context: modelContext)
             preview = nil
-            message = "Версия сохранена на устройстве."
+            message = summary.isEmpty ? "Версия сохранена на устройстве."
+                : "Изменения для вас\n" + summary.joined(separator: "\n")
             PhoneWatchConnectivityManager.shared.sendPreferredStage()
             Task { await NotificationManager.shared.rescheduleNotifications(for: stage) }
         } catch {
@@ -85,7 +94,11 @@ struct StageScheduleFilesView: View {
                 if let value = preview {
                     Text("\(value.series) · \(value.stage) · \(value.day) · \(value.zone)")
                     ForEach(value.rows, id: \.id) { row in
-                        Text("\(row.start)–\(row.end) · \(row.title)")
+                        VStack(alignment: .leading) {
+                            Text("\(row.start)–\(row.end) · \(row.title)")
+                            Text(([row.venue] + row.roles + row.classes).filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                     Button("Применить версию \(value.version) к этапу «\(stage.name)»") { applyPreview(value) }
                 }

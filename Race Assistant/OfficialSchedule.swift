@@ -7,6 +7,31 @@ struct OfficialSchedule: Codable, Equatable {
         let title, start, end: String
         let next_day: Bool
         let minutes: Int
+        var roles: [String] = []
+        var classes: [String] = []
+        var kind = "other"
+        var venue = ""
+        var isPublic = true
+
+        func validateAudience() throws {
+            func clean(_ code: String) -> Bool {
+                (1...64).contains(code.unicodeScalars.count)
+                    && code == code.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            guard isPublic, clean(kind), venue.unicodeScalars.count <= 160,
+                  roles.allSatisfy(clean), classes.allSatisfy(clean),
+                  Set(roles).count == roles.count, Set(classes).count == classes.count
+            else { throw Failure.invalid }
+        }
+
+        @MainActor
+        func matches(_ event: ScheduleEvent) -> Bool {
+            let linkedRoles = event.eventRoles.compactMap { $0.role?.shortName }
+            let linkedClasses = event.eventClasses.compactMap { $0.raceClass?.shortName }
+            return event.isRace == (kind == "race")
+                && linkedRoles.count == event.eventRoles.count && linkedRoles.sorted() == roles.sorted()
+                && linkedClasses.count == event.eventClasses.count && linkedClasses.sorted() == classes.sorted()
+        }
     }
     let schemaVersion, version: Int
     let id, versionId: UUID
@@ -60,6 +85,7 @@ struct OfficialSchedule: Codable, Equatable {
         format.dateFormat = "yyyy-MM-dd HH:mm:ss"
         var starts = [UUID: Date]()
         for row in rows {
+            try row.validateAudience()
             let input = day + " " + row.start
             guard row.id != zero, starts[row.id] == nil, !row.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   (1...3000).contains(row.minutes), let start = format.date(from: input),
@@ -101,13 +127,21 @@ struct OfficialSchedule: Codable, Equatable {
             if self == old { return false }
             guard version > old.version, versionId != old.versionId else { throw Failure.stale }
         }
+        // An imported legacy schedule has no reliable session identity. Never
+        // bind by title or time, even when only one candidate seems plausible.
+        if old == nil {
+            guard target.scheduleEvents.allSatisfy({ $0.officialSessionID == nil }),
+                  target.scheduleUpdatedAt == nil || target.scheduleEvents.isEmpty
+            else { throw Failure.conflict }
+        }
+        let catalog = try Catalog(rows: rows + (old?.rows ?? []), context: context)
         var known = [UUID: ScheduleEvent]()
         for event in target.scheduleEvents {
             guard let key = event.officialSessionID else { continue }
             guard known.updateValue(event, forKey: key) == nil else { throw Failure.conflict }
         }
         for row in old?.rows ?? [] {
-            guard let event = known[row.id], event.title == row.title,
+            guard let event = known[row.id], event.title == row.title, row.matches(event),
                   event.plannedStart == previous[row.id], event.plannedDuration == row.minutes
             else { throw Failure.conflict }
         }
@@ -117,21 +151,23 @@ struct OfficialSchedule: Codable, Equatable {
                 guard let start = starts[row.id] else { throw Failure.invalid }
                 if let event = known[row.id] {
                     if previous[row.id] == nil {
-                        guard event.status == "officialCancelled", event.title == row.title,
+                        guard event.status == "officialCancelled", event.title == row.title, row.matches(event),
                               event.plannedStart == start, event.plannedDuration == row.minutes
                         else { throw Failure.conflict }
                         event.status = "scheduled"
                     }
+                    if !row.matches(event) { try catalog.assign(row, to: event, in: context) }
                     event.title = row.title
                     event.plannedStart = start
                     event.plannedDuration = row.minutes
                 } else {
                     guard !target.scheduleEvents.contains(where: {
-                        $0.officialSessionID == nil && $0.title == row.title && $0.plannedStart == start
+                        $0.officialSessionID == nil && ($0.title == row.title || $0.plannedStart == start)
                     }) else { throw Failure.conflict }
                     let event = ScheduleEvent(title: row.title, plannedStart: start, plannedDuration: row.minutes, stage: target)
                     event.officialSessionID = row.id
                     context.insert(event)
+                    try catalog.assign(row, to: event, in: context)
                 }
             }
             for (key, event) in known where starts[key] == nil && event.status == "scheduled" {
@@ -146,5 +182,101 @@ struct OfficialSchedule: Codable, Equatable {
             context.rollback()
             throw error
         }
+    }
+}
+
+// Previously saved v2 snapshots omitted all five sports fields. Reject explicit
+// null or malformed values instead of silently treating them as legacy defaults.
+extension OfficialSchedule.Row {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(id: c.decode(UUID.self, forKey: .id),
+                      title: c.decode(String.self, forKey: .title),
+                      start: c.decode(String.self, forKey: .start),
+                      end: c.decode(String.self, forKey: .end),
+                      next_day: c.decode(Bool.self, forKey: .next_day),
+                      minutes: c.decode(Int.self, forKey: .minutes))
+        if c.contains(.roles) { roles = try c.decode([String].self, forKey: .roles) }
+        if c.contains(.classes) { classes = try c.decode([String].self, forKey: .classes) }
+        if c.contains(.kind) { kind = try c.decode(String.self, forKey: .kind) }
+        if c.contains(.venue) { venue = try c.decode(String.self, forKey: .venue) }
+        if c.contains(.isPublic) { isPublic = try c.decode(Bool.self, forKey: .isPublic) }
+    }
+}
+
+extension OfficialSchedule {
+    @MainActor
+    private struct Catalog {
+        let roles: [String: Role]
+        let classes: [String: RaceClass]
+
+        init(rows: [Row], context: ModelContext) throws {
+            func unique<T>(_ keys: Set<String>, _ items: [T], by code: KeyPath<T, String>) throws -> [String: T] {
+                let grouped = Dictionary(grouping: items, by: { $0[keyPath: code] })
+                var result: [String: T] = [:]
+                for key in keys {
+                    guard let values = grouped[key], values.count == 1 else { throw Failure.conflict }
+                    result[key] = values[0]
+                }
+                return result
+            }
+            roles = try unique(Set(rows.flatMap(\.roles)), context.fetch(FetchDescriptor<Role>()), by: \.shortName)
+            classes = try unique(Set(rows.flatMap(\.classes)), context.fetch(FetchDescriptor<RaceClass>()), by: \.shortName)
+        }
+
+        func assign(_ row: Row, to event: ScheduleEvent, in context: ModelContext) throws {
+            event.isRace = row.kind == "race"
+            for link in event.eventRoles { link.scheduleEvent = nil; context.delete(link) }
+            for link in event.eventClasses { link.scheduleEvent = nil; context.delete(link) }
+            for code in row.roles {
+                guard let role = roles[code] else { throw Failure.conflict }
+                context.insert(EventRole(scheduleEvent: event, role: role))
+            }
+            for code in row.classes {
+                guard let value = classes[code] else { throw Failure.conflict }
+                context.insert(EventClass(scheduleEvent: event, raceClass: value))
+            }
+        }
+    }
+
+    /// The saved snapshot is the receipt. Replaying a publication cannot emit
+    /// another summary, and a failed save never produces a success message.
+    @MainActor
+    func applyWithSummary(to target: Stage, context: ModelContext) throws -> [String] {
+        let old = try target.officialSnapshot.map { try JSONDecoder().decode(Self.self, from: $0) }
+        let previous = try old?.validated() ?? [:]
+        let upcoming = try validated()
+        func recipients() -> Set<UUID> {
+            SchedulePresentation.changeRecipients(target.scheduleEvents.compactMap {
+                guard $0.officialSessionID != nil else { return nil }
+                return ($0, target, [.audience])
+            })
+        }
+        let before = recipients()
+        guard try apply(to: target, context: context), let old else { return [] }
+        let after = recipients()
+        let from = Dictionary(uniqueKeysWithValues: old.rows.map { ($0.id, $0) })
+        let to = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        var lines: [String] = []
+        for id in Set(from.keys).union(to.keys).sorted(by: { $0.uuidString < $1.uuidString }) {
+            let was = from[id] != nil && before.contains(id)
+            let now = to[id] != nil && after.contains(id)
+            guard was || now else { continue }
+            if let a = from[id], let b = to[id] {
+                var reasons: [String] = []
+                if previous[id] != upcoming[id] || old.zone != zone {
+                    reasons.append("\(day) \(b.start) \(zone)")
+                }
+                if a.minutes != b.minutes { reasons.append("\(b.minutes) мин") }
+                if a.venue != b.venue { reasons.append(b.venue.isEmpty ? "место не указано" : b.venue) }
+                if was != now { reasons.append(now ? "теперь для вас" : "больше не для вас") }
+                if !reasons.isEmpty { lines.append("\(b.title) · " + reasons.joined(separator: ", ")) }
+            } else if let b = to[id] {
+                lines.append("Добавлено: \(b.title) · \(b.start)")
+            } else if let a = from[id] {
+                lines.append("Отменено: \(a.title)")
+            }
+        }
+        return lines
     }
 }

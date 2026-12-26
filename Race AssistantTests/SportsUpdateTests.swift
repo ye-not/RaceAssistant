@@ -1,0 +1,134 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import Race_Assistant
+
+@MainActor
+struct SportsUpdateTests {
+    private let id = UUID()
+    private let race = OfficialSchedule.Row(id: UUID(), title: "Sprint", start: "09:00:00", end: "09:15:00",
+                                          next_day: false, minutes: 15, roles: ["SC"], classes: ["GT4"], kind: "race", venue: "Pit")
+
+    private func edition(_ n: Int, _ rows: [OfficialSchedule.Row]) -> OfficialSchedule {
+        OfficialSchedule(schemaVersion: 2, version: n, id: id, versionId: UUID(),
+                         series: "Series", stage: "Round", day: "2027-01-03", zone: "UTC", rows: rows)
+    }
+
+    private func fixture() throws -> (ModelContainer, Stage, Role, RaceClass) {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let store = try ModelContainer(for: Stage.self, configurations: config)
+        let series = Championship(name: "Series")
+        series.isFollowed = true
+        let season = Season(year: 2027, championship: series)
+        let stage = Stage(name: "Round", startDate: .now, endDate: .now, season: season)
+        let role = Role(name: "Safety Car", shortName: "SC")
+        let gt = RaceClass(name: "GT4", shortName: "GT4")
+        let context = store.mainContext
+        context.insert(series)
+        context.insert(season)
+        context.insert(stage)
+        context.insert(role)
+        context.insert(gt)
+        try context.save()
+        return (store, stage, role, gt)
+    }
+
+    @Test func overlappingSubscriptionsAndReplay() throws {
+        let (store, stage, role, gt) = try fixture()
+        let context = store.mainContext
+        let first = edition(1, [race])
+        let initial = try first.applyWithSummary(to: stage, context: context)
+        #expect(initial.isEmpty)
+        let event = try #require(stage.scheduleEvents.first)
+        #expect(event.isRace && event.eventRoles.first?.role === role && event.eventClasses.first?.raceClass === gt)
+        var changed = race
+        changed.venue = "Grid"
+        let second = edition(2, [changed])
+        let follow = try second.applyWithSummary(to: stage, context: context)
+        #expect(follow.count == 1)
+        stage.participation = .spectator
+        try context.save()
+        let third = edition(3, [race])
+        let overlap = try third.applyWithSummary(to: stage, context: context)
+        #expect(overlap.count == 1)
+        let replay = try third.applyWithSummary(to: stage, context: context)
+        #expect(replay.isEmpty)
+        let typo = OfficialSchedule.Row(id: race.id, title: "Sprint!", start: race.start, end: race.end,
+                                       next_day: false, minutes: 15, roles: ["SC"], classes: ["GT4"], kind: "race", venue: "Pit")
+        let silent = try edition(4, [typo]).applyWithSummary(to: stage, context: context)
+        #expect(silent.isEmpty)
+    }
+
+    @Test func beforeAndAfterAudience() throws {
+        let (store, stage, role, gt) = try fixture()
+        let context = store.mainContext
+        var assigned = race
+        assigned.kind = "practice"
+        var unassigned = assigned
+        unassigned.roles = []
+        unassigned.classes = []
+        try edition(1, [assigned]).apply(to: stage, context: context)
+        for n in 0..<4 {
+            stage.participation = n < 2 ? .official : .athlete
+            stage.myRole = n == 1 ? role : nil
+            stage.participationClasses = n == 3 ? [gt] : []
+            try context.save()
+            let loss = try edition(2 + 2*n, [unassigned]).applyWithSummary(to: stage, context: context)
+            #expect(loss.count == 1)
+            let gain = try edition(3 + 2*n, [assigned]).applyWithSummary(to: stage, context: context)
+            #expect(gain.count == 1)
+        }
+        let replacement = OfficialSchedule.Row(id: UUID(), title: "New", start: race.start, end: race.end,
+                                              next_day: false, minutes: 15, classes: ["GT4"])
+        let changes = try edition(10, [replacement]).applyWithSummary(to: stage, context: context)
+        #expect(changes.count == 2)
+    }
+
+    @Test func rejectUnsafeMappings() throws {
+        let (store, stage, _, _) = try fixture()
+        let context = store.mainContext
+        var item = race
+        item.isPublic = false
+        #expect(throws: Error.self) { try edition(1, [item]).validated() }
+        item = race
+        item.roles = ["UNKNOWN"]
+        #expect(throws: Error.self) { try edition(1, [item]).apply(to: stage, context: context) }
+        context.insert(Role(name: "Another", shortName: "SC"))
+        try context.save()
+        #expect(throws: Error.self) { try edition(1, [race]).apply(to: stage, context: context) }
+        #expect(stage.scheduleEvents.isEmpty && stage.officialSnapshot == nil)
+    }
+
+    @Test func legacyAndEditedRowsAreNotOverwritten() throws {
+        let (store, stage, _, _) = try fixture()
+        let context = store.mainContext
+        let personal = ScheduleEvent(title: race.title, plannedStart: .now, plannedDuration: 5, stage: stage)
+        context.insert(personal)
+        try context.save()
+        #expect(throws: Error.self) { try edition(1, [race]).apply(to: stage, context: context) }
+        #expect(personal.officialSessionID == nil)
+        personal.title = "Private"
+        try context.save()
+        try edition(1, [race]).apply(to: stage, context: context)
+        let event = try #require(stage.scheduleEvents.first { $0.officialSessionID != nil })
+        event.isRace = false
+        try context.save()
+        #expect(throws: Error.self) { try edition(2, [race]).applyWithSummary(to: stage, context: context) }
+        #expect(!event.isRace && personal.title == "Private")
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RA_LOCAL_SPORT_ID"] != nil))
+    func localPublication() async throws {
+        let (store, stage, role, gt) = try fixture()
+        let key = try #require(UUID(uuidString: ProcessInfo.processInfo.environment["RA_LOCAL_SPORT_ID"] ?? ""))
+        let endpoint = URL(string: "http://127.0.0.1:58405")!
+        let value = try await OfficialSchedule.fetch(from: endpoint, id: key)
+        let row = try #require(value.rows.first { $0.kind == "race" && $0.venue == "Pit" })
+        try value.apply(to: stage, context: store.mainContext)
+        let event = try #require(stage.scheduleEvents.first { $0.officialSessionID == row.id })
+        #expect(event.isRace && event.eventRoles.first?.role === role && event.eventClasses.first?.raceClass === gt)
+        let next = try await OfficialSchedule.fetch(from: endpoint, id: key, previous: value)
+        let replay = try next.applyWithSummary(to: stage, context: store.mainContext)
+        #expect(replay.isEmpty)
+    }
+}
