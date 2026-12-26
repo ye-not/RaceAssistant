@@ -25,7 +25,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private var scheduleContentSignature = ""
     private var workButtonsSignature = ""
 
-    private var context: ModelContext { AppModelContainer.shared.mainContext }
+    private var context: ModelContext!
     private var workingStage: Stage? {
         let stages = (try? context.fetch(FetchDescriptor<Stage>())) ?? []
         let now = Date()
@@ -58,6 +58,12 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     func templateApplicationScene(_ scene: CPTemplateApplicationScene,
                                   didConnect interfaceController: CPInterfaceController) {
+        guard let store = try? AppModelContainer.shared.get() else {
+            let unavailable = CPListTemplate(title: "Данные недоступны", sections: [])
+            interfaceController.setRootTemplate(unavailable, animated: false, completion: nil)
+            return
+        }
+        context = store.mainContext
         self.interfaceController = interfaceController
         CarPlayDiagnostics.shared.connected = true
         let template = CPListTemplate(title: seriesTitle(workingStage), sections: [])

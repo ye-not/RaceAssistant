@@ -41,39 +41,44 @@ struct Race_AssistantApp: App {
     }()
     #endif
 
-    var sharedModelContainer: ModelContainer {
+    var sharedModelContainer: ModelContainer? {
         #if DEBUG && targetEnvironment(simulator)
         if let fixture = Self.upcomingFixture { return fixture }
         #endif
-        return AppModelContainer.shared
+        return try? AppModelContainer.shared.get()
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .task {
-                    #if DEBUG && targetEnvironment(simulator)
-                    guard Self.upcomingFixture == nil else { return }
-                    #endif
-                    let context = sharedModelContainer.mainContext
+            if let sharedModelContainer {
+                ContentView()
+                    .task {
+                        #if DEBUG && targetEnvironment(simulator)
+                        guard Self.upcomingFixture == nil else { return }
+                        #endif
+                        let context = sharedModelContainer.mainContext
 
-                    DefaultReferenceData.seedIfNeeded(
-                        modelContext: context
-                    )
+                        DefaultReferenceData.seedIfNeeded(
+                            modelContext: context
+                        )
 
-                    SeedDataImporter.importIfNeeded(
-                        modelContext: context
-                    )
-                    SeedDataImporter.repairBundledStageLinks(modelContext: context)
-                    SeedDataImporter.fillEmptyBundledSchedules(modelContext: context)
-                    ChampionshipClassSetup.configure(context)
-                    CircuitConfigurationSetup.seedMRW(context)
-                    CircuitCatalogSetup.apply(context)
-                    StageClassSetup.configure(context)
-                    _ = await StewardReminderManager.synchronize(context)
-                    PhoneWatchConnectivityManager.shared.sendPreferredStage()
-                }
+                        SeedDataImporter.importIfNeeded(
+                            modelContext: context
+                        )
+                        SeedDataImporter.repairBundledStageLinks(modelContext: context)
+                        SeedDataImporter.fillEmptyBundledSchedules(modelContext: context)
+                        ChampionshipClassSetup.configure(context)
+                        CircuitConfigurationSetup.seedMRW(context)
+                        CircuitCatalogSetup.apply(context)
+                        StageClassSetup.configure(context)
+                        _ = await StewardReminderManager.synchronize(context)
+                        PhoneWatchConnectivityManager.shared.sendPreferredStage()
+                    }
+                    .modelContainer(sharedModelContainer)
+            } else {
+                ContentUnavailableView("Не удалось открыть данные", systemImage: "externaldrive.badge.exclamationmark",
+                    description: Text("Не удаляйте приложение. Проверьте свободное место и перезапустите приложение."))
+            }
         }
-        .modelContainer(sharedModelContainer)
     }
 }
