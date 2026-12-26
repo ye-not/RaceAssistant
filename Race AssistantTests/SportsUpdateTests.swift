@@ -84,6 +84,22 @@ struct SportsUpdateTests {
         #expect(changes.count == 2)
     }
 
+    @Test func rejectSameScheduleOnAnotherStage() throws {
+        let (store, stage, _, _) = try fixture()
+        let context = store.mainContext
+        let other = Stage(name: "Other", startDate: .now, endDate: .now)
+        context.insert(other)
+        try context.save()
+        try edition(1, [race]).apply(to: stage, context: context)
+        let duplicate = edition(2, [race])
+        #expect(throws: OfficialSchedule.Failure.conflict) {
+            try duplicate.applyWithSummary(to: other, context: context)
+        }
+        #expect(other.scheduleEvents.isEmpty && other.officialSnapshot == nil)
+        #expect(stage.scheduleEvents.count == 1 && !context.hasChanges)
+        try duplicate.apply(to: stage, context: context)
+    }
+
     @Test func rejectUnsafeMappings() throws {
         let (store, stage, _, _) = try fixture()
         let context = store.mainContext
