@@ -122,6 +122,14 @@ struct OfficialSchedule: Codable, Equatable {
         let starts = try validated()
         let old = try target.officialSnapshot.map { try JSONDecoder().decode(Self.self, from: $0) }
         let previous = try old?.validated() ?? [:]
+        // A schedule can only be bound to one stage. Fail closed if an
+        // existing binding cannot be read, rather than duplicating sessions.
+        let bound = FetchDescriptor<Stage>(predicate: #Predicate { $0.officialSnapshot != nil })
+        for other in try context.fetch(bound) where other !== target {
+            guard let data = other.officialSnapshot,
+                  try JSONDecoder().decode(Self.self, from: data).id != id
+            else { throw Failure.conflict }
+        }
         if let old {
             guard old.id == id else { throw Failure.conflict }
             if self == old { return false }
