@@ -112,3 +112,54 @@ extension UpcomingStagesUITests {
         XCTAssertTrue(row.exists)
     }
 }
+
+extension UpcomingStagesUITests {
+    func testJanuaryContent() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["RA_BUILD23_COPY"] == "1",
+                          "Run on the dedicated 2027 content simulator before the event")
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Race Assistant"].waitForExistence(timeout: 20))
+        let all = app.buttons["Все предстоящие этапы"]
+        XCTAssertTrue(reveal(all, in: app))
+        all.tap()
+        let stage = "Michelin 24H KYALAMI 2027"
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", stage)).firstMatch
+        XCTAssertTrue(reveal(row, in: app))
+        row.tap()
+        XCTAssertTrue(app.navigationBars[stage].waitForExistence(timeout: 8))
+        let practice = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Free Practice")).firstMatch
+        XCTAssertTrue(reveal(practice, in: app))
+    }
+}
+
+extension UpcomingStagesUITests {
+    func testContentCatalogSearch() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["RA_BUILD23_COPY"] == "1",
+                          "Run on the dedicated 2027 content simulator")
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        for (link, title, query, result) in [
+            ("Все серии · поиск", "Гоночные серии", "Formula E", "ABB FIA Formula E World Championship"),
+            ("Все автодромы", "Автодромы", "Kyalami", "Kyalami Grand Prix Circuit")
+        ] {
+            app.launch()
+            XCTAssertTrue(app.navigationBars["Race Assistant"].waitForExistence(timeout: 20))
+            let button = app.buttons[link]
+            for _ in 0..<12 {
+                if button.exists && button.isHittable { break }
+                app.swipeUp()
+            }
+            button.tap()
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 8))
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            search.tap()
+            search.typeText(query)
+            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", result)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+}

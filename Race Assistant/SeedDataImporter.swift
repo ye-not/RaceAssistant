@@ -36,10 +36,11 @@ enum SeedDataImporter {
         }
 
         do {
-            try importSeed(
-                seed,
-                modelContext: modelContext
-            )
+            if importedVersion == 4 && seed.schemaVersion == 5 {
+                try append2027(seed, context: modelContext)
+            } else {
+                try importSeed(seed, modelContext: modelContext)
+            }
 
             try modelContext.save()
 
@@ -57,6 +58,93 @@ enum SeedDataImporter {
             print(
                 "❌ Ошибка импорта Seed: \(error)"
             )
+        }
+    }
+
+    private static let v4Circuits = Set([
+        "ADM Raceway",
+        "Igora Drive",
+        "KazanRing Canyon",
+        "Moscow Raceway",
+        "Smolensk Ring",
+        "Sochi Autodrom",
+        "Крепость Грозная",
+        "NRing Circuit",
+        "Autodromo Internazionale Enzo e Dino Ferrari",
+        "Circuit de Spa-Francorchamps",
+        "Circuit de la Sarthe",
+        "Autódromo José Carlos Pace",
+        "Circuit of the Americas",
+        "Fuji Speedway",
+        "Circuit de Barcelona-Catalunya",
+        "Autodromo Nazionale Monza",
+        "Albert Park Grand Prix Circuit",
+        "Shanghai International Circuit",
+        "Suzuka International Racing Course",
+        "Miami International Autodrome",
+        "Circuit Gilles-Villeneuve",
+        "Circuit de Monaco",
+        "Red Bull Ring",
+        "Silverstone Circuit",
+        "Hungaroring",
+        "Circuit Zandvoort",
+        "Madring",
+        "Baku City Circuit",
+        "Sepang International Circuit",
+        "Marina Bay Street Circuit",
+        "Autódromo Hermanos Rodríguez",
+        "Las Vegas Strip Circuit",
+        "Lusail International Circuit",
+        "Yas Marina Circuit",
+    ].map(normalized))
+
+    // Build 23 already imported the 2026 seasons. Never replay those files
+    // against local edits, deleted events or a newer official snapshot.
+    @MainActor
+    private static func append2027(_ seed: RaceAssistantSeed, context: ModelContext) throws {
+        let conflict = ExternalScheduleError.invalidSchedule("Конфликт данных сезона 2027. Обновление отменено.")
+        let circuits = try context.fetch(FetchDescriptor<Circuit>())
+        let byName = Dictionary(grouping: circuits) { normalized($0.name) }
+        // The v4 circuit inventory is pinned independently of stage usage.
+        let additions = seed.referenceData.circuits.filter { !v4Circuits.contains(normalized($0.name)) }
+        guard additions.count == 81 else { throw conflict }
+        for entry in additions {
+            if let local = byName[normalized(entry.name)]?.first {
+                guard normalized(local.city) == normalized(entry.city),
+                      normalized(local.country) == normalized(entry.country) else { throw conflict }
+            }
+        }
+        try importCircuits(additions.filter { byName[normalized($0.name)] == nil }, modelContext: context)
+        let existing = try context.fetch(FetchDescriptor<Championship>())
+        for series in seed.series {
+            let incoming = series.seasons.filter { $0.declaredEndYear == 2027 }
+            guard !incoming.isEmpty else { continue }
+            let matches = existing.filter { normalized($0.name) == normalized(series.name) }
+            guard matches.count <= 1 else { throw conflict }
+            let legacy = series.seasons.contains { $0.declaredEndYear == 2026 }
+            if legacy && matches.isEmpty { continue } // deleted series
+            let championship: Championship
+            if let stored = matches.first {
+                guard legacy else { throw conflict }
+                championship = stored
+            } else {
+                championship = Championship(name: series.name, organizer: series.organizer)
+                context.insert(championship)
+            }
+            for item in incoming {
+                guard !championship.seasons.contains(where: {
+                    normalized($0.displayName) == normalized(item.resolvedName) || $0.year == item.resolvedLegacyYear
+                }) else { throw conflict }
+                let season = try findOrCreateSeason(item: item, championship: championship, modelContext: context)
+                for entry in item.stages {
+                    let key = normalized(entry.circuitName)
+                    guard key.isEmpty || (byName[key]?.count ?? 0) <= 1 else { throw conflict }
+                    try insertStage(item: entry, season: season, modelContext: context)
+                }
+            }
+        }
+        for schedule in seed.scheduleImports where ["2027", "2026/27"].contains(schedule.seasonName ?? "") {
+            try importSchedule(schedule, modelContext: context)
         }
     }
 
@@ -358,13 +446,9 @@ enum SeedDataImporter {
                     }
                 ) {
 
-                existingCircuit.shortName =
-                    item.shortName
-
-                existingCircuit.city =
-                    item.city
-
-                existingCircuit.country = item.country
+                if existingCircuit.shortName.isEmpty { existingCircuit.shortName = item.shortName }
+                if existingCircuit.city.isEmpty { existingCircuit.city = item.city }
+                if existingCircuit.country.isEmpty { existingCircuit.country = item.country }
                 if existingCircuit.lengthMeters == nil, let meters = item.lengthMeters, meters > 0 {
                     existingCircuit.lengthMeters = Double(meters)
                 }
@@ -1047,7 +1131,7 @@ enum SeedDataImporter {
         name: String,
         modelContext: ModelContext
     ) throws -> Circuit? {
-
+        guard !normalized(name).isEmpty else { return nil }
         let circuits =
             try modelContext.fetch(
                 FetchDescriptor<Circuit>()
@@ -1162,7 +1246,7 @@ enum SeedDataImporter {
 
     // MARK: - Normalization
 
-    private static func normalized(
+    nonisolated private static func normalized(
         _ value: String
     ) -> String {
 

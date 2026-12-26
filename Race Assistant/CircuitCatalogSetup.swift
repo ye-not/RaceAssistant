@@ -27,17 +27,18 @@ enum CircuitCatalogSetup {
         let website: String
         let logoAsset: String?
     }
-    static func apply(_ context: ModelContext) {
+    static func apply(_ context: ModelContext, defaults: UserDefaults = .standard) {
         let key = "raceassistant.circuitCatalog.version"
         guard let url = Bundle.main.url(forResource: "CircuitCatalog", withExtension: "json"),
               let bytes = try? Data(contentsOf: url), let catalog = try? JSONDecoder().decode(Catalog.self, from: bytes),
-              UserDefaults.standard.integer(forKey: key) < catalog.version else { return }
+              defaults.integer(forKey: key) < catalog.version else { return }
         do {
+            let upgrading = defaults.integer(forKey: key) == 15
             let circuits = try context.fetch(FetchDescriptor<Circuit>())
             for entry in catalog.circuits {
                 guard let circuit = circuits.first(where: { $0.name.caseInsensitiveCompare(entry.name) == .orderedSame }) else { continue }
                 // Only update the shipped baseline; preserve user-entered length and other fields.
-                if circuit.lengthMeters == nil || circuit.lengthMeters == entry.previousLengthMeters { circuit.lengthMeters = entry.lengthMeters }
+                if circuit.lengthMeters == nil || (!upgrading && circuit.lengthMeters == entry.previousLengthMeters) { circuit.lengthMeters = entry.lengthMeters }
                 if circuit.website.isEmpty { circuit.website = entry.website }
                 if circuit.circuitDescription.isEmpty { circuit.circuitDescription = entry.description }
                 if circuit.sourceURL.isEmpty { circuit.sourceURL = entry.sourceURL }
@@ -53,7 +54,7 @@ enum CircuitCatalogSetup {
                 if series.website.isEmpty { series.website = entry.website }
             }
             try context.save()
-            UserDefaults.standard.set(catalog.version, forKey: key)
+            defaults.set(catalog.version, forKey: key)
         } catch { context.rollback(); print("Справочник автодромов: \(error)") }
     }
 }

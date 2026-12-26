@@ -36,7 +36,7 @@ struct ReferenceDataImportTests {
         for pass in 1...3 {
             let store = try container(at: url)
             let context = store.mainContext
-            #expect(defaults.integer(forKey: key) == (pass == 1 ? 0 : 4))
+            #expect(defaults.integer(forKey: key) == (pass == 1 ? 0 : 5))
             DefaultReferenceData.seedIfNeeded(modelContext: context)
             SeedDataImporter.importIfNeeded(modelContext: context, defaults: defaults)
             SeedDataImporter.repairBundledStageLinks(modelContext: context)
@@ -59,12 +59,18 @@ struct ReferenceDataImportTests {
             let rec = stages.filter { $0.season?.championship?.name == "REC" && $0.name == "4h" }
                 .sorted { $0.startDate < $1.startDate }
             print("Seed pass \(pass): circuits \(tracks.count), aliases \(aliases), stages \(stages.count), REC \(rec.count)")
-            #expect(tracks.count == 35)
+            #expect(tracks.count == 116)
             #expect(aliases.isEmpty)
             #expect(tracks.filter { ["KazanRing Canyon", "NRing Circuit"].contains($0.name) }.count == 2)
             #expect(tracks.first { $0.name == "Synthetic" }?.configurations.first?.configurationID == configurationID)
-            #expect(stages.count == 58)
-            #expect(currentLinks.count == stages.count)
+            #expect(stages.count == 313)
+            #expect(stages.filter { $0.season?.displayName == "2026" }.count == 58)
+            #expect(try context.fetchCount(FetchDescriptor<Championship>()) == 32)
+            let additions = stages.filter { $0.season?.declaredEndYear == 2027 }
+            #expect(additions.count == 255)
+            #expect(additions.flatMap(\.scheduleEvents).count == 40)
+            #expect(additions.filter { !$0.scheduleEvents.isEmpty }.count == 6)
+            #expect(currentLinks.count == stages.count - 9)
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.dateFormat = "yyyy-MM-dd"
@@ -77,7 +83,7 @@ struct ReferenceDataImportTests {
                 #expect(circuits == ids)
                 #expect(links == currentLinks)
             }
-            #expect(defaults.integer(forKey: key) == 4)
+            #expect(defaults.integer(forKey: key) == 5)
             #expect(UserDefaults.standard.integer(forKey: key) == original)
         }
     }
@@ -488,5 +494,119 @@ extension ReferenceDataImportTests {
         #expect(stage.scheduleEvents.count == 1)
         #expect(stage.scheduleEvents.first === event)
         #expect(!context.hasChanges)
+    }
+}
+
+extension ReferenceDataImportTests {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RA_BUILD23_COPY"] == "1"))
+    func upgradeIsAdditiveOnBuild23Copy() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        try FileManager.default.copyItem(at: URL.documentsDirectory.appendingPathComponent("Build23Copy"), to: directory)
+        let store = try container(at: directory.appendingPathComponent("default.store"))
+        let context = store.mainContext
+        let old = try context.fetch(FetchDescriptor<Stage>())
+        #expect(old.count == 58)
+        let stage = try #require(old.first { !$0.scheduleEvents.isEmpty && $0.circuit != nil })
+        let circuit = try #require(stage.circuit)
+        let series = try #require(stage.season?.championship)
+        let role = try #require(context.fetch(FetchDescriptor<Role>()).first)
+        let event = try #require(stage.scheduleEvents.first)
+        let originalTracks = try context.fetchCount(FetchDescriptor<Circuit>())
+        let edited = stage.startDate.addingTimeInterval(3600)
+        stage.startDate = edited
+        stage.myRole = role
+        series.isFollowed = true
+        circuit.city = "Edited"
+        circuit.shortName = "Local"
+        circuit.lengthMeters = 1234
+        event.actualDuration = 17
+        let sc = SafetyCarPeriod(lapCount: 6, scheduleEvent: event)
+        context.insert(sc)
+        let incident = StewardIncident(title: "Trial", occurredAt: edited)
+        incident.stage = stage
+        context.insert(incident)
+        let personal = ScheduleEvent(title: "Local", plannedStart: edited, plannedDuration: 5, stage: stage)
+        context.insert(personal)
+        let snapshot = try JSONEncoder().encode(sample(1, []))
+        stage.officialSnapshot = snapshot
+        try context.save()
+        let oldIDs = Set(old.flatMap(\.scheduleEvents).map(\.notificationID))
+        defaults.set(4, forKey: "RaceAssistantSeedImportVersion")
+        defaults.set(15, forKey: "raceassistant.circuitCatalog.version")
+        var newIDs = Set<UUID>()
+        for pass in 1...2 {
+            SeedDataImporter.importIfNeeded(modelContext: context, defaults: defaults)
+            CircuitCatalogSetup.apply(context, defaults: defaults)
+            let stages = try context.fetch(FetchDescriptor<Stage>())
+            let additions = stages.filter { $0.season?.declaredEndYear == 2027 }
+            #expect(stages.count == 313 && additions.count == 255)
+            #expect(try context.fetchCount(FetchDescriptor<Circuit>()) == originalTracks + 81)
+            #expect(Set(old.flatMap(\.scheduleEvents).map(\.notificationID)) == oldIDs)
+            let ids = Set(additions.flatMap(\.scheduleEvents).map(\.notificationID))
+            #expect(ids.count == 40)
+            if pass == 1 { newIDs = ids } else { #expect(ids == newIDs) }
+            #expect(stage.startDate == edited && stage.myRole === role && series.isFollowed)
+            #expect(circuit.shortName == "Local" && circuit.city == "Edited" && circuit.lengthMeters == 1234)
+            #expect(event.actualDuration == 17 && sc.scheduleEvent === event && sc.lapCount == 6)
+            #expect(incident.stage === stage && stage.officialSnapshot == snapshot && personal.stage === stage)
+        }
+    }
+
+    @Test func conflictingVenueStopsBeforeWritingAndEmptyNameNeverBinds() throws {
+        let store = try container()
+        let context = store.mainContext
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(4, forKey: "RaceAssistantSeedImportVersion")
+        let collision = Circuit(name: "Kyalami Grand Prix Circuit")
+        collision.city = "Different"
+        context.insert(collision)
+        context.insert(Circuit(name: ""))
+        try context.save()
+        SeedDataImporter.importIfNeeded(modelContext: context, defaults: defaults)
+        #expect(defaults.integer(forKey: "RaceAssistantSeedImportVersion") == 4)
+        #expect(try context.fetchCount(FetchDescriptor<Circuit>()) == 2)
+        #expect(try context.fetchCount(FetchDescriptor<Stage>()) == 0)
+        collision.name = "My venue"
+        try context.save()
+        SeedDataImporter.importIfNeeded(modelContext: context, defaults: defaults)
+        #expect(defaults.integer(forKey: "RaceAssistantSeedImportVersion") == 5)
+        let stages = try context.fetch(FetchDescriptor<Stage>())
+        #expect(!stages.isEmpty && !stages.contains { $0.circuit?.name == "" })
+    }
+
+    @Test func januaryOfflineCalendarAndSchedules() throws {
+        let store = try container()
+        let context = store.mainContext
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        SeedDataImporter.importIfNeeded(modelContext: context, defaults: defaults)
+        CircuitCatalogSetup.apply(context, defaults: defaults)
+        let stages = try context.fetch(FetchDescriptor<Stage>())
+        let tracks = try context.fetch(FetchDescriptor<Circuit>())
+        #expect(tracks.count == 115)
+        #expect(tracks.filter { $0.lengthMeters == nil }.count == 21)
+        let calendar = Calendar.current
+        let january = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 1)))
+        let upcoming = SchedulePresentation.upcoming(stages, now: january)
+        let month = upcoming.filter { calendar.isDate($0.startDate, equalTo: january, toGranularity: .month) }
+        #expect(month.count == 16)
+        #expect(month.flatMap(\.scheduleEvents).count == 32)
+        let kya = try #require(month.first { $0.name.contains("KYALAMI") })
+        #expect(UpcomingStagesView.overlaps(kya, week: kya.startDate))
+        #expect(SchedulePresentation.events(kya).count == 14)
+        let day = try #require(kya.scheduleEvents.first { $0.plannedDuration == 1440 })
+        #expect(day.plannedStart == ISO8601DateFormatter().date(from: "2027-01-09T11:00:00Z"))
+        #expect(SchedulePresentation.end(day) == ISO8601DateFormatter().date(from: "2027-01-10T11:00:00Z"))
+        #expect(month.filter { $0.name.contains("Jerez") }.map { $0.scheduleEvents.count }.sorted() == [6, 8])
+        #expect(month.filter { $0.name.contains("Daytona") || $0.name.contains("Rolex") }.allSatisfy { $0.scheduleEvents.isEmpty })
     }
 }

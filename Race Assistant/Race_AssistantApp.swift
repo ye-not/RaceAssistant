@@ -58,19 +58,19 @@ struct Race_AssistantApp: App {
                         #endif
                         let context = sharedModelContainer.mainContext
 
-                        DefaultReferenceData.seedIfNeeded(
-                            modelContext: context
-                        )
+                        if UserDefaults.standard.integer(forKey: "RaceAssistantSeedImportVersion") == 0 {
+                            DefaultReferenceData.seedIfNeeded(modelContext: context)
+                        }
 
                         SeedDataImporter.importIfNeeded(
                             modelContext: context
                         )
-                        SeedDataImporter.repairBundledStageLinks(modelContext: context)
-                        SeedDataImporter.fillEmptyBundledSchedules(modelContext: context)
-                        ChampionshipClassSetup.configure(context)
-                        CircuitConfigurationSetup.seedMRW(context)
-                        CircuitCatalogSetup.apply(context)
-                        StageClassSetup.configure(context)
+                        if UserDefaults.standard.integer(forKey: "RaceAssistantSeedImportVersion") >= 5 {
+                            ChampionshipClassSetup.configure(context)
+                            CircuitConfigurationSetup.seedMRW(context)
+                            CircuitCatalogSetup.apply(context)
+                            StageClassSetup.configure(context)
+                        }
                         _ = await StewardReminderManager.synchronize(context)
                         PhoneWatchConnectivityManager.shared.sendPreferredStage()
                     }
