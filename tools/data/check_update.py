@@ -29,6 +29,21 @@ def instant(day, clock, zone):
     return candidates.pop()
 
 
+def sport(row):
+    check(row.get("isPublic", True) is True, "nonpublic activity")
+    codes = []
+    for field in ("roles", "classes"):
+        values = row.get(field, [])
+        check(type(values) is list and all(type(v) is str and v == v.strip()
+              and 1 <= len(v) <= 64 for v in values), f"invalid {field}")
+        check(values == sorted(set(values)), f"duplicate or unordered {field}")
+        codes.append(tuple(values))
+    kind, venue = row.get("kind", "other"), row.get("venue", "")
+    check(type(kind) is str and kind == kind.strip() and 1 <= len(kind) <= 64, "invalid kind")
+    check(type(venue) is str and venue == venue.strip() and len(venue) <= 160, "invalid venue")
+    return kind, venue, *codes
+
+
 def snapshot(doc):
     check(type(doc["schemaVersion"]) is int and doc["schemaVersion"] == 2, "wrong schema")
     check(type(doc["version"]) is int and doc["version"] > 0, "invalid version")
@@ -47,7 +62,7 @@ def snapshot(doc):
         start = instant(day, row["start"], zone)
         end = instant(day + timedelta(days=row["next_day"]), row["end"], zone)
         check((end - start).total_seconds() == 60 * row["minutes"], "duration mismatch")
-        indexed[key] = (doc["day"], doc["zone"], row["title"], start, end)
+        indexed[key] = (doc["day"], doc["zone"], row["title"], start, end, sport(row))
     return uid(doc["id"]), uid(doc["versionId"]), indexed
 
 

@@ -28,6 +28,24 @@ class UpdateTests(unittest.TestCase):
                       changes=dict(added=[], changed=[], cancelled=[]))
         self.assertEqual(sum(validate_update(replay, old).values()), 0)
 
+    def test_sport_changes_and_legacy_defaults(self):
+        old = sample(session(1))
+        row = dict(session(1), roles=[], classes=[], kind="other", venue="", isPublic=True)
+        same = dict(sample(row), changed=False, changes=dict(added=[], changed=[], cancelled=[]))
+        self.assertEqual(validate_update(same, old)["changed"], 0)
+        for edit in (dict(roles=["SC"]), dict(classes=["K"]), dict(kind="race"), dict(venue="Pit")):
+            new = dict(sample(dict(row, **edit)), version=2, versionId=key(102),
+                       changes=dict(added=[], changed=[key(1)], cancelled=[]))
+            self.assertEqual(validate_update(new, old)["changed"], 1)
+            with self.assertRaises(ValueError):
+                validate_update(dict(same, rows=new["rows"]), old)
+
+    def test_reject_private_or_invalid_audience(self):
+        for edit in (dict(isPublic=False), dict(isPublic=1), dict(classes=["K", "K"]),
+                     dict(roles="SC"), dict(kind=" "), dict(venue=None)):
+            with self.assertRaises(ValueError):
+                validate_update(sample(dict(session(1), **edit)))
+
     def test_endurance_midnight_and_dst(self):
         row = session(1, "23:00:00", "04:00:00", 240, True)
         self.assertEqual(validate_update(sample(row))["added"], 1)
