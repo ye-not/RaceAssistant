@@ -40,6 +40,40 @@ struct WatchInbox: Codable {
     }
 }
 
+// A tap may follow an automatic foreground request immediately. Throttle only
+// automatic requests and ignore completions belonging to a superseded request.
+struct WatchRefresh {
+    private(set) var pending: UUID?
+    private(set) var message = ""
+    private var lastRequest = Date.distantPast
+
+    mutating func begin(manual: Bool, reachable: Bool, now: Date) -> UUID? {
+        guard reachable else {
+            pending = nil
+            lastRequest = .distantPast
+            message = "Нет связи с iPhone"
+            return nil
+        }
+        guard manual || (pending == nil && now.timeIntervalSince(lastRequest) > 5) else { return nil }
+        lastRequest = now
+        let request = UUID()
+        pending = request
+        message = "Обновление…"
+        return request
+    }
+
+    mutating func finish(_ request: UUID, message: String) {
+        guard pending == request else { return }
+        pending = nil
+        self.message = message
+    }
+
+    mutating func received(available: Bool) {
+        pending = nil
+        message = available ? "Расписание получено" : "Нет выбранного этапа с расписанием"
+    }
+}
+
 @MainActor
 final class WatchConnectivityManager: NSObject, ObservableObject {
     static let shared = WatchConnectivityManager()
@@ -51,7 +85,11 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     private var appliedData: Data?
     private var pending: (schedule: WatchScheduleData, data: Data, token: String?)?
     private var applyingNotifications = false
-    private var lastRequest = Date.distantPast
+    @Published private(set) var refresh = WatchRefresh()
+    var snapshotDate: Date? {
+        guard let stamp = inbox?.sentAt, stamp > 0 else { return nil }
+        return Date(timeIntervalSince1970: stamp)
+    }
 
     private override init() {
         super.init()
@@ -64,22 +102,37 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
         session.activate()
     }
 
-    func refreshStatus() {
+    func refreshStatus(manual: Bool = false) {
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
         activationState = session.activationState
-        isReachable = session.isReachable
-        guard activationState == .activated else { return }
-        receive(session.receivedApplicationContext)
-        if isReachable, Date().timeIntervalSince(lastRequest) > 5 {
-            lastRequest = Date()
-            session.sendMessage(["requestSchedule": true], replyHandler: nil) { error in
-                print("Запрос расписания: \(error)")
+        isReachable = activationState == .activated && session.isReachable
+        if activationState == .activated { receive(session.receivedApplicationContext) }
+        guard let request = refresh.begin(manual: manual, reachable: isReachable, now: .now) else { return }
+        let failed: (Error) -> Void = { _ in
+            Task { @MainActor in
+                self.refresh.finish(request, message: "Ошибка связи. Повторите запрос")
             }
+        }
+        if manual {
+            session.sendMessage(["requestSchedule": true], replyHandler: { payload in
+                Task { @MainActor in
+                    guard self.refresh.pending == request else { return }
+                    self.receive(payload, request: request)
+                    self.refresh.finish(request, message: "Не удалось получить расписание")
+                }
+            }, errorHandler: failed)
+        } else {
+            // Keep the no-reply path for older iPhone builds.
+            session.sendMessage(["requestSchedule": true], replyHandler: nil, errorHandler: failed)
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(12))
+            self.refresh.finish(request, message: "Нет ответа iPhone. Повторите запрос")
         }
     }
 
-    private func receive(_ payload: [String: Any]) {
+    private func receive(_ payload: [String: Any], request: UUID? = nil) {
         guard let data = payload["schedule"] as? Data else { return }
         do {
             let revision: WatchRevision?
@@ -90,7 +143,14 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
                 revision = nil
             }
             let candidate = WatchInbox(bytes: data, sentAt: payload["sentAt"] as? Double ?? 0, revision: revision)
-            guard candidate.canReplace(inbox) else { return }
+            guard candidate.canReplace(inbox) else {
+                if let request, let previous = inbox?.revision, let revision, previous.source != revision.source {
+                    refresh.finish(request, message: "Другая установка iPhone. Сохранена прежняя версия")
+                }
+                return
+            }
+            let isNew = candidate.revision != inbox?.revision || candidate.sentAt != inbox?.sentAt ||
+                candidate.bytes != inbox?.bytes
             let schedule = try JSONDecoder().decode(WatchScheduleData.self, from: data)
             guard Set(schedule.events.map(\.id)).count == schedule.events.count,
                   schedule.stageAvailable != false || schedule.events.isEmpty else { return }
@@ -98,6 +158,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
             try candidate.save(.standard)
             inbox = candidate
             scheduleData = schedule
+            if isNew || request != nil { refresh.received(available: schedule.stageAvailable != false) }
             // Serialize notification replacement; a newer payload replaces queued work.
             pending = (schedule, data, token)
             guard !applyingNotifications else { return }

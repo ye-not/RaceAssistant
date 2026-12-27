@@ -74,6 +74,29 @@ final class UpcomingStagesUITests: XCTestCase {
     }
 
     func testSixStages() { check(6) }
+    func testHomeTilesOpenExactlyOneCard() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["RA_UI_FUTURE_STAGES"] = "0"
+        app.launchEnvironment["RA_UI_TILES"] = "1"
+        app.launch()
+        let home = app.navigationBars["Race Assistant"]
+        XCTAssertTrue(home.waitForExistence(timeout: 12))
+        for title in ["Track A", "Track B", "Preview", "Series B"] {
+            let tile = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT (label CONTAINS 'Fixture-')", title)).firstMatch
+            for _ in 0..<6 {
+                if tile.exists && tile.isHittable && tile.frame.midY > 190 && tile.frame.midY < app.frame.height - 65 { break }
+                if tile.exists && tile.frame.midY < 190 { app.swipeDown() }
+                else { app.swipeUp() }
+            }
+            XCTAssertTrue(tile.isHittable, title)
+            tile.tap()
+            let card = app.navigationBars[title]
+            XCTAssertTrue(card.waitForExistence(timeout: 5), title)
+            card.buttons["BackButton"].tap()
+            XCTAssertTrue(home.waitForExistence(timeout: 5), "One back action must return from \(title) to the grid")
+        }
+    }
     func testEmptyAndUntruncatedLists() {
         for count in [0, 1, 5] { check(count) }
     }
@@ -114,6 +137,25 @@ extension UpcomingStagesUITests {
 }
 
 extension UpcomingStagesUITests {
+    func testDakarCalendarOnly() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["RA_BUILD23_COPY"] == "1",
+                          "Run on the dedicated simulator before January 24, 2027")
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Race Assistant"].waitForExistence(timeout: 20))
+        let all = app.buttons["Все предстоящие этапы"]
+        XCTAssertTrue(reveal(all, in: app))
+        all.tap()
+        let title = "Dakar Rally 2027"
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(reveal(row, in: app))
+        row.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Автодром не указан"].exists)
+        XCTAssertTrue(reveal(app.staticTexts["Расписание пустое"], in: app))
+    }
+
     func testJanuaryContent() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["RA_BUILD23_COPY"] == "1",
                           "Run on the dedicated 2027 content simulator before the event")

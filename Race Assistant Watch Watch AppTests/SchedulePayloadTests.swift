@@ -165,3 +165,42 @@ extension SchedulePayloadTests {
         #expect(keys.union(packet.reminders(after: now)) == keys)
     }
 }
+
+extension SchedulePayloadTests {
+    @Test func manualTapImmediatelyAfterActivationAndRepeatedRequests() throws {
+        var refresh = WatchRefresh()
+        let now = Date()
+        let automaticRequest = refresh.begin(manual: false, reachable: true, now: now)
+        let automatic = try #require(automaticRequest)
+        let duplicate = refresh.begin(manual: false, reachable: true, now: now)
+        #expect(duplicate == nil)
+        let firstRequest = refresh.begin(manual: true, reachable: true, now: now)
+        let first = try #require(firstRequest)
+        let retryRequest = refresh.begin(manual: true, reachable: true, now: now)
+        let retry = try #require(retryRequest)
+        refresh.finish(automatic, message: "old error")
+        refresh.finish(first, message: "old timeout")
+        #expect(refresh.pending == retry)
+        refresh.received(available: true)
+        refresh.finish(retry, message: "late timeout")
+        #expect(refresh.message == "Расписание получено")
+        #expect(refresh.pending == nil)
+    }
+
+    @Test func reconnectWithinThrottlePeriodRetriesImmediately() throws {
+        var refresh = WatchRefresh()
+        let now = Date()
+        let previousRequest = refresh.begin(manual: true, reachable: true, now: now)
+        let previous = try #require(previousRequest)
+        let offline = refresh.begin(manual: true, reachable: false, now: now)
+        #expect(offline == nil)
+        #expect(refresh.message == "Нет связи с iPhone")
+        let currentRequest = refresh.begin(manual: false, reachable: true, now: now)
+        let current = try #require(currentRequest)
+        refresh.finish(previous, message: "late failure")
+        #expect(refresh.pending == current)
+        refresh.received(available: false)
+        #expect(refresh.pending == nil)
+        #expect(refresh.message == "Нет выбранного этапа с расписанием")
+    }
+}

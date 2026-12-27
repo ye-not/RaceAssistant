@@ -43,36 +43,30 @@ struct ContentView: View {
 
         } else {
 
-            VStack(
-                spacing: 10
-            ) {
+            ScrollView {
+                VStack(spacing: 6) {
 
-                Image(
-                    systemName:
-                        "iphone.and.arrow.forward"
-                )
-                .font(.title2)
-                .foregroundStyle(
-                    .secondary
-                )
+                    Image(systemName: "iphone.and.arrow.forward")
+                        .font(.title2).foregroundStyle(.secondary)
+                    Text("Нет расписания").font(.headline)
+                    Text("Выберите участие на iPhone или подпишитесь на серию с расписанием")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    refreshControls
+                }
+            }
+        }
+    }
 
-                Text(
-                    "Нет расписания"
-                )
-                .font(.headline)
-
-                Text(
-                    "Открой Race Assistant на iPhone"
-                )
-                .font(.caption)
-                .foregroundStyle(
-                    .secondary
-                )
-                .multilineTextAlignment(
-                    .center
-                )
-                Button("Обновить") { connectivity.refreshStatus() }
-                Text(connectivity.isReachable ? "iPhone на связи" : "Ожидание связи с iPhone")
+    private var refreshControls: some View {
+        VStack(spacing: 4) {
+            Button("Обновить") { connectivity.refreshStatus(manual: true) }
+            if !connectivity.refresh.message.isEmpty {
+                Text(connectivity.refresh.message).font(.caption2)
+            }
+            if let date = connectivity.snapshotDate {
+                Text("Снимок: \(date.formatted(date: .abbreviated, time: .standard))")
                     .font(.caption2).foregroundStyle(.secondary)
             }
         }
@@ -197,6 +191,7 @@ struct ContentView: View {
                         )
                     }
                 }
+                refreshControls
             }
             .padding(
                 .horizontal,
@@ -238,7 +233,6 @@ struct ContentView: View {
             }
             Text("Решения и изменение задач — на iPhone.").font(.caption2).foregroundStyle(.secondary)
         }
-        Button("Обновить") { connectivity.refreshStatus() }
     }
 
     @ViewBuilder

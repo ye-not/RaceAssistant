@@ -20,7 +20,10 @@ struct ContentView: View {
     @State private var showingStagePicker = false
     @State private var showingSchedulePicker = false
     @State private var eventToEdit: ScheduleEvent?
+    @State private var circuitToOpen: Circuit?
     @State private var championshipToOpen: Championship?
+    @State private var showingTestSeries = false
+    @State private var showingBackup = false
     @State private var showingReleaseHistory = false
 
     var body: some View {
@@ -50,8 +53,14 @@ struct ContentView: View {
                         Button("Загрузить расписание", systemImage: "doc.badge.arrow.up") {
                             showingSchedulePicker = true
                         }
+                        Divider()
+                        Button("RATS · Тестовый чемпионат", systemImage: "flag.checkered") {
+                            showingTestSeries = true
+                        }
+                        Button("Резервная копия", systemImage: "externaldrive") { showingBackup = true }
                     } label: {
                         Image(systemName: "plus")
+                            .accessibilityLabel("Добавить")
                     }
                 }
             }
@@ -60,6 +69,9 @@ struct ContentView: View {
             ) {
                 AddChampionshipView { championshipToOpen = $0 }
             }
+            .sheet(isPresented: $showingTestSeries) { TestSeriesView() }
+            .sheet(isPresented: $showingBackup) { BackupView() }
+            .navigationDestination(item: $circuitToOpen) { CircuitDetailView(circuit: $0) }
             .navigationDestination(item: $championshipToOpen) { ChampionshipDetailView(championship: $0) }
             .navigationDestination(isPresented: $showingReleaseHistory) { ReleaseHistoryView() }
             .sheet(isPresented: $showingStagePicker) {
@@ -309,8 +321,10 @@ struct ContentView: View {
                 Section("Автодромы") {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         ForEach(circuits.prefix(6)) { circuit in
-                            NavigationLink {
-                                CircuitDetailView(circuit: circuit)
+                            // The grid is a single List row. Push exactly one selected circuit.
+                            Button {
+                                guard circuitToOpen == nil else { return }
+                                circuitToOpen = circuit
                             } label: {
                                 VStack(spacing: 8) {
                                     CatalogLogo(data: circuit.logoData, symbol: "road.lanes")

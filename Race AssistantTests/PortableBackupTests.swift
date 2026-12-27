@@ -1,0 +1,171 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import Race_Assistant
+
+@MainActor
+struct PortableBackupTests {
+    private func isolated(_ test: (URL, UserDefaults, ModelContainer) throws -> Void) throws {
+        let id = UUID().uuidString
+        let root = URL.temporaryDirectory.appendingPathComponent(id)
+        let defaults = try #require(UserDefaults(suiteName: id))
+        defer {
+            defaults.removePersistentDomain(forName: id)
+            try? FileManager.default.removeItem(at: root)
+        }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        let schema = AppModelContainer.schema
+        let store = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+        try test(root, defaults, store)
+    }
+
+    @Test func personalAndProfessionalRecordsOnCleanInstall() throws {
+        try isolated { root, defaults, store in
+            let context = store.mainContext
+            let series = Championship(name: "Local")
+            series.isFollowed = true
+            series.website = "https://example.org"
+            let season = Season(year: 2027, championship: series)
+            let circuit = Circuit(name: "Track")
+            let config = CircuitConfiguration(name: "Short", lengthMeters: 1234, circuit: circuit)
+            config.schemeData = Data(repeating: 3, count: 1_500_000)
+            circuit.defaultConfiguration = config
+            let role = Role(name: "SC")
+            let group = RaceClass(name: "GT")
+            let stage = Stage(name: "Custom", startDate: .now, endDate: .now, season: season,
+                              circuit: circuit, myRole: role, notificationMode: .myRole, stageRemind1Minute: true)
+            stage.participationClasses = [group]
+            stage.circuitConfiguration = config
+            stage.raceWeekend = RaceWeekend(name: "Weekend", startDate: .now, endDate: .now)
+            let race = ScheduleEvent(title: "Edited", plannedStart: .now, plannedDuration: 20, stage: stage, isRace: true)
+            race.actualStart = Date(timeIntervalSince1970: 1_800_000_123)
+            race.actualDuration = 22
+            race.status = "finished"
+            context.insert(race)
+            context.insert(EventRole(scheduleEvent: race, role: role))
+            context.insert(EventClass(scheduleEvent: race, raceClass: group))
+            context.insert(SafetyCarPeriod(lapCount: 2, notes: "Local note", scheduleEvent: race))
+            context.insert(RaceInterruption(raceID: race.notificationID, flaggedAt: .now, originalPlannedStart: race.plannedStart))
+            let incident = StewardIncident(title: "Decision", occurredAt: .now, stage: stage)
+            incident.raceClass = group
+            let task = StewardIncidentTask(title: "Closed", incident: incident)
+            task.completedAt = .now
+            context.insert(task)
+            defaults.set(false, forKey: "spectatorRaceStartEnabled")
+            let archive = try PortableBackup.capture(context, defaults: defaults).verifiedFile()
+            defaults.set(true, forKey: "spectatorRaceStartEnabled")
+            @MainActor func clean() throws -> ModelContainer {
+                let schema = AppModelContainer.schema
+                return try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+            }
+            let target = AppStores(root: root, defaults: defaults, original: clean)
+            try target.replace(with: archive)
+            #expect(!defaults.bool(forKey: "spectatorRaceStartEnabled"))
+            try target.replace(with: archive)
+            try target.replace(with: nil)
+            let restart = AppStores(root: root, defaults: defaults, original: clean)
+            let restored = try restart.live.get().mainContext
+            let events = try restored.fetch(FetchDescriptor<ScheduleEvent>())
+            #expect(events.count == 1)
+            let result = try #require(events.first)
+            #expect(result.title == "Edited" && result.status == "finished")
+            #expect(result.actualStart == race.actualStart && result.actualDuration == 22)
+            #expect(result.notificationID == race.notificationID)
+            #expect(result.safetyCarPeriods.first?.notes == "Local note")
+            #expect(result.stage?.myRole === result.eventRoles.first?.role)
+            #expect(result.stage?.participationClasses.first === result.eventClasses.first?.raceClass)
+            #expect(result.stage?.stewardIncidents.first?.tasks.first?.completedAt != nil)
+            #expect(result.stage?.raceWeekend?.name == "Weekend")
+            #expect(result.effectiveConfiguration?.schemeData == config.schemeData)
+            #expect(result.stage?.season?.championship?.website == series.website)
+            #expect(result.stage?.season?.championship?.isFollowed == true)
+            #expect(result.stage?.stageRemind1Minute == true)
+            #expect(try restored.fetch(FetchDescriptor<RaceInterruption>()).first?.raceID == race.notificationID)
+            try FileManager.default.removeItem(at: root.appendingPathComponent("restore.plist"))
+            let missing = AppStores(root: root, defaults: defaults, original: clean)
+            #expect(throws: Error.self) { try missing.live.get() }
+        }
+    }
+
+    @Test func undoRestoresOriginalDiskAndPreferences() throws {
+        try isolated { root, defaults, replacement in
+            let schema = AppModelContainer.schema
+            let filename = ModelConfiguration(schema: schema).url.lastPathComponent
+            let transition = StoreTransition(source: root.appendingPathComponent(filename), defaults: defaults, domain: "test")
+            @MainActor func original() throws -> ModelContainer {
+                try transition.open { url in
+                    let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+                    return try ModelContainer(for: schema, configurations: [config])
+                }
+            }
+            defaults.set(false, forKey: "spectatorRaceStartEnabled")
+            replacement.mainContext.insert(Championship(name: "New"))
+            let file = try PortableBackup.capture(replacement.mainContext, defaults: defaults).verifiedFile()
+            defaults.set(true, forKey: "spectatorRaceStartEnabled")
+            let stores = AppStores(root: root, defaults: defaults, original: original)
+            try stores.live.get().mainContext.insert(Championship(name: "Before"))
+            try stores.replace(with: file)
+            #expect(try stores.live.get().mainContext.fetch(FetchDescriptor<Championship>()).first?.name == "New")
+            #expect(!defaults.bool(forKey: "spectatorRaceStartEnabled"))
+            try stores.replace(with: nil)
+            #expect(try stores.live.get().mainContext.fetch(FetchDescriptor<Championship>()).first?.name == "Before")
+            #expect(defaults.bool(forKey: "spectatorRaceStartEnabled"))
+        }
+    }
+
+    @Test func malformedAndInterruptedReplacementPreserveCurrent() throws {
+        try isolated { root, defaults, store in
+            let context = store.mainContext
+            context.insert(Championship(name: "Keep me"))
+            var copy = try PortableBackup.capture(context, defaults: defaults)
+            let file = try copy.verifiedFile()
+            let target = AppStores(root: root, defaults: defaults) { store }
+            var incompatible = file
+            incompatible[0] = 0
+            #expect(throws: Error.self) { try target.replace(with: incompatible) }
+            #expect(throws: Error.self) { try target.replace(with: file.dropLast()) }
+            copy.columns.removeValue(forKey: "Championship.name")
+            #expect(throws: Error.self) { try target.replace(with: copy.encoded()) }
+            #expect(throws: Error.self) { try target.replace(with: file) { throw BackupError.damaged } }
+            #expect(try target.live.get() === store)
+            #expect(try context.fetch(FetchDescriptor<Championship>()).first?.name == "Keep me")
+            #expect(!target.canUndo)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
+        }
+    }
+
+    @Test func dakarAcrossThreeWeeksAndRepeatedLaunch() throws {
+        try isolated { _, defaults, store in
+            let context = store.mainContext
+            try DakarCalendar.install(context, defaults: defaults)
+            try DakarCalendar.install(context, defaults: defaults)
+            let stages = try context.fetch(FetchDescriptor<Stage>())
+            #expect(stages.count == 1)
+            let stage = try #require(stages.first)
+            #expect(stage.circuit == nil && stage.scheduleEvents.isEmpty)
+            for day in [9, 15, 23] {
+                let date = try #require(Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: day)))
+                #expect(UpcomingStagesView.overlaps(stage, week: date))
+                #expect(SchedulePresentation.todayStages(stages, now: date).count == 1)
+            }
+        }
+    }
+
+    @Test func fullCatalogTransfer() throws {
+        try isolated { root, defaults, store in
+            let context = store.mainContext
+            DefaultReferenceData.seedIfNeeded(modelContext: context)
+            SeedDataImporter.importIfNeeded(modelContext: context, defaults: defaults)
+            CircuitCatalogSetup.apply(context, defaults: defaults)
+            try DakarCalendar.install(context, defaults: defaults)
+            let backup = try PortableBackup.capture(context, defaults: defaults)
+            #expect(backup.counts["Stage"] == 314)
+            let file = try backup.verifiedFile()
+            let target = AppStores(root: root, defaults: defaults) { store }
+            try target.replace(with: file)
+            let dest = try target.live.get().mainContext
+            #expect(try dest.fetchCount(FetchDescriptor<Stage>()) == 314)
+            #expect(try dest.fetchCount(FetchDescriptor<ScheduleEvent>()) == backup.counts["ScheduleEvent"])
+        }
+    }
+}

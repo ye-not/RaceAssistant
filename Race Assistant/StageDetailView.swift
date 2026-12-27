@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UserNotifications
 
 struct StageDetailView: View {
     @Environment(\.modelContext) private var modelContext
@@ -11,6 +12,7 @@ struct StageDetailView: View {
     @Query private var storedInterruptions: [RaceInterruption]
     @ScaledMetric(relativeTo: .headline) private var timeColumnWidth: CGFloat = 82
     let stage: Stage
+    var isTestDay = false
     @State private var didInitialScroll = false
 
     @State private var showingAddScheduleEvent = false
@@ -146,7 +148,7 @@ struct StageDetailView: View {
                         Text("Ожидается решение о продолжении гонки")
                     }
                 }
-                if StewardRole.matches(stage) {
+                if !isTestDay && StewardRole.matches(stage) {
                     Section {
                         NavigationLink {
                             StewardIncidentListView(stage: stage)
@@ -227,14 +229,15 @@ struct StageDetailView: View {
                 Section("Уведомления") {
                     Text("Время на экранах: \(TimeZone.current.identifier). Источник: \(stage.scheduleTimeZoneIdentifier ?? "часовой пояс не указан").")
                         .font(.caption).foregroundStyle(.secondary)
+                    StageAlertStatus(stage: stage, now: context.date)
                     HStack {
-                        Text("События")
+                        Text("Напоминания заранее")
 
                         Spacer()
 
                         Picker("", selection: notificationModeBinding) {
                             ForEach(StageNotificationMode.allCases, id: \.self) { mode in
-                                Text(mode.title)
+                                Text(mode == .none ? "Выкл." : mode.title)
                                     .tag(mode)
                             }
                         }
@@ -279,15 +282,13 @@ struct StageDetailView: View {
                     }
                     .padding(.vertical, 3)
 
-                    if stage.notificationMode == .myRole,
-                       (!stage.isInterested ||
-                        (stage.participation == .athlete && stage.participationClasses.isEmpty)) {
-                        Label(
-                            "Сначала укажите участие или классы",
-                            systemImage: "exclamationmark.circle"
-                        )
-                        .font(.caption)
-                        .foregroundStyle(.orange)
+                    if stage.notificationMode == .myRole && !stage.isInterested {
+                        Text("Чтобы получать напоминания по участию, выберите участие на этапе.")
+                            .font(.caption).foregroundStyle(.orange)
+                    } else if stage.notificationMode != .none &&
+                                !stage.stageRemind1Minute && !stage.stageRemind5Minutes && !stage.stageRemind10Minutes {
+                        Text("Напоминания заранее выключены. Выберите интервал.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
 
@@ -319,8 +320,10 @@ struct StageDetailView: View {
                 }
                 Section("Управление расписанием") {
                     Button("Добавить событие", systemImage: "plus") { showingAddScheduleEvent = true }
-                    NavigationLink { StageScheduleFilesView(stage: stage) } label: {
-                        Label("Файлы расписания и импорт", systemImage: "doc")
+                    if !isTestDay {
+                        NavigationLink { StageScheduleFilesView(stage: stage) } label: {
+                            Label("Файлы расписания и импорт", systemImage: "doc")
+                        }
                     }
                     if SchedulePresentation.isSafetyCar(stage.myRole) || !allSafetyCarPeriods.isEmpty {
                         NavigationLink { SafetyCarStatisticsView(stage: stage) } label: {
@@ -1001,6 +1004,9 @@ struct StageDetailView: View {
                             .font(.caption2)
                             .foregroundStyle(.red)
                     }
+                    if event.status == "officialCancelled" {
+                        Label("Отменено", systemImage: "xmark.circle").font(.caption).foregroundStyle(.red)
+                    }
                     if event.status == "finished" && !isProtectedRace(event) {
                         Label("Завершено вручную", systemImage: "checkmark.circle.fill")
                             .font(.caption2)
@@ -1406,4 +1412,48 @@ struct StageDetailView: View {
         )
     }
 
+}
+
+
+/// System authorization, eligibility at the start and advance reminders are independent.
+/// Eligibility is not a promise of delivery or an estimate of the Watch queue.
+struct StageAlertStatus: View {
+    @Environment(\.scenePhase) private var phase
+    @State private var authorization: UNAuthorizationStatus?
+    let stage: Stage
+    let now: Date
+
+    @MainActor static func startSummary(for stage: Stage, now: Date) -> String {
+        guard stage.explicitParticipation != .unspecified else { return "Выкл. без явного участия" }
+        if stage.scheduleEvents.contains(where: { $0.isRace && $0.status == "red_flag" }) {
+            return "Пауза до снятия красного флага"
+        }
+        let eligible = stage.scheduleEvents.contains {
+            $0.plannedStart > now && NotificationManager.shared.spectatorStartEnabled(for: $0, stage: stage)
+        }
+        return eligible ? "По участию" : "Нет подходящих стартов впереди"
+    }
+
+    private var permission: String {
+        switch authorization {
+        case .authorized: return "Разрешены"
+        case .denied: return "Запрещены в настройках"
+        case .provisional: return "Тихие уведомления"
+        case .ephemeral: return "Временно разрешены"
+        case .notDetermined: return "Разрешение не запрошено"
+        case nil: return "Проверка…"
+        @unknown default: return "Неизвестно"
+        }
+    }
+
+    var body: some View {
+        LabeledContent("Уведомления iPhone", value: permission)
+            .foregroundStyle(authorization == .denied ? Color.orange : Color.primary)
+            .task(id: phase) {
+                guard phase == .active else { return }
+                let settings = await UNUserNotificationCenter.current().notificationSettings()
+                authorization = settings.authorizationStatus
+            }
+        LabeledContent("В момент старта гонок и квалификаций", value: Self.startSummary(for: stage, now: now))
+    }
 }

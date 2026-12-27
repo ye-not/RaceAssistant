@@ -95,7 +95,11 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
         let ids = Set(snapshot.keys.compactMap(UUID.init(uuidString:)))
         if !ids.isEmpty {
             do {
-                let stages = try AppModelContainer.shared.get().mainContext.fetch(FetchDescriptor<Stage>())
+                // Entering test mode must restore delegated live reminders as well.
+                var stages = try AppStores.current.live.get().mainContext.fetch(FetchDescriptor<Stage>())
+                if let demo = AppStores.current.demo {
+                    stages += try demo.mainContext.fetch(FetchDescriptor<Stage>())
+                }
                 let previous = stages.filter { stage in
                     stage.scheduleEvents.contains { ids.contains($0.notificationID) }
                 }
@@ -179,11 +183,9 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
     // MARK: - Send Raw Schedule
 
     @MainActor
-    func send(
-        schedule: WatchScheduleData
-    ) {
+    private func send(schedule: WatchScheduleData, replying: Bool) -> [String: Any]? {
         resetDelivery()
-        guard canUseWatch else { return }
+        guard canUseWatch else { return nil }
         let session = WCSession.default
         do {
             let encoder = JSONEncoder()
@@ -198,13 +200,19 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
                 "revision": try encoder.encode(revision),
                 "sentAt": now.timeIntervalSince1970
             ]
-            try session.updateApplicationContext(payload)
+            // The direct response must not depend on background context delivery.
+            do {
+                try session.updateApplicationContext(payload)
+                lastSyncError = nil
+            } catch {
+                lastSyncError = "Не удалось обновить фоновый снимок Watch."
+                guard replying || session.isReachable else { return nil }
+            }
             delivery = PhoneWatchDelivery(token: token, revision: revision, expected: schedule.reminders(after: now))
             isWaitingForWatchSync = true
             lastSentAt = now
             lastSentSchedule = schedule
-            lastSyncError = nil
-            if session.isReachable { session.sendMessage(payload, replyHandler: nil, errorHandler: nil) }
+            if !replying && session.isReachable { session.sendMessage(payload, replyHandler: nil, errorHandler: nil) }
             retryTask = Task { @MainActor [weak self] in
                 for delay in [8, 24] {
                     do { try await Task.sleep(for: .seconds(delay)) } catch { return }
@@ -217,28 +225,37 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
                 // The latest context and phone fallback remain in place. Reachability
                 // and explicit refresh send a new snapshot, invalidating late ACKs.
             }
+            return payload
         } catch {
             lastSyncError = error.localizedDescription
+            return nil
         }
     }
 
     @MainActor
     func sendPreferredStage() {
+        _ = preferredPayload(replying: false)
+    }
+
+    @MainActor
+    private func preferredPayload(replying: Bool) -> [String: Any]? {
+        var result: [String: Any]?
         do {
             try Self.routePreferredStage(fetch: {
                 try AppModelContainer.shared.get().mainContext.fetch(FetchDescriptor<Stage>())
             }) { stage, stages in
                 if let stage {
-                    send(stage: stage, stages: stages)
+                    result = send(stage: stage, stages: stages, replying: replying)
                 } else {
                     var empty = WatchScheduleData(championshipName: "", seasonYear: 0, stageName: "", circuitName: "", myRole: "", events: [])
                     empty.stageAvailable = false
-                    send(schedule: empty)
+                    result = send(schedule: empty, replying: replying)
                 }
             }
         } catch {
             lastSyncError = "Не удалось прочитать расписание для Watch."
         }
+        return result
     }
 
     // Only a successful read can invalidate the Watch cache.
@@ -270,17 +287,16 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
     func send(stage requestedStage: Stage) {
         do {
             let stages = try AppModelContainer.shared.get().mainContext.fetch(FetchDescriptor<Stage>())
-            send(stage: requestedStage, stages: stages)
+            _ = send(stage: requestedStage, stages: stages, replying: false)
         } catch {
             lastSyncError = "Не удалось прочитать расписание для Watch."
         }
     }
 
     @MainActor
-    private func send(stage requestedStage: Stage, stages: [Stage]) {
+    private func send(stage requestedStage: Stage, stages: [Stage], replying: Bool) -> [String: Any]? {
         guard requestedStage.season?.championship != nil, requestedStage.isInterested else {
-            sendPreferredStage()
-            return
+            return preferredPayload(replying: replying)
         }
         let stage = StewardRole.matches(requestedStage) ? requestedStage :
             (SchedulePresentation.workingStage(stages.filter { !$0.scheduleEvents.isEmpty }, now: .now) ?? requestedStage)
@@ -422,10 +438,11 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
         schedule.stageAvailable = true
         schedule.stewardMode = StewardRole.matches(stage)
         schedule.stewardIncidents = StewardRole.watchIncidents(stage)
-        send(schedule: schedule)
+        let payload = send(schedule: schedule, replying: replying)
         Task { @MainActor in
             await NotificationManager.shared.rescheduleNotifications(for: stage)
         }
+        return payload
     }
 
     // MARK: - Watch Notification Filtering
@@ -526,6 +543,19 @@ extension PhoneWatchConnectivityManager:
             print(
                 "iPhone WatchConnectivity activated: \(activationState.rawValue)"
             )
+        }
+    }
+
+    // Direct requests use the same token, revision, retry and ACK as background delivery.
+    // A read/transport failure must not look like a successful empty selection.
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any],
+                 replyHandler: @escaping ([String: Any]) -> Void) {
+        guard message["requestSchedule"] as? Bool == true else {
+            replyHandler(["error": "unsupported"])
+            return
+        }
+        Task { @MainActor in
+            replyHandler(self.preferredPayload(replying: true) ?? ["error": "unavailable"])
         }
     }
 

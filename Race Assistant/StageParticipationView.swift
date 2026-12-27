@@ -27,7 +27,6 @@ struct StageParticipationSection: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Role.name) private var roles: [Role]
     let stage: Stage
-    @AppStorage("spectatorRaceStartEnabled") private var spectatorRaceStartEnabled = true
 
     private var category: Binding<StageParticipation> {
         Binding(get: { stage.explicitParticipation }, set: { value in
@@ -72,10 +71,6 @@ struct StageParticipationSection: View {
                 Text("По подписке на серию вы зритель. Выбор на этапе имеет приоритет.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if stage.explicitParticipation != .unspecified {
-                Text("Уведомления о начале гонок и квалификаций включены для отслеживаемых событий. Предварительные напоминания настраиваются отдельно.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
             if stage.participation == .athlete || stage.explicitParticipation == .spectator {
                 ForEach(classes) { value in
                     Toggle(value.shortName.isEmpty ? value.name : value.shortName,
@@ -86,7 +81,7 @@ struct StageParticipationSection: View {
                     }))
                 }
                 if stage.participationClasses.isEmpty {
-                    Text(classes.isEmpty ? "Классы появятся после добавления расписания или классов чемпионата." : (stage.participation == .spectator ? "Классы не выбраны: уведомления обо всех гонках этапа." : "Выберите классы, в которых участвуете."))
+                    Text(classes.isEmpty ? "Классы появятся после добавления расписания или классов чемпионата." : (stage.participation == .spectator ? "Без выбора класса учитываются все гонки и квалификации." : "Без выбора класса учитываются все гонки и активности с классами."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

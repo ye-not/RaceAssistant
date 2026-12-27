@@ -1,0 +1,115 @@
+import SwiftUI
+import SwiftData
+import UniformTypeIdentifiers
+
+private struct BackupFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.data] }
+    let bytes: Data
+    init(_ data: Data) { bytes = data }
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else { throw BackupError.damaged }
+        bytes = data
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: bytes)
+    }
+}
+
+struct RecoveryScreen: View {
+    let stores: AppStores
+    @State private var confirm = false
+    @State private var warning = "Не удаляйте приложение. Проверьте свободное место и перезапустите приложение."
+    var body: some View {
+        ContentUnavailableView {
+            Label("Не удалось открыть данные", systemImage: "externaldrive.badge.exclamationmark")
+        } description: {
+            Text(warning)
+        } actions: {
+            if stores.canUndo {
+                Button("Открыть прежнюю базу") { confirm = true }
+                    .alert("Вернуться к данным до восстановления?", isPresented: $confirm) {
+                        Button("Вернуться") {
+                            do { try stores.replace(with: nil) }
+                            catch { warning = error.localizedDescription }
+                        }
+                        Button("Отмена", role: .cancel) {}
+                    }
+            }
+        }
+    }
+}
+
+struct BackupView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var file: BackupFile?
+    @State private var exporting = false
+    @State private var importing = false
+    @State private var confirm = false
+    @State private var input: Data?
+    @State private var summary = ""
+    @State private var status = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Button("Сохранить в Файлы") {
+                        do {
+                            file = BackupFile(try PortableBackup.capture(context, defaults: .standard).verifiedFile())
+                            exporting = true
+                        } catch { status = "Не удалось создать копию. " + error.localizedDescription }
+                    }
+                } footer: {
+                    Text("Все записи приложения и настройки. Файл не зашифрован. Выберите защищённое место вне папки приложения. Разрешения iOS и привязка часов не переносятся.")
+                }
+                Section {
+                    Button("Выбрать копию для восстановления") { importing = true }
+                    if AppStores.current.canUndo {
+                        Button("Вернуть предыдущую базу") {
+                            input = nil
+                            summary = "Будет открыта предыдущая база."
+                            confirm = true
+                        }
+                    }
+                } footer: {
+                    Text("Используйте только собственные файлы .rabackup. Перед заменой сохраните актуальную копию. Отключите CarPlay.")
+                }
+                if !status.isEmpty { Text(status) }
+            }
+            .navigationTitle("Резервная копия")
+            .toolbar { Button("Готово") { dismiss() } }
+            .fileExporter(isPresented: $exporting, document: file, contentType: .data,
+                          defaultFilename: "RaceAssistant-\(Int(Date.now.timeIntervalSince1970)).rabackup") { result in
+                do { _ = try result.get(); status = "Резервная копия сохранена." }
+                catch { status = "Файл не сохранён. " + error.localizedDescription }
+                file = nil
+            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
+                do {
+                    let url = try result.get()
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    let info = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+                    guard info.isRegularFile == true, let size = info.fileSize, size <= PortableBackup.limit
+                    else { throw BackupError.limit }
+                    let bytes = try Data(contentsOf: url)
+                    let copy = try PortableBackup.decode(bytes)
+                    summary = "Этапов: \(copy.counts["Stage"] ?? 0). Событий: \(copy.counts["ScheduleEvent"] ?? 0)."
+                    input = bytes
+                    confirm = true
+                } catch { status = "Копия не открыта. " + error.localizedDescription }
+            }
+            .alert("Заменить текущие данные?", isPresented: $confirm) {
+                Button("Заменить", role: .destructive) {
+                    do { try AppStores.current.replace(with: input) }
+                    catch { status = "Замена не выполнена. " + error.localizedDescription }
+                    input = nil
+                }
+                Button("Отмена", role: .cancel) { input = nil }
+            } message: {
+                Text(summary + " Записи и настройки заменятся без объединения. Можно вернуть только последнюю предыдущую базу. Новая замена изменит точку возврата.")
+            }
+        }
+    }
+}

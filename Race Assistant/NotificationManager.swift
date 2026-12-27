@@ -84,6 +84,11 @@ final class NotificationManager: NSObject {
     // MARK: - Schedule One Event
 
     @MainActor
+    static func triggerComponents(for date: Date) -> DateComponents {
+        Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+    }
+
+    @MainActor
     func scheduleNotifications(
         for event: ScheduleEvent
     ) async {
@@ -97,7 +102,7 @@ final class NotificationManager: NSObject {
         center.removePendingNotificationRequests(
             withIdentifiers:
                 allIdentifiers(
-                    for: event
+                    for: event.notificationID
                 )
         )
 
@@ -167,9 +172,7 @@ final class NotificationManager: NSObject {
                     minutesBefore
             ]
 
-            var fields: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute]
-            if minutesBefore != 0 { fields.insert(.second) }
-            let components = Calendar.current.dateComponents(fields, from: notificationDate)
+            let components = Self.triggerComponents(for: notificationDate)
 
             let trigger =
                 UNCalendarNotificationTrigger(
@@ -183,7 +186,7 @@ final class NotificationManager: NSObject {
                 UNNotificationRequest(
                     identifier:
                         identifier(
-                            for: event,
+                            for: event.notificationID,
                             minutesBefore:
                                 minutesBefore
                         ),
@@ -387,13 +390,12 @@ final class NotificationManager: NSObject {
         for event: ScheduleEvent
     ) {
 
-        let center =
-            UNUserNotificationCenter.current()
+        removeNotifications(id: event.notificationID)
+    }
 
-        let identifiers =
-            allIdentifiers(
-                for: event
-            )
+    func removeNotifications(id: UUID) {
+        let center = UNUserNotificationCenter.current()
+        let identifiers = allIdentifiers(for: id)
 
         center.removePendingNotificationRequests(
             withIdentifiers:
@@ -432,21 +434,21 @@ final class NotificationManager: NSObject {
     // MARK: - Identifiers
 
     private func identifier(
-        for event: ScheduleEvent,
+        for id: UUID,
         minutesBefore: Int
     ) -> String {
 
         return
-            "raceassistant-\(event.notificationID.uuidString)-\(minutesBefore)"
+            "raceassistant-\(id.uuidString)-\(minutesBefore)"
     }
 
     private func allIdentifiers(
-        for event: ScheduleEvent
+        for id: UUID
     ) -> [String] {
 
         [10, 5, 1, 0].map {
             identifier(
-                for: event,
+                for: id,
                 minutesBefore: $0
             )
         }

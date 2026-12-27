@@ -65,6 +65,10 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             interfaceController.setRootTemplate(unavailable, animated: false, completion: nil)
             return
         }
+        showStore(store, on: interfaceController)
+    }
+
+    private func showStore(_ store: ModelContainer, on interfaceController: CPInterfaceController) {
         context = store.mainContext
         self.interfaceController = interfaceController
         CarPlayDiagnostics.shared.connected = true
@@ -110,6 +114,27 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
 
     private func refresh() {
+        if let controller = interfaceController, let selected = try? AppModelContainer.shared.get(),
+           selected !== context.container {
+            schemeTask?.cancel()
+            scheduleTemplate = nil
+            dayTemplate = nil
+            scTemplate = nil
+            schemeTemplate = nil
+            overviewItems = []
+            scItems = [:]
+            scSignature = ""
+            stageSignature = ""
+            scheduleContentSignature = ""
+            workButtonsSignature = ""
+            expandedScheduleDays = []
+            scheduleStageID = nil
+            schedulePageOffset = 0
+            overviewIsSchedule = false
+            transitionPending = false
+            showStore(selected, on: controller)
+            return
+        }
         guard let overview else { return }
         let now = Date()
         let stage = workingStage
@@ -275,6 +300,15 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         return day.formatted(.dateTime.weekday(.wide).day().month())
     }
 
+    static func statusLabel(_ event: ScheduleEvent) -> String? {
+        switch event.status {
+        case "officialCancelled": return "Отменено"
+        case "red_flag": return "КРАСНЫЙ ФЛАГ"
+        case "finished": return "Завершено"
+        default: return nil
+        }
+    }
+
     /// Toggle days in place: no extra templates and no time-interval submenus.
     private func renderSchedule(_ template: CPListTemplate, stage: Stage?, offset: Int) {
         guard let stage else {
@@ -311,8 +345,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             if expanded {
                 for event in events {
                     var detail = [SchedulePresentation.groupTitle(event) ?? SchedulePresentation.classes(event)]
-                    if event.status == "red_flag" { detail.insert("КРАСНЫЙ ФЛАГ", at: 0) }
-                    if event.status == "finished" { detail.insert("Завершено", at: 0) }
+                    if let status = Self.statusLabel(event) { detail.insert(status, at: 0) }
                     if event.plannedDuration > 0 { detail.append(RaceClock.duration(minutes: event.plannedDuration)) }
                     let item = CPListItem(text: "\(RaceClock.time(event.plannedStart)) · \(event.title)",
                         detailText: detail.filter { !$0.isEmpty }.joined(separator: " · "))
@@ -478,7 +511,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
 
     private func performSC(_ action: String, raceID: UUID, periodID: PersistentIdentifier? = nil) {
-        guard let stage = workingStage, SchedulePresentation.isSafetyCar(stage.myRole),
+        guard let selected = try? AppModelContainer.shared.get(), selected === context.container,
+              let stage = workingStage, SchedulePresentation.isSafetyCar(stage.myRole),
               let race = stage.scheduleEvents.first(where: { $0.notificationID == raceID }) else { refresh(); return }
         let active = periods(stage).first { $0.isActive }
         if action == "start" {

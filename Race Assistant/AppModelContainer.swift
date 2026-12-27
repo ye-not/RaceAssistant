@@ -3,8 +3,8 @@ import SwiftData
 
 @MainActor
 enum AppModelContainer {
-    static let shared = Result<ModelContainer, Error> {
-        let schema = Schema([
+    static var schema: Schema {
+        Schema([
             Championship.self,
             Season.self,
             Stage.self,
@@ -21,6 +21,15 @@ enum AppModelContainer {
             StewardIncident.self,
             StewardIncidentTask.self,
         ])
+    }
+
+    static var shared: Result<ModelContainer, Error> {
+        if let test = AppStores.current.demo { return .success(test) }
+        return AppStores.current.live
+    }
+
+    static func original() throws -> ModelContainer {
+        let schema = AppModelContainer.schema
 
         let configuration = ModelConfiguration(
             schema: schema,

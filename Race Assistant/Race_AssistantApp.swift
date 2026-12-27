@@ -28,6 +28,12 @@ struct Race_AssistantApp: App {
             store.mainContext.insert(season)
             let track = Circuit(name: "Fixture Track")
             store.mainContext.insert(track)
+            if ProcessInfo.processInfo.environment["RA_UI_TILES"] == "1" {
+                store.mainContext.insert(Championship(name: "Series B"))
+                for code in ["A", "B", "C", "D", "E"] {
+                    store.mainContext.insert(Circuit(name: "Track " + code))
+                }
+            }
             // Today belongs in the full list but must not affect the hidden count.
             for index in 0...count {
                 let date = calendar.date(byAdding: .day, value: index, to: today)!
@@ -41,11 +47,13 @@ struct Race_AssistantApp: App {
     }()
     #endif
 
+    @ObservedObject private var stores = AppStores.current
+
     var sharedModelContainer: ModelContainer? {
         #if DEBUG && targetEnvironment(simulator)
         if let fixture = Self.upcomingFixture { return fixture }
         #endif
-        return try? AppModelContainer.shared.get()
+        return try? stores.live.get()
     }
 
     var body: some Scene {
@@ -58,26 +66,33 @@ struct Race_AssistantApp: App {
                         #endif
                         let context = sharedModelContainer.mainContext
 
-                        if UserDefaults.standard.integer(forKey: "RaceAssistantSeedImportVersion") == 0 {
-                            DefaultReferenceData.seedIfNeeded(modelContext: context)
-                        }
+                        // A restored snapshot already contains its catalogs, including deliberate deletions.
+                        if !stores.usingRestoredStore {
+                            if UserDefaults.standard.integer(forKey: "RaceAssistantSeedImportVersion") == 0 {
+                                DefaultReferenceData.seedIfNeeded(modelContext: context)
+                            }
 
-                        SeedDataImporter.importIfNeeded(
-                            modelContext: context
-                        )
-                        if UserDefaults.standard.integer(forKey: "RaceAssistantSeedImportVersion") >= 5 {
-                            ChampionshipClassSetup.configure(context)
-                            CircuitConfigurationSetup.seedMRW(context)
-                            CircuitCatalogSetup.apply(context)
-                            StageClassSetup.configure(context)
+                            SeedDataImporter.importIfNeeded(
+                                modelContext: context
+                            )
+                            if UserDefaults.standard.integer(forKey: "RaceAssistantSeedImportVersion") >= 5 {
+                                ChampionshipClassSetup.configure(context)
+                                CircuitConfigurationSetup.seedMRW(context)
+                                CircuitCatalogSetup.apply(context)
+                                StageClassSetup.configure(context)
+                                do { try DakarCalendar.install(context) }
+                                catch { print("Календарь Dakar не сохранён") }
+                            }
                         }
+                        TestSeries.clearOrphanedAlerts()
+                        await stores.rebuildRemindersIfNeeded(context)
                         _ = await StewardReminderManager.synchronize(context)
                         PhoneWatchConnectivityManager.shared.sendPreferredStage()
                     }
                     .modelContainer(sharedModelContainer)
+                    .id(ObjectIdentifier(sharedModelContainer))
             } else {
-                ContentUnavailableView("Не удалось открыть данные", systemImage: "externaldrive.badge.exclamationmark",
-                    description: Text("Не удаляйте приложение. Проверьте свободное место и перезапустите приложение."))
+                RecoveryScreen(stores: stores)
             }
         }
     }

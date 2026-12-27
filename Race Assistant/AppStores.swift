@@ -1,0 +1,129 @@
+import Combine
+import UserNotifications
+import Foundation
+import SwiftData
+import SwiftUI
+
+@MainActor
+final class AppStores: ObservableObject {
+    static let current = AppStores(root: URL.applicationSupportDirectory, defaults: .standard,
+                                   original: AppModelContainer.original)
+    private let root: URL
+    private let defaults: UserDefaults
+    private let original: () throws -> ModelContainer
+    private var marker: URL { root.appendingPathComponent("restore.plist") }
+    private var state: State?
+    private struct Store: Codable {
+        let id: UUID?
+        let preferences: BackupPreferences
+    }
+    private struct State: Codable {
+        let token: UUID
+        let active: Store
+        let previous: Store
+    }
+
+    @Published private(set) var live: Result<ModelContainer, Error> = .failure(BackupError.missing)
+    var demo: ModelContainer?
+    var canUndo: Bool { state != nil }
+    var usingRestoredStore: Bool { state?.active.id != nil }
+
+    init(root: URL, defaults: UserDefaults, original: @escaping () throws -> ModelContainer) {
+        self.root = root
+        self.defaults = defaults
+        self.original = original
+        do {
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            if try FileManager.default.contentsOfDirectory(atPath: root.path).contains(marker.lastPathComponent) {
+                let saved = try PropertyListDecoder().decode(State.self, from: Data(contentsOf: marker))
+                state = saved
+                let opened = try open(saved.active.id)
+                activate(saved, opened)
+            } else {
+                guard defaults.string(forKey: "restore.token") == nil else { throw BackupError.missing }
+                live = .success(try original())
+            }
+        } catch { live = .failure(error) }
+    }
+
+    private func open(_ id: UUID?, create: Bool = false) throws -> ModelContainer {
+        guard let id else {
+            if !create {
+                let folder = root.appendingPathComponent("RaceAssistant-020")
+                let name = ModelConfiguration(schema: AppModelContainer.schema).url.lastPathComponent
+                guard try Data(contentsOf: folder.appendingPathComponent("active")) == Data(name.utf8),
+                      FileManager.default.fileExists(atPath: folder.appendingPathComponent(name).path)
+                else { throw BackupError.missing }
+            }
+            return try original()
+        }
+        let folder = root.appendingPathComponent(id.uuidString)
+        let url = folder.appendingPathComponent("restored.store")
+        if create {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        } else {
+            guard (try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) > 0 else { throw BackupError.missing }
+        }
+        let schema = AppModelContainer.schema
+        let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+        let store = try ModelContainer(for: schema, configurations: [config])
+        _ = try store.mainContext.fetchCount(FetchDescriptor<Stage>())
+        return store
+    }
+
+    private func activate(_ next: State, _ container: ModelContainer) {
+        if defaults.string(forKey: "restore.token") != next.token.uuidString {
+            next.active.preferences.apply(defaults)
+            defaults.set(next.token.uuidString, forKey: "restore.token")
+        }
+        state = next
+        live = .success(container)
+    }
+
+    func rebuildRemindersIfNeeded(_ context: ModelContext) async {
+        guard let token = state?.token.uuidString, defaults.string(forKey: "restored.reminders") != token,
+              let stages = try? context.fetch(FetchDescriptor<Stage>()) else { return }
+        let center = UNUserNotificationCenter.current()
+        let pending = await center.pendingNotificationRequests()
+        guard token == state?.token.uuidString else { return }
+        center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix("raceassistant-") })
+        var success = true
+        for stage in stages where stage.notificationMode != .none || stage.isInterested {
+            guard token == state?.token.uuidString else { return }
+            if !(await NotificationManager.shared.restoreFallback(for: stage)) { success = false }
+        }
+        if success { defaults.set(token, forKey: "restored.reminders") }
+    }
+
+    // Only the marker is replaced. A crash before it commits leaves the old
+    // store selected. A crash after it commits replays the settings at launch.
+    func replace(with file: Data?, beforeCommit: () throws -> Void = {}) throws {
+        guard demo == nil, !CarPlayDiagnostics.shared.connected else { throw BackupError.active }
+        if case .success(let current) = live { try current.mainContext.save() }
+        else if file != nil { throw BackupError.missing }
+        var unpublished: URL?
+        defer {
+            if let unpublished { try? FileManager.default.removeItem(at: unpublished) }
+        }
+        let previous = Store(id: state?.active.id, preferences: BackupPreferences(defaults))
+        let candidate: ModelContainer
+        let active: Store
+        if let file {
+            let backup = try PortableBackup.decode(file)
+            let id = UUID()
+            candidate = try open(id, create: true)
+            unpublished = root.appendingPathComponent(id.uuidString)
+            try backup.populate(candidate.mainContext)
+            active = Store(id: id, preferences: backup.preferences)
+        } else {
+            guard let prior = state?.previous else { throw BackupError.missing }
+            active = prior
+            candidate = try open(prior.id)
+        }
+        let next = State(token: UUID(), active: active, previous: previous)
+        try beforeCommit()
+        try PropertyListEncoder().encode(next).write(to: marker, options: .atomic)
+        unpublished = nil
+        activate(next, candidate)
+    }
+}

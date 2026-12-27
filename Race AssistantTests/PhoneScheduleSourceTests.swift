@@ -190,3 +190,25 @@ extension PhoneScheduleSourceTests {
         #expect(first && !replay && delivery.accepted == [reminder])
     }
 }
+
+extension PhoneScheduleSourceTests {
+    @Test func refreshSelectsSubscribedStageWithScheduleAndRespectsUnsubscribe() throws {
+        let series = Championship(name: "Series")
+        series.isFollowed = true
+        let season = Season(year: 2027, championship: series)
+        let stage = Stage(name: "Round", startDate: .now, endDate: .now, season: season)
+        let empty = Stage(name: "No schedule", startDate: .now, endDate: .now, season: season)
+        stage.scheduleEvents = [ScheduleEvent(title: "Race", plannedStart: .now, plannedDuration: 20, stage: stage)]
+        var delivered = [Stage?]()
+        for followed in [true, true, false] {
+            series.isFollowed = followed
+            try PhoneWatchConnectivityManager.routePreferredStage(fetch: { [empty, stage] }) { chosen, _ in
+                delivered.append(chosen)
+            }
+        }
+        try #require(delivered.count == 3)
+        #expect(delivered[0] === stage)
+        #expect(delivered[1] === stage)
+        #expect(delivered[2] == nil)
+    }
+}

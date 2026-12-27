@@ -268,6 +268,18 @@ enum SeedDataImporter {
         }
     }
 
+    /// Import the supplied test series into a new transient store only.
+    @MainActor static func testCalendar(_ bytes: Data, in container: ModelContainer) throws {
+        guard container.configurations.allSatisfy({ $0.isStoredInMemoryOnly }) else {
+            throw OfficialSchedule.Failure.conflict
+        }
+        var seed = try JSONDecoder().decode(RaceAssistantSeed.self, from: bytes)
+        // The middle round uses relative times and the standard v2 publication path.
+        seed.scheduleImports.removeAll { $0.stageName == "RATS · Гоночный день" }
+        try importSeed(seed, modelContext: container.mainContext)
+        try container.mainContext.save()
+    }
+
     // MARK: - Main Import
 
     private static func importSeed(
@@ -1383,7 +1395,7 @@ private struct SeedScheduleImport: Decodable {
 }
 
 
-private struct SeedScheduleEvent:
+struct SeedScheduleEvent:
     Decodable {
 
     let sourceRow: Int
