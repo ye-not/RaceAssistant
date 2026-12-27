@@ -51,6 +51,13 @@ struct PortableBackupTests {
             let task = StewardIncidentTask(title: "Closed", incident: incident)
             task.completedAt = .now
             context.insert(task)
+            let travel = PersonalPlan(title: "Arrival", start: stage.startDate.addingTimeInterval(-172800))
+            travel.stage = stage
+            travel.note = "Synthetic"
+            travel.remind = true
+            stage.followsStage = true
+            circuit.followsCircuit = true
+            context.insert(travel)
             defaults.set(false, forKey: "spectatorRaceStartEnabled")
             let archive = try PortableBackup.capture(context, defaults: defaults).verifiedFile()
             defaults.set(true, forKey: "spectatorRaceStartEnabled")
@@ -68,6 +75,12 @@ struct PortableBackupTests {
             let events = try restored.fetch(FetchDescriptor<ScheduleEvent>())
             #expect(events.count == 1)
             let result = try #require(events.first)
+            let savedPlans = try restored.fetch(FetchDescriptor<PersonalPlan>())
+            #expect(savedPlans.count == 1)
+            let plan = try #require(savedPlans.first)
+            #expect(plan.planID == travel.planID && plan.start == travel.start && plan.remind)
+            #expect(plan.stage === result.stage && plan.note == travel.note)
+            #expect(plan.stage?.followsStage == true && plan.stage?.circuit?.followsCircuit == true)
             #expect(result.title == "Edited" && result.status == "finished")
             #expect(result.actualStart == race.actualStart && result.actualDuration == 22)
             #expect(result.notificationID == race.notificationID)

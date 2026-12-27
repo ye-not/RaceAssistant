@@ -162,3 +162,26 @@ struct SportsUpdateTests {
         #expect(stage.scheduleEvents.contains { $0 === event })
     }
 }
+
+extension SportsUpdateTests {
+    @Test func personalPlanSurvivesPublicationAndReplay() throws {
+        let (store, stage, _, _) = try fixture()
+        let context = store.mainContext
+        let entry = PersonalPlan(title: "Travel", start: stage.startDate.addingTimeInterval(-172800))
+        entry.stage = stage
+        entry.note = "Synthetic"
+        context.insert(entry)
+        try context.save()
+        let id = entry.planID
+        _ = try edition(1, [race]).apply(to: stage, context: context)
+        var row = race
+        row.venue = "Grid"
+        let changed = edition(2, [row])
+        _ = try changed.apply(to: stage, context: context)
+        _ = try changed.apply(to: stage, context: context)
+        let items = try ModelContext(store).fetch(FetchDescriptor<PersonalPlan>())
+        #expect(items.count == 1 && items.first?.planID == id)
+        #expect(items.first?.note == "Synthetic" && items.first?.stage?.name == stage.name)
+        #expect(stage.scheduleEvents.count == 1)
+    }
+}

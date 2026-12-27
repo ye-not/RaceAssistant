@@ -561,7 +561,7 @@ enum SeedDataImporter {
             }
 
             for duplicate in matches {
-
+                canonical.followsCircuit = canonical.followsCircuit || duplicate.followsCircuit
                 for stage in stages {
                     if let stageCircuit = stage.circuit,
                        stageCircuit === duplicate {

@@ -22,6 +22,11 @@ enum StageNotificationMode: String, Codable, CaseIterable {
 
 @Model
 final class Stage {
+    var plans: [PersonalPlan] = []
+    var followsStage: Bool = false
+    var pinnedToCalendar: Bool = false
+    var inPlanner: Bool { isInterested || pinnedToCalendar }
+
     var name: String
     var startDate: Date
     var endDate: Date

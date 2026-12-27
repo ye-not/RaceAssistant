@@ -62,7 +62,13 @@ struct CircuitDetailView: View {
             addConfigurationSection
         }
         .navigationTitle(circuit.shortName.isEmpty ? circuit.name : circuit.shortName)
-        .toolbar { Button("Редактировать") { editingCircuit = true } }
+        .toolbar {
+            Button(circuit.followsCircuit ? "Отписаться от автодрома" : "Подписаться на автодром",
+                   systemImage: circuit.followsCircuit ? "star.fill" : "star") {
+                circuit.followsCircuit.toggle()
+            }
+            Button("Редактировать") { editingCircuit = true }
+        }
         .sheet(isPresented: $editingCircuit) { AddCircuitView(circuit: circuit) }
         .sheet(isPresented: $adding) { EditCircuitConfigurationView(circuit: circuit) }
         .sheet(item: $editing) { EditCircuitConfigurationView(circuit: circuit, configuration: $0) }

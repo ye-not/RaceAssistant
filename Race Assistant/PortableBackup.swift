@@ -43,7 +43,8 @@ struct BackupPreferences: Codable, Equatable {
 /// local file paths, device pairing state or executable archives.
 struct PortableBackup: Codable {
     static let limit = 128 * 1024 * 1024
-    private static let magic = Data("RaceAssistant/1\n".utf8)
+    private static let legacy = Data("RaceAssistant/1\n".utf8)
+    private static let magic = Data("RaceAssistant/2\n".utf8)
     var preferences: BackupPreferences
     var counts: [String: Int] = [:]
     var columns: [String: Data] = [:]
@@ -57,12 +58,13 @@ struct PortableBackup: Codable {
 
     static func decode(_ data: Data) throws -> Self {
         guard data.count <= limit else { throw BackupError.limit }
-        guard data.starts(with: magic) else { throw BackupError.version }
+        let v1 = data.starts(with: legacy)
+        guard v1 || data.starts(with: magic) else { throw BackupError.version }
         let bytes = data.dropFirst(magic.count)
         let body = bytes.dropFirst(32)
         guard Data(SHA256.hash(data: body)) == bytes.prefix(32),
               let copy = try? PropertyListDecoder().decode(Self.self, from: body),
-              copy.counts.count == 15, copy.counts.values.allSatisfy({ (0...100_000).contains($0) }),
+              copy.counts.count == (v1 ? 15 : 16), (copy.counts["PersonalPlan"] == nil) == v1, copy.counts.values.allSatisfy({ (0...100_000).contains($0) }),
               copy.counts.values.reduce(0,+) <= 150_000,
               (0...5).contains(copy.preferences.seed), (0...16).contains(copy.preferences.catalog)
         else { throw BackupError.damaged }
@@ -211,6 +213,25 @@ private final class BackupGraph {
         let stewardIncidentRows = try table(StewardIncident(title: "", occurredAt: .now))
         let stewardIncidentTaskRows = try table(StewardIncidentTask(title: ""))
 
+        if source == nil || source?.counts["PersonalPlan"] != nil {
+            let plans = try table(PersonalPlan())
+            register(plans)
+            try field(plans, "planID", \.planID)
+            try field(plans, "title", \.title)
+            try field(plans, "start", \.start)
+            try field(plans, "end", \.end)
+            try field(plans, "place", \.place)
+            try field(plans, "note", \.note)
+            try field(plans, "remind", \.remind)
+            try link(plans, "stage", \.stage, stageRows)
+            try field(stageRows, "followsStage", \.followsStage)
+            try field(stageRows, "pinnedToCalendar", \.pinnedToCalendar)
+            try field(circuitRows, "followsCircuit", \.followsCircuit)
+            guard plans.allSatisfy(\.valid), Set(plans.map(\.planID)).count == plans.count
+            else { throw BackupError.damaged }
+        } else {
+            guard try context.fetchCount(FetchDescriptor<PersonalPlan>()) == 0 else { throw BackupError.damaged }
+        }
         register(championshipRows)
         try field(championshipRows, "name", \.name)
         try field(championshipRows, "logoData", \.logoData)

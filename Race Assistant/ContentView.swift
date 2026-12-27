@@ -25,6 +25,9 @@ struct ContentView: View {
   @State private var myStage: Stage?
   @State private var mySeries: Championship?
   @State private var requestedPermission = false
+  @State private var calendarPath = NavigationPath()
+  @State private var personalRequest: Date?
+  @Query(sort: \PersonalPlan.start) private var plans: [PersonalPlan]
   @State private var tab = 0
   var body: some View {
     TabView(selection: $tab) {
@@ -34,7 +37,7 @@ struct ContentView: View {
           .navigationBarTitleDisplayMode(.inline)
           .toolbar { addMenu }
       }.tag(0).tabItem { Label("Главная", systemImage: "house") }
-      NavigationStack { UpcomingStagesView(root: true) }
+      NavigationStack(path: $calendarPath) { UpcomingStagesView(root: true, personalRequest: $personalRequest) }
         .tag(1).tabItem { Label("Календарь", systemImage: "calendar") }
       NavigationStack {
         List {
@@ -153,9 +156,15 @@ struct ContentView: View {
 
   }
 
+  private func openCalendar(_ date: Date) {
+    calendarPath = NavigationPath()
+    personalRequest = date
+    tab = 1
+  }
+
   private var personal: some View {
     let mine = Grandstand.ordered(
-      SchedulePresentation.upcoming(stages, now: .now).filter(\.isInterested), now: .now)
+      SchedulePresentation.upcoming(stages, now: .now).filter(\.inPlanner), now: .now)
     let followed = championships.filter(\.isFollowed)
     let work = stages.filter { $0.participation == .official || $0.participation == .athlete }
       .sorted { $0.startDate > $1.startDate }
@@ -165,10 +174,22 @@ struct ContentView: View {
         ForEach(mine.prefix(3)) { stage in
           GrandstandRow(stage: stage, selected: $myStage, series: $mySeries)
         }
-        NavigationLink("Мой календарь") { UpcomingStagesView(personal: true) }
+        Button("Мой календарь") { openCalendar(.now) }
+        ForEach(plans.filter { ($0.end ?? $0.start) >= .now }.prefix(3)) { plan in
+          Button { openCalendar(plan.start) } label: {
+            Label(plan.title + " · " + plan.start.formatted(date: .abbreviated, time: .shortened), systemImage: "calendar")
+          }
+        }
       }
       Section("Подписки и избранное") {
-        if followed.isEmpty { Text("Подпишитесь на серию в «Обзоре»").foregroundStyle(.secondary) }
+        ForEach(circuits.filter(\.followsCircuit)) { circuit in
+          NavigationLink(circuit.name) { CircuitDetailView(circuit: circuit) }
+            .contextMenu { Button("Отписаться") { circuit.followsCircuit = false } }
+        }
+        ForEach(stages.filter(\.followsStage)) { stage in
+          NavigationLink(stage.name) { StageDetailView(stage: stage) }.contextMenu { PlannerActions(stage: stage) }
+        }
+        if followed.isEmpty && !circuits.contains(where: \.followsCircuit) && !stages.contains(where: \.followsStage) { Text("Подпишитесь на серию в «Обзоре»").foregroundStyle(.secondary) }
         ForEach(followed) { series in
           NavigationLink(series.name) { ChampionshipDetailView(championship: series) }
         }

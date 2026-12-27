@@ -82,6 +82,7 @@ final class AppStores: ObservableObject {
 
     func rebuildRemindersIfNeeded(_ context: ModelContext) async {
         guard let token = state?.token.uuidString, defaults.string(forKey: "restored.reminders") != token,
+              let plans = try? context.fetch(FetchDescriptor<PersonalPlan>()),
               let stages = try? context.fetch(FetchDescriptor<Stage>()) else { return }
         let center = UNUserNotificationCenter.current()
         let pending = await center.pendingNotificationRequests()
@@ -92,6 +93,11 @@ final class AppStores: ObservableObject {
             guard token == state?.token.uuidString else { return }
             if !(await NotificationManager.shared.restoreFallback(for: stage)) { success = false }
         }
+        for plan in plans where plan.remind {
+            guard token == state?.token.uuidString else { return }
+            if !(await NotificationManager.shared.updatePlan(plan)) { success = false }
+        }
+        guard token == state?.token.uuidString else { return }
         if success { defaults.set(token, forKey: "restored.reminders") }
     }
 

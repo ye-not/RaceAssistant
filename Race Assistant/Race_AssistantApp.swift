@@ -18,7 +18,7 @@ struct Race_AssistantApp: App {
               let count = Int(input), (0...12).contains(count) else { return nil }
         do {
             let config = ModelConfiguration(isStoredInMemoryOnly: true)
-            let store = try ModelContainer(for: Championship.self, Stage.self, Circuit.self,
+            let store = try ModelContainer(for: PersonalPlan.self, Championship.self, Stage.self, Circuit.self,
                                            Role.self, RaceInterruption.self, configurations: config)
             let calendar = Calendar.current
             let today = calendar.startOfDay(for: .now)

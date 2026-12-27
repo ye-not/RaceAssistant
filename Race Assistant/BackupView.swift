@@ -95,7 +95,7 @@ struct BackupView: View {
                     else { throw BackupError.limit }
                     let bytes = try Data(contentsOf: url)
                     let copy = try PortableBackup.decode(bytes)
-                    summary = "Этапов: \(copy.counts["Stage"] ?? 0). Событий: \(copy.counts["ScheduleEvent"] ?? 0)."
+                    summary = "Этапов: \(copy.counts["Stage"] ?? 0). Событий: \(copy.counts["ScheduleEvent"] ?? 0). Личных записей: \(copy.counts["PersonalPlan"] ?? 0)."
                     input = bytes
                     confirm = true
                 } catch { status = "Копия не открыта. " + error.localizedDescription }

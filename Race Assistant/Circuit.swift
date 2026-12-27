@@ -3,6 +3,7 @@ import SwiftData
 
 @Model
 final class Circuit {
+    var followsCircuit: Bool = false
     var name: String
     var shortName: String = ""
     var city: String

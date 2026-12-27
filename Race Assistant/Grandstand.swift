@@ -29,6 +29,18 @@ enum Grandstand {
     disciplines[stage.season?.championship?.name ?? ""] ?? "Без категории"
   }
 
+  static func color(_ name: String) -> Color {
+    switch name {
+    case "Формулы": .blue
+    case "Картинг": .green
+    case "Выносливость": .purple
+    case "Ралли-рейды": .orange
+    case "GT": .indigo
+    case "Без категории": .gray
+    default: .teal
+    }
+  }
+
   static func priority(_ stage: Stage) -> Int {
     switch stage.participation {
     case .athlete: 0
@@ -140,7 +152,7 @@ struct GrandstandView: View {
           HStack(spacing: 12) {
             ForEach(legend, id: \.self) { name in
               HStack(spacing: 4) {
-                Circle().fill(color(name)).frame(width: 6, height: 6)
+                Circle().fill(Grandstand.color(name)).frame(width: 6, height: 6)
                 Text(name).font(.caption2)
               }
             }
@@ -172,7 +184,7 @@ struct GrandstandView: View {
         HStack(spacing: 2) {
           if mine { Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(.orange) }
           ForEach(categories.prefix(3), id: \.self) { name in
-            Circle().fill(color(name)).frame(width: 5, height: 5)
+            Circle().fill(Grandstand.color(name)).frame(width: 5, height: 5)
           }
         }.frame(height: 10)
       }.frame(maxWidth: .infinity).contentShape(Rectangle())
@@ -182,18 +194,6 @@ struct GrandstandView: View {
         + (mine ? ", мои, " : ", ") + categories.joined(separator: ", ")
     )
     .accessibilityIdentifier("day." + String(Calendar.current.component(.weekday, from: day)))
-  }
-
-  private func color(_ name: String) -> Color {
-    switch name {
-    case "Формулы": .red
-    case "Картинг": .green
-    case "Выносливость": .purple
-    case "Ралли-рейды": .orange
-    case "GT": .indigo
-    case "Без категории": .gray
-    default: .teal
-    }
   }
 
   var body: some View {

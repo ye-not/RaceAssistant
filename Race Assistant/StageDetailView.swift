@@ -337,6 +337,13 @@ struct StageDetailView: View {
         .navigationTitle(stage.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if !isTestDay {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu { PlannerActions(stage: stage) } label: {
+                        Label("Календарь и подписки", systemImage: stage.inPlanner ? "bookmark.fill" : "bookmark")
+                    }
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 if canScrollToNow {
                     Button("К сейчас") { scrollToNow(proxy) }
