@@ -11,6 +11,14 @@ struct UpcomingStagesView: View {
     @State private var configuring = false
 
     @State private var week: Date?
+    private let day: Date?
+    private let root: Bool
+
+    init(day: Date? = nil, personal: Bool = false, root: Bool = false) {
+        self.root = root
+        self.day = day
+        _interestedOnly = State(initialValue: personal)
+    }
 
     static func overlaps(_ stage: Stage, week: Date, calendar: Calendar = .current) -> Bool {
         guard let interval = calendar.dateInterval(of: .weekOfYear, for: week) else { return false }
@@ -19,6 +27,7 @@ struct UpcomingStagesView: View {
     }
 
     private var upcoming: [Stage] {
+        if let day { return stages.filter { $0.season?.championship != nil && Grandstand.covers($0, day: day) } }
         guard let week else { return SchedulePresentation.upcoming(stages, now: .now) }
         return stages.filter { $0.season?.championship != nil && Self.overlaps($0, week: week) }
     }
@@ -31,13 +40,15 @@ struct UpcomingStagesView: View {
     private var circuitNames: [String] { Array(Set(upcoming.compactMap { $0.circuit?.name })).sorted() }
 
     private var visible: [Stage] {
-        upcoming.filter { stage in
+        let matches = upcoming.filter { stage in
             (seriesFilter.isEmpty || stage.season?.championship?.name == seriesFilter) &&
             (circuitFilter.isEmpty || stage.circuit?.name == circuitFilter) &&
             (!interestedOnly || stage.isInterested) &&
             (search.isEmpty || [stage.name, stage.season?.championship?.name ?? "", stage.circuit?.name ?? ""]
                 .contains { $0.localizedCaseInsensitiveContains(search) })
-        }.sorted { lhs, rhs in
+        }
+        if let day, sortOrder == 0 { return Grandstand.ordered(matches, now: day) }
+        return matches.sorted { lhs, rhs in
             if lhs.isInterested != rhs.isInterested { return lhs.isInterested }
             if sortOrder == 1 {
                 let a = lhs.season?.championship?.name ?? "", b = rhs.season?.championship?.name ?? ""
@@ -71,18 +82,19 @@ struct UpcomingStagesView: View {
                     Button("Все предстоящие") { self.week = nil }
                 }
             }
-            Section("Мои этапы") { stageRows(visible.filter(\.isInterested)) }
-            if !interestedOnly {
-                Section("Другие этапы") { stageRows(visible.filter { !$0.isInterested }) }
-            }
-            if visible.isEmpty { Text("Этапов с такими условиями нет").foregroundStyle(.secondary) }
+            let rows = visible
+            let mine = rows.filter(\.isInterested)
+            let others = rows.filter { !$0.isInterested }
+            if !mine.isEmpty { Section("Мои этапы") { stageRows(mine) } }
+            if !others.isEmpty { Section(mine.isEmpty ? "Этапы" : "Другие этапы") { stageRows(others) } }
+            if rows.isEmpty { Text(upcoming.isEmpty && day != nil ? "В этот день соревнований нет" : "Этапов с такими условиями нет").foregroundStyle(.secondary) }
         }
         .searchable(text: $search, prompt: "Этап, серия или автодром")
-        .navigationTitle(week == nil ? "Текущие и предстоящие этапы" : "Календарь недели")
+        .navigationTitle(day?.formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier: "ru_RU"))) ?? (week == nil ? (root ? "Календарь" : "Текущие и предстоящие этапы") : "Календарь недели"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button { week = week == nil ? .now : nil } label: { Label("Неделя", systemImage: "calendar") }
-                .accessibilityIdentifier("calendar.week")
+            if day == nil { Button { week = week == nil ? .now : nil } label: { Label("Неделя", systemImage: "calendar") }
+                .accessibilityIdentifier("calendar.week") }
             Button { configuring = true } label: { Label("Настроить", systemImage: "slider.horizontal.3") } }
         .sheet(isPresented: $configuring) { settings }
     }
@@ -94,7 +106,8 @@ struct UpcomingStagesView: View {
                     Text(stage.season?.championship?.name ?? "")
                         .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     Text(stage.name).font(.headline)
-                    Text("\(stage.startDate.formatted(date: .abbreviated, time: .omitted)) – \(stage.endDate.formatted(date: .abbreviated, time: .omitted))")
+                    if Calendar.current.startOfDay(for: stage.endDate) < Calendar.current.startOfDay(for: .now) && !Grandstand.covers(stage, day: .now) { Text("Завершён").font(.caption) }
+                    Text(Grandstand.dates(stage) + " · " + String(Calendar.current.component(.year, from: stage.endDate)))
                         .font(.subheadline).foregroundStyle(.secondary)
                     if let circuit = stage.circuit { Label(circuit.name, systemImage: "road.lanes").font(.caption).foregroundStyle(.secondary) }
                     if stage.isInterested { Label(stage.participationTitle, systemImage: stage.participation.symbol).font(.caption).foregroundStyle(.orange) }

@@ -1,6 +1,11 @@
 import XCTest
 
 final class CircuitConfigurationUITests: XCTestCase {
+    @MainActor override func setUp() {
+        super.setUp()
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     @MainActor
     func testZeroOneAndTwoConfigurations() {
         continueAfterFailure = false
@@ -8,6 +13,7 @@ final class CircuitConfigurationUITests: XCTestCase {
         let circuit = "000-" + String(UUID().uuidString.prefix(8))
         app.launch()
 
+        app.tabBars.buttons["Обзор"].tap()
         let catalog = app.buttons["Все автодромы"]
         for _ in 0..<8 {
             if catalog.exists && catalog.isHittable { break }
@@ -25,6 +31,10 @@ final class CircuitConfigurationUITests: XCTestCase {
         name.typeText(circuit)
         save.tap()
         let track = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", circuit)).firstMatch
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText(circuit + "\n")
         XCTAssertTrue(track.waitForExistence(timeout: 5))
         track.tap()
 

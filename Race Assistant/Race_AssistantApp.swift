@@ -34,6 +34,18 @@ struct Race_AssistantApp: App {
                     store.mainContext.insert(Circuit(name: "Track " + code))
                 }
             }
+            if ProcessInfo.processInfo.environment["RA_UI_PERSONAL_DAY"] == "1" {
+                series.isFollowed = true
+                let karting = Championship(name: "FIA Karting")
+                let second = Season(year: season.year, championship: karting)
+                let end = calendar.date(byAdding: .day, value: 1, to: today)!
+                let race = Stage(name: "Кубок · Финал", startDate: today, endDate: end, season: second)
+                race.participation = .athlete
+                store.mainContext.insert(karting)
+                store.mainContext.insert(second)
+                store.mainContext.insert(race)
+                store.mainContext.insert(Stage(name: "Кубок · Этап 2", startDate: end, endDate: end, season: second))
+            }
             // Today belongs in the full list but must not affect the hidden count.
             for index in 0...count {
                 let date = calendar.date(byAdding: .day, value: index, to: today)!
@@ -84,7 +96,6 @@ struct Race_AssistantApp: App {
                                 catch { print("Календарь Dakar не сохранён") }
                             }
                         }
-                        TestSeries.clearOrphanedAlerts()
                         await stores.rebuildRemindersIfNeeded(context)
                         _ = await StewardReminderManager.synchronize(context)
                         PhoneWatchConnectivityManager.shared.sendPreferredStage()

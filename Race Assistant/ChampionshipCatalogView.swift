@@ -56,7 +56,7 @@ struct ChampionshipCatalogView: View {
         }
         .navigationDestination(item: $selectedChampionship) { ChampionshipDetailView(championship: $0) }
         .navigationTitle("Гоночные серии")
-        .searchable(text: $search, prompt: "Название серии")
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Название серии")
     }
 }
 

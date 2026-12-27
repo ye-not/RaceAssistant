@@ -68,7 +68,7 @@ struct CircuitListView: View {
                 .onDelete(perform: deleteCircuits)
             }
         }
-        .searchable(text: $search, prompt: "Трасса, конфигурация, город или страна")
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Трасса, конфигурация, город или страна")
         .navigationTitle("Автодромы")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

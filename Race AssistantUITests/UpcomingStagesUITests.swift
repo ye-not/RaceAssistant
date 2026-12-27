@@ -2,6 +2,11 @@ import XCTest
 
 @MainActor
 final class UpcomingStagesUITests: XCTestCase {
+    @MainActor override func setUp() {
+        super.setUp()
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     private func reveal(_ item: XCUIElement, in app: XCUIApplication) -> Bool {
         for _ in 0..<18 {
             if item.exists && item.isHittable {
@@ -43,13 +48,13 @@ final class UpcomingStagesUITests: XCTestCase {
             XCTAssertTrue(reveal(app.staticTexts["Предстоящих этапов нет"], in: app))
         } else {
             for number in 1...min(5, count) {
-                XCTAssertTrue(reveal(row(number), in: app), "Missing stage \(number)")
+                XCTAssertTrue(reveal(app.buttons["round.Fixture-\(number)-end"], in: app), "Missing stage \(number)")
             }
         }
         if count > 5 {
             XCTAssertTrue(reveal(counter, in: app))
             XCTAssertEqual(counter.label, "Скрыто этапов — \(count - 5)")
-            XCTAssertFalse(row(6).exists)
+            XCTAssertFalse(app.buttons["round.Fixture-6-end"].exists)
         } else {
             XCTAssertFalse(counter.exists)
         }
@@ -74,13 +79,14 @@ final class UpcomingStagesUITests: XCTestCase {
     }
 
     func testSixStages() { check(6) }
-    func testHomeTilesOpenExactlyOneCard() {
+    func testOverviewTilesOpenExactlyOneCard() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["RA_UI_FUTURE_STAGES"] = "0"
         app.launchEnvironment["RA_UI_TILES"] = "1"
         app.launch()
-        let home = app.navigationBars["Race Assistant"]
+        app.tabBars.buttons["Обзор"].tap()
+        let home = app.navigationBars["Обзор"]
         XCTAssertTrue(home.waitForExistence(timeout: 12))
         for title in ["Track A", "Track B", "Preview", "Series B"] {
             let tile = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT (label CONTAINS 'Fixture-')", title)).firstMatch
@@ -188,6 +194,7 @@ extension UpcomingStagesUITests {
         ] {
             app.launch()
             XCTAssertTrue(app.navigationBars["Race Assistant"].waitForExistence(timeout: 20))
+            app.tabBars.buttons["Обзор"].tap()
             let button = app.buttons[link]
             for _ in 0..<12 {
                 if button.exists && button.isHittable { break }
