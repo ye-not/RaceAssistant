@@ -4,7 +4,9 @@ import SwiftData
 struct ChampionshipDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var errorMessage: String?
-    let championship: Championship
+    @Bindable var championship: Championship
+    @State private var archive = false
+    @State private var completed: Set<PersistentIdentifier> = []
 
     @State private var showingAddSeason = false
     @State private var seasonForNewStage: Season?
@@ -17,6 +19,23 @@ struct ChampionshipDetailView: View {
         List {
             Section {
                 CatalogLogo(data: championship.logoData, symbol: "flag.checkered").frame(height: 70).frame(maxWidth: .infinity)
+                Text(championship.name).font(.title2.bold())
+                if let nearest = SchedulePresentation.upcoming(championship.seasons.flatMap(\.stages), now: .now)
+                    .min(by: { $0.startDate < $1.startDate }) {
+                    NavigationLink { StageDetailView(stage: nearest) } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(nearest.name).font(.headline)
+                            if stageState(nearest) == .current {
+                                Text("Идёт по календарю")
+                            } else {
+                                Text("До начала дня · \(Calendar.current.startOfDay(for: nearest.startDate), style: .relative)")
+                            }
+                            Text(stageDateText(nearest)).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.accessibilityIdentifier("series.next")
+                } else {
+                    Text("Нет предстоящих этапов").foregroundStyle(.secondary)
+                }
                 Toggle("Интересуюсь этой серией", isOn: Binding(
                     get: { championship.isFollowed },
                     set: { followed in
@@ -40,7 +59,8 @@ struct ChampionshipDetailView: View {
                 ))
                 Text("Без выбора участия на этапе вы зритель. Подписка не включает оповещения о стартах автоматически.")
                     .font(.caption).foregroundStyle(.secondary)
-                if let url = URL(string: championship.website), ["https", "http"].contains(url.scheme ?? "") { Link("Сайт серии", destination: url) }
+                if let url = ResourceLink.url(championship.website) { Link("Сайт серии", destination: url) }
+                PersonalResources(text: $championship.personalLinks, scope: "серия")
             }
             if championship.seasons.isEmpty {
                 ContentUnavailableView(
@@ -49,8 +69,13 @@ struct ChampionshipDetailView: View {
                     description: Text("Добавь первый сезон")
                 )
             } else {
-                ForEach(sortedSeasons) { season in
+                ForEach(sortedSeasons.filter { !archived($0) }) { season in
                     seasonSection(season)
+                }
+                let past = sortedSeasons.filter { archived($0) }
+                if !past.isEmpty {
+                    Button(archive ? "Скрыть архив" : "Прошедшие сезоны") { archive.toggle() }
+                    if archive { ForEach(past) { season in seasonSection(season) } }
                 }
             }
             Section("Настройки") {
@@ -66,6 +91,7 @@ struct ChampionshipDetailView: View {
             }
         }
         .navigationTitle(championship.name)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -97,8 +123,18 @@ struct ChampionshipDetailView: View {
 
     private var sortedSeasons: [Season] {
         championship.seasons.sorted {
-            seasonSortDate($0) > seasonSortDate($1)
+            if archived($0) != archived($1) { return !archived($0) }
+            if seasonContainsToday($0) != seasonContainsToday($1) { return seasonContainsToday($0) }
+            if archived($0) { return seasonSortDate($0) > seasonSortDate($1) }
+            return seasonSortDate($0) < seasonSortDate($1)
         }
+    }
+
+    private func archived(_ season: Season) -> Bool {
+        if season.stages.isEmpty {
+            return (season.declaredEndYear ?? season.declaredStartYear ?? season.year) < Calendar.current.component(.year, from: .now)
+        }
+        return season.stages.allSatisfy { stageState($0) == .past }
     }
 
     private func seasonSortDate(_ season: Season) -> Date {
@@ -124,15 +160,32 @@ struct ChampionshipDetailView: View {
                     Text("Нет этапов")
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(sortedStages(for: season)) { stage in
+                    let stages = sortedStages(for: season)
+                    let done = stages.filter { stageState($0) == .past }.count
+                    let id = season.persistentModelID
+                    ProgressView("Прошло по календарю · \(done) из \(stages.count)", value: Double(done), total: Double(stages.count))
+                        .font(.subheadline).tint(.teal)
+                    if done > 0 && done < stages.count {
+                        Button(completed.contains(id) ? "Скрыть прошедшие" : "Показать прошедшие") {
+                            if !completed.insert(id).inserted { completed.remove(id) }
+                        }
+                    }
+                    ForEach(stages.filter { done == stages.count || completed.contains(id) || stageState($0) != .past }) { stage in
                         NavigationLink {
                             StageDetailView(stage: stage)
                         } label: {
                             stageRow(stage)
                         }
+                        if let circuit = stage.circuit {
+                            NavigationLink { CircuitDetailView(circuit: circuit, preferred: stage.effectiveConfiguration) } label: {
+                                Label(circuit.name, systemImage: "road.lanes").font(.subheadline)
+                            }
+                        }
                     }
                 }
 
+                @Bindable var linked = season
+                PersonalResources(text: $linked.personalLinks, scope: season.displayName)
                 Button {
                     seasonForNewStage = season
                 } label: {
@@ -203,14 +256,6 @@ struct ChampionshipDetailView: View {
                 HStack(spacing: 6) {
                     Text(stageDateText(stage))
 
-                    if let circuit = stage.circuit {
-                        Text("·")
-                        Text(
-                            circuit.shortName.isEmpty
-                                ? circuit.name
-                                : circuit.shortName
-                        )
-                    }
                 }
                 .font(.subheadline)
                 .foregroundStyle(
@@ -234,7 +279,7 @@ struct ChampionshipDetailView: View {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         let start = calendar.startOfDay(for: stage.startDate)
-        let end = calendar.startOfDay(for: stage.endDate)
+        let end = calendar.startOfDay(for: max(stage.endDate, stage.scheduleEvents.map(SchedulePresentation.end).max() ?? stage.endDate))
 
         if today > end { return .past }
         if today >= start && today <= end { return .current }
@@ -277,7 +322,7 @@ struct ChampionshipDetailView: View {
         didConfigureInitialExpansion = true
 
         if let currentSeason =
-            sortedSeasons.first(where: { seasonContainsToday($0) }) {
+            sortedSeasons.first(where: { !archived($0) && !$0.stages.isEmpty }) ?? sortedSeasons.first(where: { !archived($0) }) {
             expandedSeasonIDs.insert(currentSeason.persistentModelID)
         }
     }

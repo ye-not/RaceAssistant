@@ -47,9 +47,38 @@ struct Race_AssistantApp: App {
                 store.mainContext.insert(Stage(name: "Кубок · Этап 2", startDate: end, endDate: end, season: second))
             }
             // Today belongs in the full list but must not affect the hidden count.
-            for index in 0...count {
+            let weekend = ProcessInfo.processInfo.environment["RA_UI_WEEKEND"] == "1"
+            for index in 0...count where !weekend {
                 let date = calendar.date(byAdding: .day, value: index, to: today)!
                 store.mainContext.insert(Stage(name: "Fixture-\(index)-end", startDate: date, endDate: date, season: season, circuit: index == 0 ? track : nil))
+            }
+            if weekend {
+                let context = store.mainContext
+                series.name = "Тестовая серия"
+                track.name = "Moscow Raceway"
+                track.country = "Россия"
+                let gp = CircuitConfiguration(name: "GP9 (DTM)", lengthMeters: 3931, circuit: track)
+                context.insert(gp)
+                if let url = Bundle.main.url(forResource: "MRW_GP9", withExtension: "svg") {
+                    gp.schemeData = try Data(contentsOf: url)
+                    gp.schemeMIMEType = "image/svg+xml"
+                }
+                let previous = Season(year: season.year - 1, championship: series)
+                context.insert(previous)
+                let old = today.addingTimeInterval(-360 * 86400)
+                context.insert(Stage(name: "Архивный этап", startDate: old, endDate: old, season: previous))
+                let race = Stage(name: "Кубок · Финал", startDate: today, endDate: today.addingTimeInterval(129600), season: season, circuit: track)
+                context.insert(race)
+                race.circuitConfiguration = gp
+                race.participation = .spectator
+                for (title, offset) in [("Квалификация", -900.0), ("Гонка GT", 3600), ("Гонка 2", 86400)] {
+                    context.insert(ScheduleEvent(title: title, plannedStart: Date.now.addingTimeInterval(offset),
+                                                 plannedDuration: 40, stage: race))
+                }
+                let item = PersonalPlan(title: "Встреча в паддоке", start: Date.now.addingTimeInterval(2100))
+                context.insert(item)
+                item.stage = race
+                race.personalNote = "Взять пропуск"
             }
             try store.mainContext.save()
             return store

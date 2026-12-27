@@ -48,6 +48,8 @@ struct CircuitDetailView: View {
     @Query private var stages: [Stage]
     @Query private var events: [ScheduleEvent]
     let circuit: Circuit
+    var preferred: CircuitConfiguration? = nil
+    @State private var scheme: CircuitConfiguration?
     @State private var editingCircuit = false
     @State private var adding = false
     @State private var editing: CircuitConfiguration?
@@ -57,8 +59,8 @@ struct CircuitDetailView: View {
     var body: some View {
         List {
             CircuitInformationSection(circuit: circuit)
-            upcomingStagesSection
             if !circuit.configurations.isEmpty { configurationsSection }
+            upcomingStagesSection
             addConfigurationSection
         }
         .navigationTitle(circuit.shortName.isEmpty ? circuit.name : circuit.shortName)
@@ -67,7 +69,13 @@ struct CircuitDetailView: View {
                    systemImage: circuit.followsCircuit ? "star.fill" : "star") {
                 circuit.followsCircuit.toggle()
             }
-            Button("Редактировать") { editingCircuit = true }
+            Button("Редактировать", systemImage: "pencil") { editingCircuit = true }
+        }
+        .fullScreenCover(item: $scheme) { item in
+            NavigationStack {
+                CircuitSchemeView(configuration: item)
+                    .toolbar { Button("Готово") { scheme = nil } }
+            }
         }
         .sheet(isPresented: $editingCircuit) { AddCircuitView(circuit: circuit) }
         .sheet(isPresented: $adding) { EditCircuitConfigurationView(circuit: circuit) }
@@ -81,7 +89,7 @@ struct CircuitDetailView: View {
     }
 
     private var upcomingCircuitStages: [Stage] {
-        stages.filter { $0.circuit?.persistentModelID == circuit.persistentModelID && $0.endDate >= Date() }
+        SchedulePresentation.upcoming(stages.filter { $0.circuit === circuit }, now: .now)
             .sorted { $0.startDate < $1.startDate }
     }
 
@@ -120,14 +128,10 @@ struct CircuitDetailView: View {
     }
 
     private var sortedConfigurations: [CircuitConfiguration] {
-        circuit.configurations.sorted { $0.name < $1.name }
-    }
-
-    private var circuitSection: some View {
-        Section("Автодром") {
-            Text(circuit.name).font(.headline)
-            Text([circuit.city, circuit.country].filter { !$0.isEmpty }.joined(separator: ", "))
-                .foregroundStyle(.secondary)
+        let first = preferred ?? circuit.defaultConfiguration
+        return circuit.configurations.sorted {
+            if ($0 === first) != ($1 === first) { return $0 === first }
+            return $0.name < $1.name
         }
     }
 
@@ -139,6 +143,17 @@ struct CircuitDetailView: View {
             }
             ForEach(sortedConfigurations) { config in
                 configurationRow(config)
+                if let data = config.schemeData, !data.isEmpty {
+                    Button { scheme = config } label: {
+                        VStack(alignment: .leading) {
+                            if config === (preferred ?? circuit.defaultConfiguration) || sortedConfigurations.count == 1 {
+                                CircuitSchemePreview(data: data, mime: config.schemeMIMEType ?? "image/png")
+                                    .frame(maxWidth: .infinity).frame(height: 130)
+                            }
+                            Label("Открыть схему", systemImage: "arrow.up.left.and.arrow.down.right")
+                        }
+                    }.accessibilityIdentifier("scheme." + config.name)
+                }
             }
         }
     }
@@ -150,7 +165,10 @@ struct CircuitDetailView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(config.name).foregroundStyle(.primary)
-                    if circuit.defaultConfiguration === config {
+                    Image(systemName: "pencil").font(.caption).accessibilityLabel("Изменить")
+                    if preferred === config {
+                        Text("На этапе").font(.caption).foregroundStyle(.secondary)
+                    } else if circuit.defaultConfiguration === config {
                         Text("Основная").font(.caption).foregroundStyle(.secondary)
                     }
                     if config.isArchived {
@@ -159,9 +177,6 @@ struct CircuitDetailView: View {
                 }
                 Text(configurationLength(config.lengthMeters))
                     .font(.caption).foregroundStyle(.secondary)
-                if config.schemeData != nil {
-                    Label("Есть схема", systemImage: "map").font(.caption)
-                }
             }
         }
         .swipeActions {
@@ -333,6 +348,7 @@ struct CircuitSchemeContent: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
         let view = WKWebView(frame: .zero, configuration: config)
+        view.navigationDelegate = context.coordinator
         view.isOpaque = false
         return view
     }
@@ -341,6 +357,7 @@ struct CircuitSchemeContent: UIViewRepresentable {
             if context.coordinator.data != data { view.document = PDFDocument(data: data) }
         } else if let view = uiView as? WKWebView, context.coordinator.data != data {
             let html = CircuitSchemeMarkup.html(data, mime: mime, fitViewport: true)
+            view.accessibilityIdentifier = "scheme.loading"
             view.loadHTMLString(html, baseURL: nil)
         }
         context.coordinator.data = data
@@ -350,7 +367,12 @@ struct CircuitSchemeContent: UIViewRepresentable {
         if let view = uiView as? WKWebView { view.stopLoading(); view.navigationDelegate = nil }
         if let view = uiView as? PDFView { view.document = nil }
     }
-    final class Coordinator { var data: Data? }
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        var data: Data?
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            webView.accessibilityIdentifier = "scheme.loaded"
+        }
+    }
 }
 
 /// A list preview has no embedded web process; vector viewing is opened separately.

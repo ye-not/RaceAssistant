@@ -22,9 +22,10 @@ struct UpcomingStagesView: View {
     private let day: Date?
     private let root: Bool
 
-    init(day: Date? = nil, personal: Bool = false, root: Bool = false, personalRequest: Binding<Date?> = .constant(nil)) {
+    init(day: Date? = nil, personal: Bool = false, root: Bool = false, initialDay: Date = .now, personalRequest: Binding<Date?> = .constant(nil)) {
         _personalRequest = personalRequest
         self.root = root
+        _selected = State(initialValue: initialDay)
         self.day = day
         _interestedOnly = State(initialValue: personal)
     }

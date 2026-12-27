@@ -13,7 +13,13 @@ struct StageDetailView: View {
     @ScaledMetric(relativeTo: .headline) private var timeColumnWidth: CGFloat = 82
     let stage: Stage
     var isTestDay = false
-    @State private var didInitialScroll = false
+    @State private var page = 0
+    @State private var day: Date?
+    @State private var mine = false
+    @State private var withPlans = false
+    @State private var editingStage = false
+    @State private var editingPlan: PersonalPlan?
+    @State private var selectedEvent: ScheduleEvent?
 
     @State private var showingAddScheduleEvent = false
     @State private var eventToEdit: ScheduleEvent?
@@ -74,23 +80,83 @@ struct StageDetailView: View {
         }
     }
 
-    private var groupedEvents: [(date: Date, events: [ScheduleEvent])] {
+    private var visibleEvents: [ScheduleEvent] {
+        sortedEvents.filter { !mine || SchedulePresentation.relevant($0, stage: stage) }
+    }
+
+    private var days: [Date] {
         let calendar = Calendar.current
-
-        let grouped = Dictionary(grouping: sortedEvents) { event in
-            calendar.startOfDay(for: event.plannedStart)
+        var result = Set(sortedEvents.map { calendar.startOfDay(for: $0.plannedStart) })
+        if withPlans { result.formUnion(stage.plans.map { calendar.startOfDay(for: $0.start) }) }
+        var date = calendar.startOfDay(for: stage.startDate)
+        result.insert(calendar.startOfDay(for: stage.endDate))
+        for _ in 0..<366 {
+            if date > stage.endDate { break }
+            result.insert(date)
+            guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: date) else { break }
+            date = tomorrow
         }
+        if let day { result.insert(day) }
+        return result.sorted()
+    }
 
-        return grouped
-            .map {
-                (
-                    date: $0.key,
-                    events: $0.value.sorted {
-                        $0.plannedStart < $1.plannedStart
+    @ViewBuilder
+    private func schedule(_ now: Date) -> some View {
+        let calendar = Calendar.current
+        let events = visibleEvents.filter { event in
+            guard let day else { return true }
+            return calendar.isDate(event.plannedStart, inSameDayAs: day) ||
+                (event.plannedStart < day && SchedulePresentation.end(event) > day)
+        }
+        let plans = withPlans ? stage.plans.filter { plan in day.map { plan.covers($0) } ?? true } : []
+        Section {
+            if days.count > 1 {
+                Picker("День", selection: $day) {
+                    Text("Все дни").tag(Date?.none)
+                    ForEach(days, id: \.self) { date in
+                        Text(date.formatted(.dateTime.weekday().day().month())).tag(Optional(date))
                     }
-                )
+                }
             }
-            .sorted { $0.date < $1.date }
+            if !sortedEvents.isEmpty {
+                Picker("Сессии", selection: $mine) {
+                    Text("Все").tag(false)
+                    Text("По участию").tag(true)
+                }.pickerStyle(.segmented)
+            }
+            if !isTestDay && !stage.plans.isEmpty { Toggle("Показать личные события", isOn: $withPlans) }
+        }
+        if sortedEvents.isEmpty {
+            ContentUnavailableView("Расписание пустое", systemImage: "calendar.badge.clock",
+                                   description: Text("Для этапа пока нет расписания"))
+        } else if events.isEmpty {
+            Text("Нет сессий по выбранным условиям").foregroundStyle(.secondary)
+        }
+        if !plans.isEmpty {
+            let rows = events.map { ($0.plannedStart, Optional($0), PersonalPlan?.none) } +
+                plans.map { ($0.start, ScheduleEvent?.none, Optional($0)) }
+            let ordered = rows.sorted { $0.0 < $1.0 }
+            let groups = Dictionary(grouping: ordered) { calendar.startOfDay(for: $0.0) }
+            ForEach(groups.keys.sorted(), id: \.self) { date in
+                let items = groups[date] ?? []
+                Section(date.formatted(date: .abbreviated, time: .omitted)) {
+                    ForEach(items.indices, id: \.self) { i in
+                        if let plan = items[i].2 {
+                            Button { editingPlan = plan } label: { PlanSummary(plan: plan) }
+                        } else if let event = items[i].1 {
+                            eventButton(event, now: now, forceDimmed: false, groupTitle: event.groupID)
+                        }
+                    }
+                }
+            }
+        } else if day != nil {
+            Section { eventList(events, now: now, forceDimmed: false) }
+        } else {
+            let groups = Dictionary(grouping: events) { calendar.startOfDay(for: $0.plannedStart) }
+            ForEach(groups.keys.sorted(), id: \.self) { date in
+                daySection(date: date, events: groups[date] ?? [], now: now)
+            }
+        }
     }
 
     // MARK: - Schedule Groups
@@ -118,23 +184,31 @@ struct StageDetailView: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             List {
                 Section {
-                    Text(stage.season?.championship?.name ?? "Серия не указана").font(.caption).foregroundStyle(.secondary)
+                    WeekendHeader(stage: stage, now: context.date, events: visibleEvents)
+                    if let series = stage.season?.championship, !isTestDay {
+                        NavigationLink { ChampionshipDetailView(championship: series) } label: {
+                            Label(series.name, systemImage: "flag.checkered")
+                        }.accessibilityIdentifier("weekend.series")
+                    } else { Text(stage.season?.championship?.name ?? "Серия не указана") }
                     if let circuit = stage.circuit {
-                        NavigationLink { StageCircuitInfoView(stage: stage, circuit: circuit) } label: {
-                            HStack(spacing: 12) {
-                                CatalogLogo(data: circuit.logoData, symbol: "road.lanes").frame(width: 52, height: 36)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(circuit.name).font(.headline)
-                                    let config = stage.effectiveConfiguration
-                                    let length = config?.lengthMeters ?? circuit.lengthMeters
-                                    Text([config?.name, length.map { String(format: "%.3f км", $0 / 1000) }]
-                                        .compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
+                        NavigationLink { CircuitDetailView(circuit: circuit, preferred: stage.effectiveConfiguration) } label: {
+                            Label([circuit.name, stage.effectiveConfiguration?.name, circuit.city]
+                                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "), systemImage: "road.lanes")
+                        }.accessibilityIdentifier("weekend.track")
                     } else { Text("Автодром не указан").foregroundStyle(.secondary) }
+                    NavigationLink { participation } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Моё участие").bold()
+                            Text("\(stage.participationTitle) · Уведомления: \(stage.notificationMode.title)")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.accessibilityIdentifier("weekend.role")
                 }
-                StageClassesSection(stage: stage)
+                Picker("Раздел", selection: $page) {
+                    Text("Расписание").tag(0)
+                    Text("Информация").tag(1)
+                    if !isTestDay { Text("Мой план").tag(2) }
+                }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 if let race = pendingRedFlagRace {
                     Section {
                         Button {
@@ -224,115 +298,13 @@ struct StageDetailView: View {
                     }
                 }
                 
-                StageParticipationSection(stage: stage)
-
-                Section("Уведомления") {
-                    Text("Время на экранах: \(TimeZone.current.identifier). Источник: \(stage.scheduleTimeZoneIdentifier ?? "часовой пояс не указан").")
-                        .font(.caption).foregroundStyle(.secondary)
-                    StageAlertStatus(stage: stage, now: context.date)
-                    HStack {
-                        Text("Напоминания заранее")
-
-                        Spacer()
-
-                        Picker("", selection: notificationModeBinding) {
-                            ForEach(StageNotificationMode.allCases, id: \.self) { mode in
-                                Text(mode == .none ? "Выкл." : mode.title)
-                                    .tag(mode)
-                            }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                    }
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Напоминать за")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-
-                        HStack(spacing: 12) {
-                            reminderButton(
-                                title: "10 мин",
-                                isOn: stage.stageRemind10Minutes
-                            ) {
-                                stage.stageRemind10Minutes.toggle()
-                                notificationSettingsChanged()
-                            }
-
-                            reminderButton(
-                                title: "5 мин",
-                                isOn: stage.stageRemind5Minutes
-                            ) {
-                                stage.stageRemind5Minutes.toggle()
-                                notificationSettingsChanged()
-                            }
-
-                            reminderButton(
-                                title: "1 мин",
-                                isOn: stage.stageRemind1Minute
-                            ) {
-                                stage.stageRemind1Minute.toggle()
-                                notificationSettingsChanged()
-                            }
-
-                            Spacer()
-                        }
-                        .disabled(stage.notificationMode == .none)
-                        .opacity(stage.notificationMode == .none ? 0.35 : 1.0)
-                    }
-                    .padding(.vertical, 3)
-
-                    if stage.notificationMode == .myRole && !stage.isInterested {
-                        Text("Чтобы получать напоминания по участию, выберите участие на этапе.")
-                            .font(.caption).foregroundStyle(.orange)
-                    } else if stage.notificationMode != .none &&
-                                !stage.stageRemind1Minute && !stage.stageRemind5Minutes && !stage.stageRemind10Minutes {
-                        Text("Напоминания заранее выключены. Выберите интервал.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
+                switch page {
+                case 1: information
+                case 2: WeekendPlan(stage: stage, day: day ?? stage.startDate)
+                default: schedule(context.date)
                 }
-
-                if sortedEvents.isEmpty {
-                    ContentUnavailableView(
-                        "Расписание пустое",
-                        systemImage: "calendar.badge.clock",
-                        description: Text("Добавь первую строку расписания")
-                    )
-                } else {
-                    ForEach(groupedEvents, id: \.date) { group in
-                        daySection(
-                            date: group.date,
-                            events: group.events,
-                            now: context.date
-                        )
-                    }
-                }
-                if let circuit = stage.circuit {
-                    Section("Конфигурация этапа") {
-                        ConfigurationPicker(circuit: circuit, selection: Binding(
-                            get: { stage.circuitConfiguration },
-                            set: { value in
-                                stage.circuitConfiguration = value
-                                notificationSettingsChanged()
-                            }
-                        ), showsSchemeLink: false)
-                    }
-                }
-                Section("Управление расписанием") {
-                    Button("Добавить событие", systemImage: "plus") { showingAddScheduleEvent = true }
-                    if !isTestDay {
-                        NavigationLink { StageScheduleFilesView(stage: stage) } label: {
-                            Label("Файлы расписания и импорт", systemImage: "doc")
-                        }
-                    }
-                    if SchedulePresentation.isSafetyCar(stage.myRole) || !allSafetyCarPeriods.isEmpty {
-                        NavigationLink { SafetyCarStatisticsView(stage: stage) } label: {
-                            Label("Статистика SC за этап", systemImage: "chart.bar")
-                        }
-                    }
-                }
-                RaceWeekendSection(stage: stage)
             }
+            .listSectionSpacing(14)
         }
         .navigationTitle(stage.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -350,11 +322,15 @@ struct StageDetailView: View {
                 }
             }
         }
-        .task {
-            guard !didInitialScroll else { return }
-            didInitialScroll = true
-            scrollToNow(proxy)
         }
+        .sheet(isPresented: $editingStage) { EditStageView(stage: stage) }
+        .sheet(item: $editingPlan) { item in PlanEditor(existing: item, day: item.start) { _ in } }
+        .confirmationDialog(selectedEvent?.title ?? "Сессия", isPresented: Binding(
+            get: { selectedEvent != nil }, set: { if !$0 { selectedEvent = nil } }
+        ), titleVisibility: .visible, presenting: selectedEvent) { event in
+            Button("Изменить событие") { eventToEdit = event }
+            if event.status == "scheduled" { Button("Перенести") { eventToShift = event } }
+            Button("Закрыть", role: .cancel) {}
         }
         .sheet(isPresented: $showingAddScheduleEvent) {
             AddScheduleEventView(stage: stage)
@@ -371,6 +347,112 @@ struct StageDetailView: View {
         .sheet(isPresented: $showingSafetyCarPanel) {
             SafetyCarPanelView(stage: stage)
         }
+    }
+
+    private var participation: some View {
+        List {
+            if !isTestDay { Section { PlannerActions(stage: stage) } }
+            StageParticipationSection(stage: stage)
+
+            Section("Уведомления") {
+                Text("Время на экранах: \(TimeZone.current.identifier). Источник: \(stage.scheduleTimeZoneIdentifier ?? "часовой пояс не указан").")
+                    .font(.caption).foregroundStyle(.secondary)
+                StageAlertStatus(stage: stage, now: .now)
+                HStack {
+                    Text("Напоминания заранее")
+
+                    Spacer()
+
+                    Picker("", selection: notificationModeBinding) {
+                        ForEach(StageNotificationMode.allCases, id: \.self) { mode in
+                            Text(mode == .none ? "Выкл." : mode.title)
+                                .tag(mode)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Напоминать за")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+
+                    HStack(spacing: 12) {
+                        reminderButton(
+                            title: "10 мин",
+                            isOn: stage.stageRemind10Minutes
+                        ) {
+                            stage.stageRemind10Minutes.toggle()
+                            notificationSettingsChanged()
+                        }
+
+                        reminderButton(
+                            title: "5 мин",
+                            isOn: stage.stageRemind5Minutes
+                        ) {
+                            stage.stageRemind5Minutes.toggle()
+                            notificationSettingsChanged()
+                        }
+
+                        reminderButton(
+                            title: "1 мин",
+                            isOn: stage.stageRemind1Minute
+                        ) {
+                            stage.stageRemind1Minute.toggle()
+                            notificationSettingsChanged()
+                        }
+
+                        Spacer()
+                    }
+                    .disabled(stage.notificationMode == .none)
+                    .opacity(stage.notificationMode == .none ? 0.35 : 1.0)
+                }
+                .padding(.vertical, 3)
+
+                if stage.notificationMode == .myRole && !stage.isInterested {
+                    Text("Чтобы получать напоминания по участию, выберите участие на этапе.")
+                        .font(.caption).foregroundStyle(.orange)
+                } else if stage.notificationMode != .none &&
+                            !stage.stageRemind1Minute && !stage.stageRemind5Minutes && !stage.stageRemind10Minutes {
+                    Text("Напоминания заранее выключены. Выберите интервал.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+
+        }.navigationTitle("Моё участие")
+    }
+
+    @ViewBuilder
+    private var information: some View {
+        if !isTestDay { StageResources(stage: stage) }
+        StageClassesSection(stage: stage)
+        if !isTestDay { Button("Изменить этап", systemImage: "pencil") { editingStage = true } }
+        if let circuit = stage.circuit {
+            Section("Конфигурация этапа") {
+                ConfigurationPicker(circuit: circuit, selection: Binding(
+                    get: { stage.circuitConfiguration },
+                    set: { value in
+                        stage.circuitConfiguration = value
+                        notificationSettingsChanged()
+                    }
+                ), showsSchemeLink: false)
+            }
+        }
+        Section("Управление расписанием") {
+            Button("Добавить событие", systemImage: "plus") { showingAddScheduleEvent = true }
+            if !isTestDay {
+                NavigationLink { StageScheduleFilesView(stage: stage) } label: {
+                    Label("Файлы расписания и импорт", systemImage: "doc")
+                }
+            }
+            if SchedulePresentation.isSafetyCar(stage.myRole) || !allSafetyCarPeriods.isEmpty {
+                NavigationLink { SafetyCarStatisticsView(stage: stage) } label: {
+                    Label("Статистика SC за этап", systemImage: "chart.bar")
+                }
+            }
+        }
+        RaceWeekendSection(stage: stage)
     }
 
     // MARK: - Notification Mode Binding
@@ -701,6 +783,8 @@ struct StageDetailView: View {
 
     private func scrollToNow(_ proxy: ScrollViewProxy) {
         guard canScrollToNow else { return }
+        page = 0
+        day = nil
         let now = Date()
         let today = Calendar.current.startOfDay(for: now)
         manuallyCollapsedDays.remove(today)
@@ -811,7 +895,7 @@ struct StageDetailView: View {
             if event.isRace && storedInterruptions.contains(where: { $0.raceID == event.notificationID }) {
                 raceToControl = event
             }
-            else { eventToEdit = event }
+            else { selectedEvent = event }
         } label: {
             eventRow(
                 event,
@@ -1160,16 +1244,7 @@ struct StageDetailView: View {
         _ event: ScheduleEvent,
         now: Date
     ) -> Bool {
-        guard
-            event.status == "scheduled",
-            event.plannedDuration > 0
-        else {
-            return false
-        }
-
-        return
-            now >= event.plannedStart &&
-            now < eventEnd(event)
+        SchedulePresentation.current([event], now: now) != nil
     }
 
     // MARK: - Past
@@ -1241,11 +1316,7 @@ struct StageDetailView: View {
     private func eventEnd(
         _ event: ScheduleEvent
     ) -> Date {
-        Calendar.current.date(
-            byAdding: .minute,
-            value: event.plannedDuration,
-            to: event.plannedStart
-        ) ?? event.plannedStart
+        SchedulePresentation.end(event)
     }
 
     // MARK: - Role Display

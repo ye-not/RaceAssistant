@@ -24,13 +24,17 @@ struct CircuitInformationSection: View {
         Section("Об автодроме") {
             CatalogLogo(data: circuit.logoData, symbol: "road.lanes").frame(height: 70).frame(maxWidth: .infinity)
             Text(circuit.name).font(.headline)
-            Text([circuit.city, circuit.country].filter { !$0.isEmpty }.joined(separator: ", ")).foregroundStyle(.secondary)
-            if let length = circuit.defaultConfiguration?.lengthMeters ?? circuit.lengthMeters {
+            let place = [circuit.city, circuit.country].filter { !$0.isEmpty }.joined(separator: ", ")
+            if !place.isEmpty { Text(place).foregroundStyle(.secondary) }
+            if circuit.defaultConfiguration?.lengthMeters == nil, let length = circuit.lengthMeters {
                 LabeledContent("Длина", value: String(format: "%.3f км", length / 1000))
             }
             if !circuit.circuitDescription.isEmpty { Text(circuit.circuitDescription) }
-            if let url = URL(string: circuit.website), ["https", "http"].contains(url.scheme ?? "") {
+            if let url = ResourceLink.url(circuit.website) {
                 Link(destination: url) { Label("Сайт автодрома", systemImage: "globe") }
+            }
+            if circuit.sourceURL != circuit.website, let source = ResourceLink.url(circuit.sourceURL) {
+                Link("Источник данных", destination: source)
             }
             if circuit.hasCoordinates {
                 Button("Построить маршрут", systemImage: "arrow.triangle.turn.up.right.diamond") { choosingNavigator = true }
@@ -62,30 +66,5 @@ struct CircuitInformationSection: View {
             components.queryItems = [URLQueryItem(name: "daddr", value: "\(lat),\(lon)"), URLQueryItem(name: "dirflg", value: "d")]
         }
         if let url = components.url { openURL(url) }
-    }
-}
-
-struct StageCircuitInfoView: View {
-    let stage: Stage
-    let circuit: Circuit
-    var body: some View {
-        List {
-            if let configuration = stage.effectiveConfiguration, configuration.schemeData != nil {
-                Section("Схема трассы") {
-                    if let data = configuration.schemeData {
-                        CircuitSchemePreview(data: data, mime: configuration.schemeMIMEType ?? "image/png")
-                            .frame(height: 280)
-                    }
-                    NavigationLink {
-                        CircuitSchemeView(configuration: configuration)
-                    } label: {
-                        Label("Открыть на весь экран", systemImage: "arrow.up.left.and.arrow.down.right")
-                    }
-                }
-            }
-            CircuitInformationSection(circuit: circuit)
-        }
-        .navigationTitle(circuit.shortName.isEmpty ? circuit.name : circuit.shortName)
-        .navigationBarTitleDisplayMode(.inline)
     }
 }

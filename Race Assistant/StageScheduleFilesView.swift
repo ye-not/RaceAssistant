@@ -59,7 +59,9 @@ struct StageScheduleFilesView: View {
     }
     #endif
 
-    private var bundledURL: URL? {
+    private var bundledURL: URL? { Self.bundle(for: stage) }
+
+    static func bundle(for stage: Stage) -> URL? {
         guard let seedURL = Bundle.main.url(forResource: "RaceAssistantSeed", withExtension: "json"),
               let data = try? Data(contentsOf: seedURL),
               let seed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],

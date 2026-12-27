@@ -21,7 +21,7 @@ struct PlanEditor: View {
     @State private var message = ""
     @State private var saved = false
 
-    init(existing: PersonalPlan?, day: Date, onSave: @escaping (Date) -> Void) {
+    init(existing: PersonalPlan?, day: Date, initialStage: Stage? = nil, onSave: @escaping (Date) -> Void) {
         self.existing = existing
         self.onSave = onSave
         let date = existing?.start ?? Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: day) ?? day
@@ -31,7 +31,7 @@ struct PlanEditor: View {
         _timed = State(initialValue: existing?.end != nil)
         _place = State(initialValue: existing?.place ?? "")
         _note = State(initialValue: existing?.note ?? "")
-        _stage = State(initialValue: existing?.stage)
+        _stage = State(initialValue: existing?.stage ?? initialStage)
         _remind = State(initialValue: existing?.remind ?? false)
     }
 
