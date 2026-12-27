@@ -44,7 +44,8 @@ struct BackupPreferences: Codable, Equatable {
 struct PortableBackup: Codable {
     static let limit = 128 * 1024 * 1024
     private static let legacy = Data("RaceAssistant/1\n".utf8)
-    private static let magic = Data("RaceAssistant/2\n".utf8)
+    private static let previous = Data("RaceAssistant/2\n".utf8)
+    private static let magic = Data("RaceAssistant/3\n".utf8)
     var preferences: BackupPreferences
     var counts: [String: Int] = [:]
     var columns: [String: Data] = [:]
@@ -59,11 +60,13 @@ struct PortableBackup: Codable {
     static func decode(_ data: Data) throws -> Self {
         guard data.count <= limit else { throw BackupError.limit }
         let v1 = data.starts(with: legacy)
-        guard v1 || data.starts(with: magic) else { throw BackupError.version }
+        let v3 = data.starts(with: magic)
+        guard v1 || v3 || data.starts(with: previous) else { throw BackupError.version }
         let bytes = data.dropFirst(magic.count)
         let body = bytes.dropFirst(32)
         guard Data(SHA256.hash(data: body)) == bytes.prefix(32),
               let copy = try? PropertyListDecoder().decode(Self.self, from: body),
+              (copy.columns["Stage.personalNote"] != nil) == v3,
               copy.counts.count == (v1 ? 15 : 16), (copy.counts["PersonalPlan"] == nil) == v1, copy.counts.values.allSatisfy({ (0...100_000).contains($0) }),
               copy.counts.values.reduce(0,+) <= 150_000,
               (0...5).contains(copy.preferences.seed), (0...16).contains(copy.preferences.catalog)
@@ -231,6 +234,12 @@ private final class BackupGraph {
             else { throw BackupError.damaged }
         } else {
             guard try context.fetchCount(FetchDescriptor<PersonalPlan>()) == 0 else { throw BackupError.damaged }
+        }
+        if source == nil || source?.columns["Stage.personalNote"] != nil {
+            try field(stageRows, "personalNote", \.personalNote)
+            try field(stageRows, "personalLinks", \.personalLinks)
+            try field(seasonRows, "personalLinks", \.personalLinks)
+            try field(championshipRows, "personalLinks", \.personalLinks)
         }
         register(championshipRows)
         try field(championshipRows, "name", \.name)

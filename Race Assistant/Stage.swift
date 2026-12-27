@@ -22,6 +22,8 @@ enum StageNotificationMode: String, Codable, CaseIterable {
 
 @Model
 final class Stage {
+    var personalLinks: String = ""
+    var personalNote: String = ""
     var plans: [PersonalPlan] = []
     var followsStage: Bool = false
     var pinnedToCalendar: Bool = false

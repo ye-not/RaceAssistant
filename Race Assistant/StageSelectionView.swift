@@ -93,6 +93,7 @@ struct SearchableOptionsView: View {
 }
 
 struct ChampionshipManagementView: View {
+    @State private var pending: [Championship] = []
     @Environment(\.modelContext) private var context
     @Query(sort: \Championship.name) private var championships: [Championship]
     @State private var search = ""
@@ -108,7 +109,14 @@ struct ChampionshipManagementView: View {
                 NavigationLink { ChampionshipDetailView(championship: championship) } label: { Text(championship.name) }
             }
             .onDelete { indices in
-                let removing = indices.map { visible[$0] }
+                pending = indices.map { visible[$0] }
+            }
+        }
+        .alert("Удалить чемпионат, сезоны, этапы и личные заметки со ссылками?", isPresented: Binding(
+            get: { !pending.isEmpty }, set: { if !$0 { pending = [] } }
+        ), presenting: pending) { removing in
+            Button("Отмена", role: .cancel) {}
+            Button("Удалить", role: .destructive) {
                 for championship in removing {
                     for event in championship.seasons.flatMap(\.stages).flatMap(\.scheduleEvents) {
                         NotificationManager.shared.removeNotifications(for: event)
@@ -120,7 +128,7 @@ struct ChampionshipManagementView: View {
                     PhoneWatchConnectivityManager.shared.sendPreferredStage()
                 } catch { context.rollback() }
             }
-        }
+        } message: { Text($0.map(\.name).joined(separator: ", ")) }
         .searchable(text: $search, prompt: "Найти чемпионат")
         .navigationTitle("Чемпионаты")
         .toolbar { Button { adding = true } label: { Image(systemName: "plus") } }

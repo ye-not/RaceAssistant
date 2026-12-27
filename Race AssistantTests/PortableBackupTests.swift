@@ -52,6 +52,10 @@ struct PortableBackupTests {
             task.completedAt = .now
             context.insert(task)
             let travel = PersonalPlan(title: "Arrival", start: stage.startDate.addingTimeInterval(-172800))
+            stage.personalNote = "Synthetic note"
+            stage.personalLinks = "https://example.org/stage"
+            season.personalLinks = "https://example.org/season"
+            series.personalLinks = "https://example.org/series"
             travel.stage = stage
             travel.note = "Synthetic"
             travel.remind = true
@@ -79,6 +83,9 @@ struct PortableBackupTests {
             #expect(savedPlans.count == 1)
             let plan = try #require(savedPlans.first)
             #expect(plan.planID == travel.planID && plan.start == travel.start && plan.remind)
+            #expect(plan.stage?.personalNote == stage.personalNote && plan.stage?.personalLinks == stage.personalLinks)
+            #expect(plan.stage?.season?.personalLinks == season.personalLinks)
+            #expect(plan.stage?.season?.championship?.personalLinks == series.personalLinks)
             #expect(plan.stage === result.stage && plan.note == travel.note)
             #expect(plan.stage?.followsStage == true && plan.stage?.circuit?.followsCircuit == true)
             #expect(result.title == "Edited" && result.status == "finished")

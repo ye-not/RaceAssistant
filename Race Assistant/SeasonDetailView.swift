@@ -13,6 +13,7 @@ struct SeasonDetailView: View {
         season.stages.sorted { $0.startDate < $1.startDate }
     }
 
+    @State private var removing: Stage?
     var body: some View {
         List {
             if season.stages.contains(where: { SchedulePresentation.isSafetyCar($0.myRole) || !$0.scheduleEvents.flatMap(\.safetyCarPeriods).isEmpty }) {
@@ -60,7 +61,7 @@ struct SeasonDetailView: View {
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
-                            deleteStage(stage)
+                            removing = stage
                         } label: {
                             Label("Удалить", systemImage: "trash")
                         }
@@ -75,6 +76,12 @@ struct SeasonDetailView: View {
                 }
             }
         }
+        .alert("Удалить этап вместе с личными заметками и ссылками?", isPresented: Binding(
+            get: { removing != nil }, set: { if !$0 { removing = nil } }
+        ), presenting: removing) { stage in
+            Button("Удалить", role: .destructive) { deleteStage(stage) }
+            Button("Отмена", role: .cancel) {}
+        } message: { Text($0.name) }
         .navigationTitle("Сезон \(String(season.year))")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

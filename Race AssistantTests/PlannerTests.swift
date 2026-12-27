@@ -63,6 +63,13 @@ struct PlannerTests {
         old.mainContext.insert(stage)
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         var graph = try PortableBackup.capture(old.mainContext, defaults: defaults)
+        graph.columns = graph.columns.filter { !$0.key.hasSuffix(".personalLinks") && $0.key != "Stage.personalNote" }
+        let v2Body = try PropertyListEncoder().encode(graph)
+        let v2File = Data("RaceAssistant/2\n".utf8) + Data(SHA256.hash(data: v2Body)) + v2Body
+        let v2 = try memory()
+        try PortableBackup.decode(v2File).populate(v2.mainContext)
+        let prior = try #require(v2.mainContext.fetch(FetchDescriptor<Stage>()).first)
+        #expect(prior.personalNote.isEmpty && prior.personalLinks.isEmpty && prior.participation == .official)
         graph.counts.removeValue(forKey: "PersonalPlan")
         graph.columns = graph.columns.filter { !$0.key.hasPrefix("PersonalPlan.") &&
             !["Stage.followsStage","Stage.pinnedToCalendar","Circuit.followsCircuit"].contains($0.key) }

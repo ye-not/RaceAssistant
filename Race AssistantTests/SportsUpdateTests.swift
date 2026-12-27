@@ -170,6 +170,8 @@ extension SportsUpdateTests {
         let entry = PersonalPlan(title: "Travel", start: stage.startDate.addingTimeInterval(-172800))
         entry.stage = stage
         entry.note = "Synthetic"
+        stage.personalNote = "Travel"
+        stage.personalLinks = "https://example.org"
         context.insert(entry)
         try context.save()
         let id = entry.planID
@@ -181,6 +183,7 @@ extension SportsUpdateTests {
         _ = try changed.apply(to: stage, context: context)
         let items = try ModelContext(store).fetch(FetchDescriptor<PersonalPlan>())
         #expect(items.count == 1 && items.first?.planID == id)
+        #expect(items.first?.stage?.personalNote == "Travel" && items.first?.stage?.personalLinks == "https://example.org")
         #expect(items.first?.note == "Synthetic" && items.first?.stage?.name == stage.name)
         #expect(stage.scheduleEvents.count == 1)
     }

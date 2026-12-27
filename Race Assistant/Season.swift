@@ -3,6 +3,7 @@ import SwiftData
 
 @Model
 final class Season {
+    var personalLinks: String = ""
     // Legacy field kept for compatibility with existing stores.
     var year: Int
 

@@ -3,6 +3,7 @@ import SwiftData
 
 @Model
 final class Championship {
+    var personalLinks: String = ""
     var name: String
     @Attribute(.externalStorage) var logoData: Data?
     var isFollowed: Bool = false
