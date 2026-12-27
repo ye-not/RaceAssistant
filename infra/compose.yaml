@@ -1,0 +1,73 @@
+x-service: &base
+  restart: unless-stopped
+  stop_grace_period: 45s
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: local
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  db:
+    <<: *base
+    image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+    network_mode: none
+    command: [postgres, -c, listen_addresses=, -c, log_min_error_statement=panic, -c, log_parameter_max_length_on_error=0, -c, log_error_verbosity=terse]
+    environment:
+      POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=reject
+      POSTGRES_PASSWORD_FILE: /run/db-key
+    volumes:
+      - ${STATE:?}/pg:/var/lib/postgresql/data
+      - ${STATE:?}/conf/db-key:/run/db-key:ro
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "test \"$$(head -1 $$PGDATA/postmaster.pid)\" = 1 && gosu postgres psql -X -d ra_backend -tAc 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  app:
+    <<: *base
+    build: {context: ../backend, target: production}
+    depends_on:
+      db: {condition: service_healthy}
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      RA_DOMAIN: ${DOMAIN:?}
+      RA_KEY_FILE: /run/app-key
+      RA_DB_USER: nobody
+      RA_DB_SOCKET: /var/run/postgresql
+      RA_DB_PORT: "5432"
+    volumes:
+      - socket:/var/run/postgresql:ro
+      - ${STATE}/conf/app-key:/run/app-key:ro
+      - ${STATE}/media:/media
+      - ${STATE}/static:/static
+    healthcheck:
+      test: ["CMD", "python", "config/probe.py"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+  proxy:
+    <<: *base
+    image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    user: "101:101"
+    entrypoint: [nginx, -g, "daemon off;"]
+    depends_on:
+      app: {condition: service_healthy}
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    ports: ["${BIND:-127.0.0.1}:443:8443"]
+    volumes:
+      - ${STATE}/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${STATE}/tls:/tls:ro
+      - ${STATE}/static:/static:ro
+    healthcheck:
+      test: [CMD, wget, -qO-, "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+volumes:
+  socket: {}

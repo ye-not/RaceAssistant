@@ -1,0 +1,58 @@
+pid /tmp/nginx.pid;
+error_log /dev/stderr crit;
+events {}
+http {
+    include /etc/nginx/mime.types;
+    access_log off;
+    server_tokens off;
+    client_body_temp_path /tmp/body;
+    proxy_temp_path /tmp/proxy;
+    fastcgi_temp_path /tmp/fastcgi;
+    uwsgi_temp_path /tmp/uwsgi;
+    scgi_temp_path /tmp/scgi;
+    ssl_certificate /tls/fullchain.pem;
+    ssl_certificate_key /tls/key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    limit_req_zone $binary_remote_addr zone=api:2m rate=10r/s;
+    limit_req_zone $binary_remote_addr zone=editor:2m rate=3r/s;
+    limit_req_zone $binary_remote_addr zone=login:2m rate=6r/m;
+    limit_req_status 429;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-SSL "";
+    proxy_set_header X-Forwarded-Protocol "";
+    server {
+        listen 127.0.0.1:8080;
+        location = /health { return 200 "ok"; }
+    }
+    server {
+        listen 8443 ssl default_server;
+        ssl_reject_handshake on;
+        return 444;
+    }
+    server {
+        listen 8443 ssl;
+        server_name api.@DOMAIN@;
+        location ~ ^/v[12]/ {
+            limit_except GET { deny all; }
+            limit_req zone=api burst=30 nodelay;
+            proxy_pass http://app:8000;
+        }
+        location / { return 404; }
+    }
+    server {
+        listen 8443 ssl;
+        server_name editor.@DOMAIN@;
+        location /static/ { root /; }
+        location = /editor/login/ {
+            limit_req zone=login burst=5 nodelay;
+            proxy_pass http://app:8000;
+        }
+        location /editor/ {
+            limit_req zone=editor burst=15 nodelay;
+            proxy_pass http://app:8000;
+        }
+        location / { return 404; }
+    }
+}

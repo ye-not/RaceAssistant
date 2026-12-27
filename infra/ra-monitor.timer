@@ -1,0 +1,10 @@
+[Unit]
+Description=Race Assistant monitor
+
+[Timer]
+Unit=ra@monitor.service
+Persistent=true
+OnCalendar=*:02/5
+
+[Install]
+WantedBy=timers.target

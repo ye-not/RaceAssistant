@@ -1,0 +1,11 @@
+[Unit]
+Description=Race Assistant %i
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/ra/ops
+ExecStart=/opt/ra-current/infra/ra %i
+TimeoutStartSec=2h
+UMask=0077
