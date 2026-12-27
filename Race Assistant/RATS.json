@@ -1,0 +1,853 @@
+{
+  "schemaVersion": 5,
+  "generatedFrom": "RA-TEST-001 · Race Assistant Test · Синтетические данные",
+  "referenceData": {
+    "roles": [
+      {
+        "name": "Техническая инспекция",
+        "shortName": "TI",
+        "active": true
+      },
+      {
+        "name": "Race Control",
+        "shortName": "RC",
+        "active": true
+      },
+      {
+        "name": "Спортивные комиссары",
+        "shortName": "КСК",
+        "active": true
+      },
+      {
+        "name": "Safety car",
+        "shortName": "SC",
+        "active": true
+      },
+      {
+        "name": "Leading car",
+        "shortName": "LC",
+        "active": true
+      },
+      {
+        "name": "Medical car",
+        "shortName": "MC",
+        "active": true
+      }
+    ],
+    "raceClasses": [
+      {
+        "name": "RATS GT",
+        "shortName": "RATS GT",
+        "active": true
+      },
+      {
+        "name": "RATS Touring",
+        "shortName": "RATS Touring",
+        "active": true
+      }
+    ],
+    "circuits": [
+      {
+        "name": "ADM Raceway",
+        "shortName": "ADM",
+        "city": "Мячково",
+        "country": "Россия",
+        "lengthMeters": 3240
+      },
+      {
+        "name": "Igora Drive",
+        "shortName": "Igora",
+        "city": "Санкт-Петербург",
+        "country": "Россия",
+        "lengthMeters": 5183
+      },
+      {
+        "name": "Moscow Raceway",
+        "shortName": "MRW",
+        "city": "Волоколамск",
+        "country": "Россия",
+        "lengthMeters": 3931
+      }
+    ]
+  },
+  "series": [
+    {
+      "name": "Race Assistant Test Series (RATS) · Тест",
+      "organizer": "Race Assistant",
+      "discipline": "Кольцевые (авто)",
+      "seasons": [
+        {
+          "stages": [
+            {
+              "name": "Тестовый день 09.09",
+              "format": "Тест",
+              "circuitName": "ADM Raceway",
+              "startDate": "2026-09-09",
+              "endDate": "2026-09-09",
+              "streamURL": null
+            },
+            {
+              "name": "RATS · Гоночный день",
+              "format": "Тест",
+              "circuitName": "Moscow Raceway",
+              "startDate": "2026-12-27",
+              "endDate": "2026-12-28"
+            }
+          ],
+          "name": "2026",
+          "declaredStartYear": 2026,
+          "declaredEndYear": 2026
+        },
+        {
+          "name": "2027",
+          "declaredStartYear": 2027,
+          "declaredEndYear": 2027,
+          "stages": [
+            {
+              "name": "RATS · Зимний кубок",
+              "format": "Тест",
+              "circuitName": "Igora Drive",
+              "startDate": "2027-01-10",
+              "endDate": "2027-01-10"
+            }
+          ]
+        }
+      ],
+      "logoAsset": "Series_RATS"
+    }
+  ],
+  "scheduleImports": [
+    {
+      "seriesName": "Race Assistant Test Series (RATS) · Тест",
+      "seasonYear": 2026,
+      "stageName": "Тестовый день 09.09",
+      "events": [
+        {
+          "sourceRow": 1,
+          "date": "2026-09-09",
+          "startTime": "08:30",
+          "endTime": "09:00",
+          "durationMinutes": 30,
+          "title": "Техническая инспекция",
+          "type": "Административка",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [
+            "TI"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "TI",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 2,
+          "date": "2026-09-09",
+          "startTime": "09:00",
+          "endTime": "09:20",
+          "durationMinutes": 20,
+          "title": "Брифинг служб",
+          "type": "Административка",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [
+            "RC",
+            "SC",
+            "LC",
+            "MC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "RC, SC, LC, MC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 3,
+          "date": "2026-09-09",
+          "startTime": "09:30",
+          "endTime": "10:00",
+          "durationMinutes": 30,
+          "title": "Тренировка Safety & Medical Cars",
+          "type": "Процедура RC",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [
+            "SC",
+            "LC",
+            "MC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "SC, LC, MC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 4,
+          "date": "2026-09-09",
+          "startTime": "10:00",
+          "endTime": "10:20",
+          "durationMinutes": 20,
+          "title": "Инспекция трассы",
+          "type": "Процедура RC",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [
+            "SC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "SC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 5,
+          "date": "2026-09-09",
+          "startTime": "10:30",
+          "endTime": "11:15",
+          "durationMinutes": 45,
+          "title": "Свободная практика 1",
+          "type": "Спортивная активность",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": null,
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 6,
+          "date": "2026-09-09",
+          "startTime": "11:20",
+          "endTime": "11:30",
+          "durationMinutes": 10,
+          "title": "Круг проверки",
+          "type": "Процедура RC",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [
+            "LC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "LC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 7,
+          "date": "2026-09-09",
+          "startTime": "11:40",
+          "endTime": "12:25",
+          "durationMinutes": 45,
+          "title": "Свободная практика 2",
+          "type": "Спортивная активность",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": null,
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 8,
+          "date": "2026-09-09",
+          "startTime": "12:30",
+          "endTime": "13:00",
+          "durationMinutes": 30,
+          "title": "Перерыв",
+          "type": "Административка",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": null,
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 9,
+          "date": "2026-09-09",
+          "startTime": "13:10",
+          "endTime": "13:30",
+          "durationMinutes": 20,
+          "title": "Квалификация",
+          "type": "Спортивная активность",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": null,
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 10,
+          "date": "2026-09-09",
+          "startTime": "13:35",
+          "endTime": "13:45",
+          "durationMinutes": 10,
+          "title": "Круг проверки",
+          "type": "Процедура RC",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [
+            "LC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "LC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 11,
+          "date": "2026-09-09",
+          "startTime": "14:00",
+          "endTime": "14:10",
+          "durationMinutes": 10,
+          "title": "Pits Open",
+          "type": "Стартовая процедура",
+          "isRace": false,
+          "groupID": "test-race-1-start",
+          "classShortNames": [],
+          "roleShortNames": [
+            "SC",
+            "LC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "SC, LC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 12,
+          "date": "2026-09-09",
+          "startTime": "14:10",
+          "endTime": "14:20",
+          "durationMinutes": 10,
+          "title": "Pits Closed",
+          "type": "Стартовая процедура",
+          "isRace": false,
+          "groupID": "test-race-1-start",
+          "classShortNames": [],
+          "roleShortNames": [
+            "SC",
+            "LC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "SC, LC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 13,
+          "date": "2026-09-09",
+          "startTime": "14:20",
+          "endTime": "14:25",
+          "durationMinutes": 5,
+          "title": "Formation Lap",
+          "type": "Стартовая процедура",
+          "isRace": false,
+          "groupID": "test-race-1-start",
+          "classShortNames": [],
+          "roleShortNames": [
+            "SC",
+            "LC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "SC, LC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 14,
+          "date": "2026-09-09",
+          "startTime": "14:25",
+          "endTime": "15:15",
+          "durationMinutes": 50,
+          "title": "Гонка 1",
+          "type": "Гонка",
+          "isRace": true,
+          "groupID": "test-race-1-start",
+          "classShortNames": [],
+          "roleShortNames": [
+            "SC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "SC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 15,
+          "date": "2026-09-09",
+          "startTime": "15:15",
+          "endTime": "15:25",
+          "durationMinutes": 10,
+          "title": "Круг проверки",
+          "type": "Процедура RC",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [
+            "LC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "LC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 16,
+          "date": "2026-09-09",
+          "startTime": "16:00",
+          "endTime": "16:30",
+          "durationMinutes": 30,
+          "title": "Свободная практика 3",
+          "type": "Спортивная активность",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": null,
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 17,
+          "date": "2026-09-09",
+          "startTime": "17:00",
+          "endTime": "17:20",
+          "durationMinutes": 20,
+          "title": "Квалификация 2",
+          "type": "Спортивная активность",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": null,
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 18,
+          "date": "2026-09-09",
+          "startTime": "17:30",
+          "endTime": "17:40",
+          "durationMinutes": 10,
+          "title": "Pits Open",
+          "type": "Стартовая процедура",
+          "isRace": false,
+          "groupID": "test-race-2-start",
+          "classShortNames": [],
+          "roleShortNames": [
+            "SC",
+            "LC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "SC, LC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 19,
+          "date": "2026-09-09",
+          "startTime": "17:40",
+          "endTime": "17:45",
+          "durationMinutes": 5,
+          "title": "Formation Lap",
+          "type": "Стартовая процедура",
+          "isRace": false,
+          "groupID": "test-race-2-start",
+          "classShortNames": [],
+          "roleShortNames": [
+            "SC",
+            "LC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "SC, LC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 20,
+          "date": "2026-09-09",
+          "startTime": "17:45",
+          "endTime": "18:35",
+          "durationMinutes": 50,
+          "title": "Гонка 2",
+          "type": "Гонка",
+          "isRace": true,
+          "groupID": "test-race-2-start",
+          "classShortNames": [],
+          "roleShortNames": [
+            "SC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "SC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 21,
+          "date": "2026-09-09",
+          "startTime": "18:35",
+          "endTime": "18:45",
+          "durationMinutes": 10,
+          "title": "Круг проверки",
+          "type": "Процедура RC",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [
+            "LC"
+          ],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": "LC",
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 22,
+          "date": "2026-09-09",
+          "startTime": "19:00",
+          "endTime": "19:30",
+          "durationMinutes": 30,
+          "title": "Подведение итогов",
+          "type": "Административка",
+          "isRace": false,
+          "groupID": null,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "sourceParticipantsText": null,
+          "sourceOfficialsText": null,
+          "remind10Minutes": true,
+          "remind5Minutes": true,
+          "remind1Minute": true
+        }
+      ],
+      "seasonName": "2026",
+      "timeZoneIdentifier": "Europe/Moscow"
+    },
+    {
+      "seriesName": "Race Assistant Test Series (RATS) · Тест",
+      "seasonName": "2026",
+      "seasonYear": 2026,
+      "stageName": "RATS · Гоночный день",
+      "timeZoneIdentifier": "Europe/Moscow",
+      "events": [
+        {
+          "sourceRow": 1,
+          "date": "2026-12-27",
+          "startTime": "12:01",
+          "endTime": "12:04",
+          "durationMinutes": 3,
+          "title": "Квалификация",
+          "type": "Квалификация",
+          "isRace": false,
+          "classShortNames": [
+            "RATS GT",
+            "RATS Touring"
+          ],
+          "roleShortNames": [
+            "SC",
+            "LC",
+            "MC",
+            "КСК"
+          ],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 2,
+          "date": "2026-12-27",
+          "startTime": "12:05",
+          "endTime": "12:07",
+          "durationMinutes": 2,
+          "title": "Брифинг экипажей SC, LC и MC",
+          "type": "Судейская активность",
+          "isRace": false,
+          "classShortNames": [],
+          "roleShortNames": [
+            "SC",
+            "LC",
+            "MC"
+          ],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 3,
+          "date": "2026-12-27",
+          "startTime": "12:10",
+          "endTime": "12:12",
+          "durationMinutes": 2,
+          "title": "Гонка GT",
+          "type": "Гонка",
+          "isRace": true,
+          "classShortNames": [
+            "RATS GT"
+          ],
+          "roleShortNames": [
+            "SC",
+            "LC",
+            "MC",
+            "КСК"
+          ],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 4,
+          "date": "2026-12-27",
+          "startTime": "12:15",
+          "endTime": "12:19",
+          "durationMinutes": 4,
+          "title": "Гонка Touring",
+          "type": "Гонка",
+          "isRace": true,
+          "classShortNames": [
+            "RATS Touring"
+          ],
+          "roleShortNames": [
+            "SC",
+            "LC",
+            "MC",
+            "КСК"
+          ],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 5,
+          "date": "2026-12-27",
+          "startTime": "12:25",
+          "endTime": "12:45",
+          "durationMinutes": 20,
+          "title": "Автограф-сессия для зрителей",
+          "type": "Зрительская активность",
+          "isRace": false,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 6,
+          "date": "2026-12-27",
+          "startTime": "12:25",
+          "endTime": "12:40",
+          "durationMinutes": 15,
+          "title": "Заседание КСК",
+          "type": "Судейская активность",
+          "isRace": false,
+          "classShortNames": [],
+          "roleShortNames": [
+            "КСК"
+          ],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 7,
+          "date": "2026-12-27",
+          "startTime": "23:55",
+          "endTime": "00:10",
+          "durationMinutes": 15,
+          "title": "Ночная тренировка",
+          "type": "Тренировка",
+          "isRace": false,
+          "classShortNames": [
+            "RATS GT",
+            "RATS Touring"
+          ],
+          "roleShortNames": [
+            "SC",
+            "LC",
+            "MC",
+            "КСК"
+          ],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": true
+        }
+      ],
+      "configuration": "GP9 (DTM)",
+      "scenario": {
+        "anchor": "2026-12-27T12:00:00+03:00",
+        "offsetMinutesBySourceRow": {
+          "1": 1,
+          "2": 5,
+          "3": 10,
+          "4": 15,
+          "5": 25,
+          "6": 25
+        },
+        "fixedLocalTimeRow": 7,
+        "updates": [
+          {
+            "moveRow": 3,
+            "offsetMinutes": 13
+          },
+          {
+            "cancelRow": 4
+          },
+          {
+            "addRow": {
+              "sourceRow": 8,
+              "date": "2026-12-27",
+              "startTime": "12:20",
+              "endTime": "12:24",
+              "durationMinutes": 4,
+              "title": "Общий заезд",
+              "type": "Гонка",
+              "isRace": true,
+              "classShortNames": [
+                "RATS GT",
+                "RATS Touring"
+              ],
+              "roleShortNames": [
+                "SC",
+                "LC",
+                "MC",
+                "КСК"
+              ],
+              "remind10Minutes": false,
+              "remind5Minutes": false,
+              "remind1Minute": true
+            },
+            "offsetMinutes": 20
+          }
+        ]
+      }
+    },
+    {
+      "seriesName": "Race Assistant Test Series (RATS) · Тест",
+      "seasonName": "2027",
+      "seasonYear": 2027,
+      "stageName": "RATS · Зимний кубок",
+      "timeZoneIdentifier": "Europe/Moscow",
+      "events": [
+        {
+          "sourceRow": 1,
+          "date": "2027-01-10",
+          "startTime": "10:00",
+          "endTime": "10:15",
+          "durationMinutes": 15,
+          "title": "Инспекция трассы",
+          "type": "Судейская активность",
+          "isRace": false,
+          "classShortNames": [],
+          "roleShortNames": [
+            "SC",
+            "LC",
+            "MC"
+          ],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 2,
+          "date": "2027-01-10",
+          "startTime": "10:20",
+          "endTime": "10:40",
+          "durationMinutes": 20,
+          "title": "Общая квалификация",
+          "type": "Квалификация",
+          "isRace": false,
+          "classShortNames": [
+            "RATS GT",
+            "RATS Touring"
+          ],
+          "roleShortNames": [
+            "SC",
+            "LC",
+            "MC",
+            "КСК"
+          ],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 3,
+          "date": "2027-01-10",
+          "startTime": "11:00",
+          "endTime": "11:40",
+          "durationMinutes": 40,
+          "title": "Кубковая гонка",
+          "type": "Гонка",
+          "isRace": true,
+          "classShortNames": [
+            "RATS GT",
+            "RATS Touring"
+          ],
+          "roleShortNames": [
+            "SC",
+            "LC",
+            "MC",
+            "КСК"
+          ],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": true
+        },
+        {
+          "sourceRow": 4,
+          "date": "2027-01-10",
+          "startTime": "12:00",
+          "endTime": "12:20",
+          "durationMinutes": 20,
+          "title": "Награждение и встреча со зрителями",
+          "type": "Зрительская активность",
+          "isRace": false,
+          "classShortNames": [],
+          "roleShortNames": [],
+          "remind10Minutes": false,
+          "remind5Minutes": false,
+          "remind1Minute": true
+        }
+      ]
+    }
+  ]
+}

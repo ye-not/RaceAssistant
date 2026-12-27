@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="128" viewBox="0 0 360 128">
+  <title>Race Assistant Test Series</title>
+  <rect x="2" y="2" width="356" height="124" rx="18" fill="#101a30" stroke="#ff522b" stroke-width="4"/>
+  <g transform="translate(39 24) skewX(-14)" fill="#fff">
+    <path d="M0 0h16v16H0zM32 0h16v16H32zM16 16h16v16H16zM48 16h16v16H48zM0 32h16v16H0zM32 32h16v16H32zM16 48h16v16H16zM48 48h16v16H48z"/>
+    <path fill-rule="evenodd" d="M78 64V0h45l10 10v23l-11 9 13 22h-21l-11-20h-7v20zm18-35h19V15H96zM137 64l19-64h28l18 64h-19l-3-12h-22l-3 12zm25-27h14l-7-25z"/>
+    <path d="M198 0h54v16h-18v48h-18V16h-18zM266 0h46v15h-38v9h29l9 9v21l-10 10h-46V49h38V39h-29l-9-9V10z"/>
+    <path fill="#ff522b" d="M0 73h228v8H0zM236 73h26v8h-26zM270 73h18v8h-18zM296 73h16v8h-16z"/>
+  </g>
+</svg>
