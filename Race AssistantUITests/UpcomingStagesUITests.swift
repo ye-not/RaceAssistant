@@ -79,7 +79,7 @@ final class UpcomingStagesUITests: XCTestCase {
     }
 
     func testSixStages() { check(6) }
-    func testOverviewTilesOpenExactlyOneCard() {
+    func testOverviewRowsOpenExactlyOneCard() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["RA_UI_FUTURE_STAGES"] = "0"
@@ -89,7 +89,7 @@ final class UpcomingStagesUITests: XCTestCase {
         let home = app.navigationBars["Обзор"]
         XCTAssertTrue(home.waitForExistence(timeout: 12))
         for title in ["Track A", "Track B", "Preview", "Series B"] {
-            let tile = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT (label CONTAINS 'Fixture-')", title)).firstMatch
+            let tile = app.buttons["explorer.open." + title]
             for _ in 0..<6 {
                 if tile.exists && tile.isHittable && tile.frame.midY > 190 && tile.frame.midY < app.frame.height - 65 { break }
                 if tile.exists && tile.frame.midY < 190 { app.swipeDown() }
@@ -100,7 +100,7 @@ final class UpcomingStagesUITests: XCTestCase {
             let card = app.navigationBars[title]
             XCTAssertTrue(card.waitForExistence(timeout: 5), title)
             card.buttons["BackButton"].tap()
-            XCTAssertTrue(home.waitForExistence(timeout: 5), "One back action must return from \(title) to the grid")
+            XCTAssertTrue(home.waitForExistence(timeout: 5), "One back action must return from \(title) to the list")
         }
     }
     func testEmptyAndUntruncatedLists() {

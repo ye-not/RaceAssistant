@@ -39,22 +39,8 @@ struct ChampionshipDetailView: View {
                 Toggle("Интересуюсь этой серией", isOn: Binding(
                     get: { championship.isFollowed },
                     set: { followed in
-                        championship.isFollowed = followed
-                        do {
-                            try modelContext.save()
-                            PhoneWatchConnectivityManager.shared.sendPreferredStage()
-                            let inherited = championship.seasons.flatMap(\.stages).filter {
-                                $0.explicitParticipation == .unspecified && $0.notificationMode == .myRole
-                            }
-                            Task {
-                                for stage in inherited {
-                                    await NotificationManager.shared.rescheduleNotifications(for: stage)
-                                }
-                            }
-                        } catch {
-                            modelContext.rollback()
-                            errorMessage = error.localizedDescription
-                        }
+                        do { try championship.setFollowed(followed, in: modelContext) }
+                        catch { errorMessage = error.localizedDescription }
                     }
                 ))
                 Text("Без выбора участия на этапе вы зритель. Подписка не включает оповещения о стартах автоматически.")

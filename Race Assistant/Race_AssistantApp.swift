@@ -20,6 +20,8 @@ struct Race_AssistantApp: App {
             let config = ModelConfiguration(isStoredInMemoryOnly: true)
             let store = try ModelContainer(for: PersonalPlan.self, Championship.self, Stage.self, Circuit.self,
                                            Role.self, RaceInterruption.self, configurations: config)
+            let explorer = ProcessInfo.processInfo.environment["RA_UI_EXPLORER"]
+            if explorer == "empty" { return store }
             let calendar = Calendar.current
             let today = calendar.startOfDay(for: .now)
             let series = Championship(name: "Preview")
@@ -79,6 +81,18 @@ struct Race_AssistantApp: App {
                 context.insert(item)
                 item.stage = race
                 race.personalNote = "Взять пропуск"
+            }
+            if explorer == "catalog" {
+                series.name = "СМП РСКГ"
+                track.shortName = "MRW"
+                let context = store.mainContext
+                for title in ["Formula 1", "REC", "Любительский чемпионат по кольцевым гонкам на автомобилях с открытыми колёсами"] {
+                    context.insert(Championship(name: title))
+                }
+                if ProcessInfo.processInfo.environment["RA_UI_EXPLORER_SCROLL"] == "1" {
+                    for i in 1...8 { context.insert(Championship(name: "Кубок · \(i)")) }
+                }
+                for name in ["Автодром", "Клубная трасса", "Мини-кольцо"] { context.insert(Circuit(name: name)) }
             }
             try store.mainContext.save()
             return store

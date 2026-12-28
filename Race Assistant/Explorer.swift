@@ -1,0 +1,150 @@
+import Foundation
+import SwiftData
+
+// Search only. Neither import nor identity matching uses these names or keys.
+enum ExplorerSearch {
+    // Owner's starting series list and canonical spellings from the bundled catalog.
+    static let seriesNames: [String: [String]] = [
+        "Formula 1": ["F1", "Формула 1", "Ф1"],
+        "FIA Formula 2 Championship": ["F2", "Формула 2", "Ф2"],
+        "FIA Formula 3 Championship": ["F3", "Формула 3", "Ф3"],
+        "ABB FIA Formula E World Championship": ["FIA Formula E", "Формула E"],
+        "FIA WEC": ["FIA World Endurance Championship"],
+        "European Le Mans Series": ["ELMS"],
+        "СМП РСКГ": ["Российская серия кольцевых гонок"],
+        "REC": ["Russian Endurance Challenge"],
+        "RDS GP": ["Russian Drift Series GP"],
+        "RDRC": ["Russian Drag Racing Championship"]
+    ]
+    private static let latin = Dictionary(uniqueKeysWithValues: zip(
+        Array("абвгдеёжзийклмнопрстуфхцчшщъыьэюя"),
+        ["a","b","v","g","d","e","e","zh","z","i","y","k","l","m","n","o","p","r","s","t","u","f","kh","ts","ch","sh","shch","","y","","e","yu","ya"]
+    ))
+
+    static func key(_ raw: String) -> String {
+        let lower = raw.lowercased().replacingOccurrences(of: "ё", with: "е")
+        return lower.map { latin[$0] ?? String($0) }.joined()
+            .folding(options: [.diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .filter { $0.isLetter || $0.isNumber }
+    }
+
+    static func fields(_ circuit: Circuit) -> [String] {
+        var names = [circuit.name, circuit.shortName, circuit.city, circuit.country]
+        if circuit.name == "NRing Circuit" { names.append("Nring Curcuit") }
+        return names + circuit.configurations.filter { !$0.isArchived }.map(\.name)
+    }
+
+    static func matches(_ fields: [String], term: String) -> Bool {
+        term.isEmpty || fields.contains { key($0).contains(term) }
+    }
+}
+
+@MainActor
+extension Championship {
+    func setFollowed(_ value: Bool, in context: ModelContext) throws {
+        let old = isFollowed
+        isFollowed = value
+        do { try context.save() } catch { isFollowed = old; throw error }
+        PhoneWatchConnectivityManager.shared.sendPreferredStage()
+        let inherited = seasons.flatMap(\.stages).filter {
+            $0.explicitParticipation == .unspecified && $0.notificationMode == .myRole
+        }
+        Task {
+            for stage in inherited {
+                await NotificationManager.shared.rescheduleNotifications(for: stage)
+            }
+        }
+    }
+}
+
+struct ExplorerItem: Identifiable {
+    enum Object { case series(Championship), track(Circuit) }
+    let object: Object
+    let id: PersistentIdentifier
+    let name: String
+    let fields: [String]
+    let discipline: String?
+    let countries: [String]
+    let next: Stage?
+
+    var followed: Bool {
+        switch object {
+        case .series(let series): series.isFollowed
+        case .track(let track): track.followsCircuit
+        }
+    }
+
+    @MainActor
+    init(_ series: Championship, now: Date) {
+        object = .series(series)
+        id = series.persistentModelID
+        name = series.name
+        fields = [series.name] + (ExplorerSearch.seriesNames[series.name] ?? [])
+        discipline = Grandstand.disciplines[series.name]
+        let stages = series.seasons.flatMap(\.stages)
+        countries = Array(Set(stages.compactMap { $0.circuit?.country.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty })).sorted()
+        next = Self.nearest(stages, now: now)
+    }
+
+    @MainActor
+    init(_ track: Circuit, stages: [Stage], now: Date) {
+        object = .track(track)
+        id = track.persistentModelID
+        name = track.name
+        fields = ExplorerSearch.fields(track)
+        discipline = nil
+        let country = track.country.trimmingCharacters(in: .whitespacesAndNewlines)
+        countries = country.isEmpty ? [] : [country]
+        next = Self.nearest(stages, now: now)
+    }
+
+    @MainActor
+    private static func nearest(_ stages: [Stage], now: Date) -> Stage? {
+        SchedulePresentation.upcoming(stages, now: now).min {
+            if $0.startDate != $1.startDate { return $0.startDate < $1.startDate }
+            return $0.name < $1.name
+        }
+    }
+
+    @MainActor
+    static func tracks(_ circuits: [Circuit], stages: [Stage], now: Date) -> [Self] {
+        let grouped = Dictionary(grouping: stages) { $0.circuit?.persistentModelID }
+        return circuits.map { Self($0, stages: grouped[$0.persistentModelID] ?? [], now: now) }
+    }
+}
+
+struct ExplorerOptions {
+    enum Order: String, CaseIterable {
+        case name = "По названию"
+        case date = "Ближайшие сначала"
+        case favorites = "Подписки сначала"
+    }
+    var order: Order = .name
+    var discipline: String?
+    var country: String?
+    var followed = false
+    var upcoming = false
+    var count: Int { [discipline != nil, country != nil, followed, upcoming].filter { $0 }.count }
+
+    func results(_ items: [ExplorerItem], query: String = "") -> [ExplorerItem] {
+        let term = ExplorerSearch.key(query)
+        return items.filter { item in
+            if followed && !item.followed { return false }
+            if upcoming && item.next == nil { return false }
+            if let discipline, (item.discipline ?? "") != discipline { return false }
+            if let country, !(country.isEmpty ? item.countries.isEmpty : item.countries.contains(country)) { return false }
+            return ExplorerSearch.matches(item.fields, term: term)
+        }.sorted { lhs, rhs in
+            if order == .favorites && lhs.followed != rhs.followed { return lhs.followed }
+            if order == .date {
+                let a = lhs.next?.startDate ?? .distantFuture
+                let b = rhs.next?.startDate ?? .distantFuture
+                if a != b { return a < b }
+            }
+            let compared = lhs.name.localizedStandardCompare(rhs.name)
+            if compared != .orderedSame { return compared == .orderedAscending }
+            return lhs.id < rhs.id
+        }
+    }
+}

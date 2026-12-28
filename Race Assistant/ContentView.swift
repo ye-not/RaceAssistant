@@ -44,36 +44,18 @@ struct ContentView: View {
           NavigationLink("Все серии · поиск") { ChampionshipCatalogView() }
           NavigationLink("Все автодромы") { CircuitListView() }
           Section("Гоночные серии") {
-            ChampionshipTiles(championships: Array(championships.prefix(4))) { championship in
-              guard championshipToOpen == nil else { return }
-              championshipToOpen = championship
-            }
-
-          }
-          Section("Автодромы") {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-              ForEach(circuits.prefix(6)) { circuit in
-                // The grid is a single List row. Push exactly one selected circuit.
-                Button {
-                  guard circuitToOpen == nil else { return }
-                  circuitToOpen = circuit
-                } label: {
-                  VStack(spacing: 8) {
-                    CatalogLogo(data: circuit.logoData, symbol: "road.lanes")
-                      .frame(height: 65)
-                    Text(circuit.name)
-                      .font(.subheadline.weight(.semibold))
-                      .multilineTextAlignment(.center)
-                      .foregroundStyle(.primary)
-                  }
-                  .frame(maxWidth: .infinity, minHeight: 112)
-                  .padding(8)
-                  .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
-                }
-                .buttonStyle(.borderless)
+            ForEach(championships.prefix(4)) { series in
+              ExplorerRow(item: ExplorerItem(series, now: .now)) {
+                if championshipToOpen == nil { championshipToOpen = series }
               }
             }
-
+          }
+          Section("Автодромы") {
+            ForEach(ExplorerItem.tracks(Array(circuits.prefix(6)), stages: stages, now: .now)) { item in
+              ExplorerRow(item: item) {
+                if case .track(let track) = item.object, circuitToOpen == nil { circuitToOpen = track }
+              }
+            }
           }
 
           NavigationLink {

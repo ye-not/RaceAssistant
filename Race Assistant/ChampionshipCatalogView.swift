@@ -3,60 +3,20 @@ import SwiftData
 import UniformTypeIdentifiers
 import UIKit
 
-struct ChampionshipTiles: View {
-    let championships: [Championship]
-    let onSelect: (Championship) -> Void
-    private var sorted: [Championship] {
-        championships.sorted {
-            let a = $0.isFollowed || $0.seasons.contains { $0.stages.contains(where: \.isInterested) }
-            let b = $1.isFollowed || $1.seasons.contains { $0.stages.contains(where: \.isInterested) }
-            if a != b { return a }
-            return $0.name.localizedStandardCompare($1.name) == .orderedAscending
-        }
-    }
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            ForEach(sorted) { championship in
-                Button { onSelect(championship) } label: {
-                    VStack(spacing: 8) {
-                        CatalogLogo(data: championship.logoData, symbol: "flag.checkered").frame(height: 65)
-                        Text(championship.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center).foregroundStyle(.primary)
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        if championship.isFollowed {
-                            Image(systemName: "star.fill")
-                                .font(.caption2)
-                                .foregroundStyle(.orange)
-                                .padding(7)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 112).padding(8)
-                    .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
-                    .contentShape(RoundedRectangle(cornerRadius: 12))
-                }.buttonStyle(.borderless)
-            }
-        }
-    }
-}
-
 struct ChampionshipCatalogView: View {
     @Query(sort: \Championship.name) private var championships: [Championship]
-    @State private var search = ""
-    @State private var onlyFollowed = false
-    @State private var selectedChampionship: Championship?
+    @State private var selected: Championship?
+    @State private var adding = false
     var body: some View {
-        ScrollView {
-            Toggle("Только избранные серии", isOn: $onlyFollowed).padding(.horizontal)
-            ChampionshipTiles(championships: championships.filter {
-                (!onlyFollowed || $0.isFollowed) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search))
-            }) { championship in
-                guard selectedChampionship == nil else { return }
-                selectedChampionship = championship
-            }.padding()
+        TimelineView(.everyMinute) { clock in
+            ExplorerList(series: true, items: championships.map { ExplorerItem($0, now: clock.date) }) { object in
+                if case .series(let series) = object, selected == nil { selected = series }
+            }
         }
-        .navigationDestination(item: $selectedChampionship) { ChampionshipDetailView(championship: $0) }
+        .navigationDestination(item: $selected) { ChampionshipDetailView(championship: $0) }
         .navigationTitle("Гоночные серии")
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Название серии")
+        .toolbar { Button { adding = true } label: { Image(systemName: "plus") } }
+        .sheet(isPresented: $adding) { AddChampionshipView { selected = $0 } }
     }
 }
 

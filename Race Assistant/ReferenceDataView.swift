@@ -17,7 +17,7 @@ struct ReferenceDataView: View {
                     Label("Чемпионаты", systemImage: "flag.checkered")
                 }
                 NavigationLink {
-                    CircuitListView()
+                    CircuitListView(management: true)
                 } label: {
                     Label("Автодромы", systemImage: "road.lanes")
                 }

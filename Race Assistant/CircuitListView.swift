@@ -2,105 +2,52 @@ import SwiftUI
 import SwiftData
 
 struct CircuitListView: View {
-    @Environment(\.modelContext) private var modelContext
-
-    @Query(sort: \Circuit.name)
-    private var circuits: [Circuit]
-
+    @Environment(\.modelContext) private var context
+    @Query(sort: \Circuit.name) private var circuits: [Circuit]
     @Query private var stages: [Stage]
+    @Query private var events: [ScheduleEvent]
+    var management = false
     @State private var errorMessage: String?
-    @State private var showingAddCircuit = false
-
-    @State private var search = ""
-    @State private var onlyWithStages = false
-    private var visible: [Circuit] {
-        circuits.filter { circuit in
-            (!onlyWithStages || stages.contains(where: { $0.circuit?.persistentModelID == circuit.persistentModelID })) &&
-            Self.matches(circuit, query: search)
-        }
-    }
+    @State private var adding = false
+    @State private var selected: Circuit?
+    @State private var pending: Circuit?
 
     static func matches(_ circuit: Circuit, query: String) -> Bool {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if term.isEmpty { return true }
-        let fields = [circuit.name, circuit.shortName, circuit.city, circuit.country]
-        return fields.contains { $0.localizedCaseInsensitiveContains(term) } ||
-            circuit.configurations.contains { !$0.isArchived && $0.name.localizedCaseInsensitiveContains(term) }
+        ExplorerSearch.matches(ExplorerSearch.fields(circuit), term: ExplorerSearch.key(query))
     }
 
     var body: some View {
-        List {
-            Toggle("Показать только автодромы с соревнованиями", isOn: $onlyWithStages)
-            if circuits.isEmpty {
-                ContentUnavailableView(
-                    "Нет автодромов",
-                    systemImage: "road.lanes",
-                    description: Text("Добавь первый автодром")
-                )
-            } else if visible.isEmpty {
-                ContentUnavailableView("Автодромы не найдены", systemImage: "magnifyingglass",
-                                       description: Text("Измените запрос или отключите фильтр соревнований."))
-            } else {
-                ForEach(visible) { circuit in
-                    NavigationLink {
-                        CircuitDetailView(circuit: circuit)
-                    } label: {
-                    HStack(spacing: 12) {
-                    CatalogLogo(data: circuit.logoData, symbol: "road.lanes").frame(width: 58, height: 42)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(circuit.name)
-                            .font(.headline)
-                        let upcoming = stages.filter { $0.circuit?.persistentModelID == circuit.persistentModelID && $0.endDate >= Date() }
-                        if !upcoming.isEmpty {
-                            Text("Ближайший этап: \(upcoming.sorted { $0.startDate < $1.startDate }.first!.name) · \(upcoming.sorted { $0.startDate < $1.startDate }.first!.startDate.formatted(date: .abbreviated, time: .omitted))")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-
-                        if !circuit.city.isEmpty || !circuit.country.isEmpty {
-                            Text(locationText(for: circuit))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    }
-                    }
-                }
-                .onDelete(perform: deleteCircuits)
+        TimelineView(.everyMinute) { clock in
+            ExplorerList(series: false, items: ExplorerItem.tracks(circuits, stages: stages, now: clock.date),
+                         remove: management ? { pending = $0 } : nil) { object in
+                if case .track(let circuit) = object, selected == nil { selected = circuit }
             }
         }
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Трасса, конфигурация, город или страна")
         .navigationTitle("Автодромы")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showingAddCircuit = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-            }
-        }
-        .sheet(isPresented: $showingAddCircuit) {
-            AddCircuitView()
-        }
-        .alert("Автодром используется", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
-            Button("OK") { errorMessage = nil }
-        } message: { Text(errorMessage ?? "") }
+        .navigationDestination(item: $selected) { CircuitDetailView(circuit: $0) }
+        .toolbar { Button { adding = true } label: { Image(systemName: "plus") } }
+        .sheet(isPresented: $adding) { AddCircuitView() }
+        .alert("Удалить автодром со всеми конфигурациями?", isPresented: Binding(
+            get: { pending != nil }, set: { if !$0 { pending = nil } }
+        ), presenting: pending) { circuit in
+            Button("Отмена", role: .cancel) {}
+            Button("Удалить", role: .destructive) { delete(circuit) }
+        } message: { Text($0.name) }
+        .alert("Не удалось удалить автодром", isPresented: Binding(
+            get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
+        )) { Button("OK") {} } message: { Text(errorMessage ?? "") }
     }
 
-    private func deleteCircuits(offsets: IndexSet) {
-        for index in offsets {
-            let circuit = visible[index]
-            guard !stages.contains(where: { $0.circuit === circuit }) else {
-                errorMessage = "Автодром привязан к этапу. Сначала измените автодром этого этапа."
-                continue
-            }
-            modelContext.delete(circuit)
+    private func delete(_ circuit: Circuit) {
+        guard !stages.contains(where: { $0.circuit === circuit || $0.circuitConfiguration?.circuit === circuit }),
+              !events.contains(where: { $0.circuitConfiguration?.circuit === circuit }) else {
+            errorMessage = "Автодром или его конфигурация используются в расписании."
+            return
         }
-    }
-
-    private func locationText(for circuit: Circuit) -> String {
-        [circuit.city, circuit.country]
-            .filter { !$0.isEmpty }
-            .joined(separator: ", ")
+        do {
+            try context.save()
+            context.delete(circuit)
+            do { try context.save() } catch { context.rollback(); throw error }
+        } catch { errorMessage = error.localizedDescription }
     }
 }

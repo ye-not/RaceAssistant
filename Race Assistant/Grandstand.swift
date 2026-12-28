@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 enum Grandstand {
   // The catalog has discipline metadata, but the persisted user model does not.
-  private static let disciplines: [String: String] = {
+  static let disciplines: [String: String] = {
     struct Catalog: Decodable {
       struct Entry: Decodable { let name, discipline: String }
       let series: [Entry]
