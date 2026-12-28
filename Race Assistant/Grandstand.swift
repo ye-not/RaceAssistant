@@ -50,8 +50,8 @@ enum Grandstand {
     }
   }
 
-  static func covers(_ stage: Stage, day: Date) -> Bool {
-    guard let span = Calendar.current.dateInterval(of: .day, for: day) else { return false }
+  static func covers(_ stage: Stage, day: Date, calendar: Calendar = .current) -> Bool {
+    guard let span = calendar.dateInterval(of: .day, for: day) else { return false }
     if stage.startDate < span.end && stage.endDate >= span.start { return true }
     return stage.scheduleEvents.contains {
       $0.status != "officialCancelled" && $0.plannedStart < span.end
@@ -102,6 +102,9 @@ enum Grandstand {
 }
 
 struct GrandstandView: View {
+  let inbox: UpdateInbox
+  let reader: UpdateReader
+  @Binding var opened: RaceUpdate?
   let stages: [Stage]
   @State private var discipline = ""
   @State private var week = 0
@@ -205,6 +208,9 @@ struct GrandstandView: View {
       }
       let filtered = future.filter { discipline.isEmpty || Grandstand.discipline($0) == discipline }
       List {
+        if !inbox.items(reader, at: .now, banners: true).isEmpty {
+          UpdateStrip(inbox: inbox, reader: reader, opened: $opened)
+        }
         Section {
           weekStrip(now).listRowInsets(EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
         }
@@ -318,7 +324,7 @@ private struct FeatureCard: View {
       } else if let next {
         Text(
           "Далее · " + next.title + " · "
-            + next.plannedStart.formatted(date: .abbreviated, time: .shortened))
+            + RaceZone.label(next.plannedStart, zone: RaceZone.zone(stage), pattern: "d MMM HH:mm ZZZZ"))
       } else {
         Text(Grandstand.covers(stage, day: now) ? "Сегодня" : "Предстоит")
         if stage.scheduleEvents.isEmpty {
@@ -358,7 +364,7 @@ struct GrandstandRow: View {
           Text(stage.name).font(.headline)
           Text(Grandstand.dates(stage) + " · " + Grandstand.discipline(stage)).font(.subheadline)
           if let first = SchedulePresentation.events(stage).first {
-            Text(first.plannedStart.formatted(date: .abbreviated, time: .shortened)).font(.caption)
+            Text(RaceZone.label(first.plannedStart, zone: RaceZone.zone(stage), pattern: "d MMM HH:mm ZZZZ")).font(.caption)
           }
           if let circuit = stage.circuit {
             Text(circuit.name).font(.caption).foregroundStyle(.secondary)

@@ -6,6 +6,11 @@ struct ContentView: View {
     private var connectivity:
         WatchConnectivityManager
 
+    private var displayCalendar: Calendar {
+        var result = Calendar.autoupdatingCurrent
+        result.timeZone = connectivity.scheduleData?.displayZoneID.flatMap(TimeZone.init(identifier:)) ?? .autoupdatingCurrent
+        return result
+    }
     var body: some View {
 
         TimelineView(
@@ -245,6 +250,7 @@ struct ContentView: View {
             spacing: 4
         ) {
 
+            Text(displayCalendar.timeZone.identifier).font(.caption2).foregroundStyle(.secondary)
             HStack(
                 spacing: 4
             ) {
@@ -644,7 +650,7 @@ struct ContentView: View {
             )
 
         let isToday =
-            Calendar.current
+            displayCalendar
                 .isDate(
                     event.start,
                     inSameDayAs:
@@ -661,19 +667,8 @@ struct ContentView: View {
 
             if !isToday {
 
-                Text(
-                    event.start
-                        .formatted(
-                            .dateTime
-                                .weekday(
-                                    .wide
-                                )
-                                .day()
-                                .month(
-                                    .wide
-                                )
-                        )
-                )
+                Text(event.start, format: .dateTime.weekday(.wide).day().month(.wide))
+                    .environment(\.timeZone, displayCalendar.timeZone)
                 .font(.caption2)
                 .fontWeight(
                     .semibold
@@ -936,6 +931,7 @@ struct ContentView: View {
             )
 
         let formatter = DateFormatter()
+        formatter.timeZone = displayCalendar.timeZone
         formatter.locale =
             Locale(identifier: "ru_RU")
         formatter.dateFormat =

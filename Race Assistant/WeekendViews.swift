@@ -143,8 +143,8 @@ struct PlanSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Label("Личное · \(plan.title)", systemImage: plan.remind ? "bell.fill" : "person.fill").bold()
-            Text(plan.start.formatted(date: .abbreviated, time: .shortened) +
-                 (plan.end.map { " – " + $0.formatted(date: .abbreviated, time: .shortened) } ?? ""))
+            Text(RaceZone.label(plan.start, zone: RaceZone.zone(plan.stage), pattern: "d MMM HH:mm") +
+                 (plan.end.map { " – " + RaceZone.label($0, zone: RaceZone.zone(plan.stage), pattern: "d MMM HH:mm") } ?? ""))
             if !plan.place.isEmpty { Text(plan.place) }
         }.font(.subheadline).foregroundStyle(.indigo)
     }

@@ -29,14 +29,42 @@ struct ContentView: View {
   @State private var calendarPath = NavigationPath()
   @State private var personalRequest: Date?
   @Query(sort: \PersonalPlan.start) private var plans: [PersonalPlan]
+  @AppStorage("appearance") private var theme = "system"
+  @State private var inbox = UpdateInbox(sample: UpdateInbox.usingFixture)
+  @State private var opened: RaceUpdate?
   @State private var tab = 0
+  private var reader: UpdateReader {
+    var user = UpdateReader()
+    user.subscriptions = Set(championships.filter(\.isFollowed).map(\.name))
+    if !user.subscriptions.isEmpty { user.roles.insert("spectator") }
+    for stage in stages {
+      if stage.participation != .unspecified { user.roles.insert(stage.participation.rawValue) }
+      if let role = stage.myRole, stage.participation == .official { user.roles.insert(role.shortName) }
+    }
+    return user
+  }
+  private var preferences: some View {
+    PreferencesView(backup: { showingBackup = true }, testSeries: { showingTestSeries = true },
+                    cockpit: { cockpit = true })
+  }
   var body: some View {
     TabView(selection: $tab) {
       NavigationStack {
-        GrandstandView(stages: stages)
+        GrandstandView(inbox: inbox, reader: reader, opened: $opened, stages: stages)
           .navigationTitle("Race Assistant")
           .navigationBarTitleDisplayMode(.inline)
-          .toolbar { addMenu }
+          .toolbar {
+            ToolbarItemGroup(placement: .topBarLeading) {
+              Button { calendarPath = NavigationPath(); tab = 1 } label: {
+                Label("Открыть календарь", systemImage: "calendar")
+              }
+              NavigationLink { UpdateCenter(inbox: inbox, reader: reader) } label: {
+                let unread = inbox.items(reader, at: .now, banners: false).contains { !inbox.read($0) }
+                Label("Сообщения", systemImage: unread ? "envelope.badge.fill" : "envelope")
+              }.accessibilityIdentifier("updates.center")
+            }
+            ToolbarItem(placement: .topBarTrailing) { addMenu }
+          }
       }.tag(0).tabItem { Label("Главная", systemImage: "house") }
       NavigationStack(path: $calendarPath) { UpcomingStagesView(root: true, personalRequest: $personalRequest) }
         .tag(1).tabItem { Label("Календарь", systemImage: "calendar") }
@@ -74,9 +102,37 @@ struct ContentView: View {
       }.tag(2).tabItem { Label("Обзор", systemImage: "square.grid.2x2") }
       NavigationStack {
         personal.navigationTitle("Моё")
+          .toolbar {
+            NavigationLink { preferences } label: { Label("Настройки", systemImage: "gearshape") }
+              .accessibilityIdentifier("settings.open")
+          }
           .navigationDestination(item: $myStage) { StageDetailView(stage: $0) }
           .navigationDestination(item: $mySeries) { ChampionshipDetailView(championship: $0) }
       }.tag(3).tabItem { Label("Моё", systemImage: "person.crop.circle") }
+    }
+    .preferredColorScheme(theme == "system" ? nil : theme == "dark" ? .dark : .light)
+    .task(id: scenePhase) {
+      guard scenePhase == .active else { return }
+      Metrics.configure()
+      Metrics.record(.app_open)
+      while !Task.isCancelled {
+        await inbox.refresh()
+        do { try await Task.sleep(for: .seconds(900)) } catch { break }
+      }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+      PhoneWatchConnectivityManager.shared.sendPreferredStage()
+    }
+    .onChange(of: tab) { _, value in
+      Metrics.record(.screen_view)
+      if value == 1 { Metrics.record(.calendar_open) }
+    }
+    .onChange(of: cockpit) { _, value in if value { Metrics.record(.cockpit_open) } }
+    .sheet(item: $opened) { item in
+      NavigationStack {
+        UpdateDetail(inbox: inbox, item: item, reader: reader)
+          .toolbar { Button("Готово") { opened = nil } }
+      }
     }
     .sheet(
       isPresented: $showingAddChampionship
@@ -161,7 +217,7 @@ struct ContentView: View {
         Button("Мой календарь") { openCalendar(.now) }
         ForEach(plans.filter { ($0.end ?? $0.start) >= .now }.prefix(3)) { plan in
           Button { openCalendar(plan.start) } label: {
-            Label(plan.title + " · " + plan.start.formatted(date: .abbreviated, time: .shortened), systemImage: "calendar")
+            Label(plan.title + " · " + RaceZone.label(plan.start, zone: RaceZone.zone(nil), pattern: "d MMM HH:mm ZZZZ"), systemImage: "calendar")
           }
         }
       }
@@ -178,6 +234,7 @@ struct ContentView: View {
           NavigationLink(series.name) { ChampionshipDetailView(championship: series) }
         }
       }
+      NavigationLink("Настройки") { preferences }
       Section("Инструменты") {
         if RaceCockpitView.available {
           Button("Race Cockpit · тест", systemImage: "steeringwheel") { cockpit = true }
@@ -198,15 +255,7 @@ struct ContentView: View {
           showingTestSeries = true
         }
       }
-      Section("Настройки") {
-        Link(
-          "Настройки приложения в iOS",
-          destination: URL(string: UIApplication.openSettingsURLString)!)
-        NavigationLink("Диагностика") { DiagnosticsView() }
-        NavigationLink(
-          "История изменений · \(ReleaseHistory.currentVersion) (\(ReleaseHistory.currentBuild))"
-        ) { ReleaseHistoryView() }
-      }
+
     }
   }
 }

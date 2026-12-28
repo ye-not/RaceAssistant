@@ -14,6 +14,16 @@ struct StageDetailView: View {
     let stage: Stage
     var isTestDay = false
     @State private var page = 0
+    @AppStorage("clock.mode") private var displayMode = "device"
+    @Environment(\.timeZone) private var deviceZone
+    private var raceCalendar: Calendar {
+        var calendar = RaceZone.calendar(stage)
+        if displayMode == "device" { calendar.timeZone = deviceZone }
+        return calendar
+    }
+    private func dayLabel(_ date: Date) -> String {
+        RaceZone.label(date, zone: raceCalendar.timeZone, pattern: "EEEE, d MMMM")
+    }
     @State private var day: Date?
     @State private var mine = false
     @State private var withPlans = false
@@ -85,7 +95,7 @@ struct StageDetailView: View {
     }
 
     private var days: [Date] {
-        let calendar = Calendar.current
+        let calendar = raceCalendar
         var result = Set(sortedEvents.map { calendar.startOfDay(for: $0.plannedStart) })
         if withPlans { result.formUnion(stage.plans.map { calendar.startOfDay(for: $0.start) }) }
         var date = calendar.startOfDay(for: stage.startDate)
@@ -102,19 +112,19 @@ struct StageDetailView: View {
 
     @ViewBuilder
     private func schedule(_ now: Date) -> some View {
-        let calendar = Calendar.current
+        let calendar = raceCalendar
         let events = visibleEvents.filter { event in
             guard let day else { return true }
             return calendar.isDate(event.plannedStart, inSameDayAs: day) ||
                 (event.plannedStart < day && SchedulePresentation.end(event) > day)
         }
-        let plans = withPlans ? stage.plans.filter { plan in day.map { plan.covers($0) } ?? true } : []
+        let plans = withPlans ? stage.plans.filter { plan in day.map { plan.covers($0, calendar: calendar) } ?? true } : []
         Section {
             if days.count > 1 {
                 Picker("День", selection: $day) {
                     Text("Все дни").tag(Date?.none)
                     ForEach(days, id: \.self) { date in
-                        Text(date.formatted(.dateTime.weekday().day().month())).tag(Optional(date))
+                        Text(dayLabel(date)).tag(Optional(date))
                     }
                 }
             }
@@ -139,7 +149,7 @@ struct StageDetailView: View {
             let groups = Dictionary(grouping: ordered) { calendar.startOfDay(for: $0.0) }
             ForEach(groups.keys.sorted(), id: \.self) { date in
                 let items = groups[date] ?? []
-                Section(date.formatted(date: .abbreviated, time: .omitted)) {
+                Section(dayLabel(date)) {
                     ForEach(items.indices, id: \.self) { i in
                         if let plan = items[i].2 {
                             Button { editingPlan = plan } label: { PlanSummary(plan: plan) }
@@ -184,6 +194,8 @@ struct StageDetailView: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             List {
                 Section {
+                    Label(raceCalendar.timeZone.identifier + (displayMode == "track" && stage.scheduleTimeZoneIdentifier.flatMap(TimeZone.init(identifier:)) == nil ? " · по устройству" : ""), systemImage: "clock")
+                        .font(.caption).foregroundStyle(.secondary)
                     WeekendHeader(stage: stage, now: context.date, events: visibleEvents)
                     if let series = stage.season?.championship, !isTestDay {
                         NavigationLink { ChampionshipDetailView(championship: series) } label: {
@@ -306,6 +318,8 @@ struct StageDetailView: View {
             }
             .listSectionSpacing(14)
         }
+        .onAppear { if !isTestDay { Metrics.record(.weekend_open) } }
+        .onChange(of: raceCalendar.timeZone.identifier) { _, _ in day = nil }
         .navigationTitle(stage.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -355,7 +369,7 @@ struct StageDetailView: View {
             StageParticipationSection(stage: stage)
 
             Section("Уведомления") {
-                Text("Время на экранах: \(TimeZone.current.identifier). Источник: \(stage.scheduleTimeZoneIdentifier ?? "часовой пояс не указан").")
+                Text("Время на экранах: \(raceCalendar.timeZone.identifier). Источник: \(stage.scheduleTimeZoneIdentifier ?? "часовой пояс не указан").")
                     .font(.caption).foregroundStyle(.secondary)
                 StageAlertStatus(stage: stage, now: .now)
                 HStack {
@@ -521,7 +535,7 @@ struct StageDetailView: View {
         events: [ScheduleEvent],
         now: Date
     ) -> some View {
-        let calendar = Calendar.current
+        let calendar = raceCalendar
         let day = calendar.startOfDay(for: date)
         let today = calendar.startOfDay(for: now)
 
@@ -650,12 +664,7 @@ struct StageDetailView: View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text(
-                    date.formatted(
-                        .dateTime
-                            .weekday(.wide)
-                            .day()
-                            .month(.wide)
-                    )
+                    dayLabel(date)
                 )
                 .font(.headline)
                 .foregroundStyle(.primary)
@@ -734,7 +743,7 @@ struct StageDetailView: View {
         HStack {
             
             VStack(alignment: .leading, spacing: 2) {
-                Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                Text(dayLabel(date))
                 if let interval = dayInterval(date) {
                     Text(interval).font(.caption).foregroundStyle(.secondary)
                 }
@@ -767,13 +776,13 @@ struct StageDetailView: View {
 
     private func dayInterval(_ date: Date) -> String? {
         let events = stage.scheduleEvents.filter {
-            Calendar.current.isDate($0.plannedStart, inSameDayAs: date)
+            raceCalendar.isDate($0.plannedStart, inSameDayAs: date)
         }
         guard let first = events.map(\.plannedStart).min(),
               let last = events.max(by: {
                   SchedulePresentation.end($0) < SchedulePresentation.end($1)
               }) else { return nil }
-        return "\(RaceClock.time(first))–\(RaceClock.time(SchedulePresentation.end(last)))"
+        return "\(displayTime(first))–\(displayTime(SchedulePresentation.end(last)))"
     }
     // MARK: - Today Compact List
 
@@ -786,7 +795,7 @@ struct StageDetailView: View {
         page = 0
         day = nil
         let now = Date()
-        let today = Calendar.current.startOfDay(for: now)
+        let today = raceCalendar.startOfDay(for: now)
         manuallyCollapsedDays.remove(today)
         manuallyExpandedDays.insert(today)
         showingFullToday = true
@@ -794,7 +803,7 @@ struct StageDetailView: View {
         let target = SchedulePresentation.current(relevant, now: now)
             ?? relevant.first { $0.plannedStart > now }
         guard let target else { return }
-        let day = Calendar.current.startOfDay(for: target.plannedStart)
+        let day = raceCalendar.startOfDay(for: target.plannedStart)
         manuallyCollapsedDays.remove(day)
         manuallyExpandedDays.insert(day)
         // Wait for the expanded section to enter the view tree, then move once.
@@ -818,14 +827,14 @@ struct StageDetailView: View {
     // MARK: - Day Expansion
 
     private func expandDay(_ date: Date) {
-        let day = Calendar.current.startOfDay(for: date)
+        let day = raceCalendar.startOfDay(for: date)
 
         manuallyCollapsedDays.remove(day)
         manuallyExpandedDays.insert(day)
     }
 
     private func collapseDay(_ date: Date) {
-        let day = Calendar.current.startOfDay(for: date)
+        let day = raceCalendar.startOfDay(for: date)
 
         manuallyExpandedDays.remove(day)
         manuallyCollapsedDays.insert(day)
@@ -1302,7 +1311,7 @@ struct StageDetailView: View {
     private var canScrollToNow: Bool {
         let now = Date()
         return SchedulePresentation.events(stage).contains {
-            Calendar.current.isDate($0.plannedStart, inSameDayAs: now) &&
+            raceCalendar.isDate($0.plannedStart, inSameDayAs: now) &&
             (SchedulePresentation.current([$0], now: now) != nil || $0.plannedStart > now)
         }
     }
@@ -1472,12 +1481,13 @@ struct StageDetailView: View {
         _ date: Date
     ) -> String {
         let seconds =
-            Calendar.current.component(
+            raceCalendar.component(
                 .second,
                 from: date
             )
 
         let formatter = DateFormatter()
+        formatter.timeZone = raceCalendar.timeZone
         formatter.locale =
             Locale(identifier: "ru_RU")
         formatter.dateFormat =

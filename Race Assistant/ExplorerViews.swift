@@ -34,6 +34,7 @@ struct ExplorerRow: View {
                 track.followsCircuit.toggle()
                 do { try context.save() } catch { track.followsCircuit.toggle(); throw error }
             }
+            Metrics.record(.subscription_changed)
         } catch { failure = error.localizedDescription }
     }
 
@@ -178,6 +179,7 @@ struct ExplorerList: View {
         .listSectionSpacing(14)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: series ? "Название или сокращение" : "Трасса, конфигурация, город или страна")
+        .onSubmit(of: .search) { if !search.isEmpty { Metrics.record(.search_used) } }
         .sheet(isPresented: $filtering) { filters }
     }
 }

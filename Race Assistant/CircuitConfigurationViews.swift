@@ -63,11 +63,13 @@ struct CircuitDetailView: View {
             upcomingStagesSection
             addConfigurationSection
         }
+        .onAppear { Metrics.record(.circuit_open) }
         .navigationTitle(circuit.shortName.isEmpty ? circuit.name : circuit.shortName)
         .toolbar {
             Button(circuit.followsCircuit ? "Отписаться от автодрома" : "Подписаться на автодром",
                    systemImage: circuit.followsCircuit ? "star.fill" : "star") {
                 circuit.followsCircuit.toggle()
+                Metrics.record(.subscription_changed)
             }
             Button("Редактировать", systemImage: "pencil") { editingCircuit = true }
         }

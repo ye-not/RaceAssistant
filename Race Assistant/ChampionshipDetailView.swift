@@ -39,7 +39,7 @@ struct ChampionshipDetailView: View {
                 Toggle("Интересуюсь этой серией", isOn: Binding(
                     get: { championship.isFollowed },
                     set: { followed in
-                        do { try championship.setFollowed(followed, in: modelContext) }
+                        do { try championship.setFollowed(followed, in: modelContext); Metrics.record(.subscription_changed) }
                         catch { errorMessage = error.localizedDescription }
                     }
                 ))
@@ -101,7 +101,7 @@ struct ChampionshipDetailView: View {
         .navigationDestination(item: $stageToOpen) { stage in
             StageDetailView(stage: stage)
         }
-        .onAppear { configureInitialExpansion() }
+        .onAppear { Metrics.record(.championship_open); configureInitialExpansion() }
         .alert("Ошибка сохранения", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK") { errorMessage = nil }
         } message: { Text(errorMessage ?? "") }

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B01400000000000000000001 = {isa = PBXBuildFile; productRef = B01400000000000000000002; };
 		A49662313039C82000242699 /* Race Assistant Watch Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A49662113039C81E00242699 /* Race Assistant Watch Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -63,6 +64,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B01400000000000000000004 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = SOURCE_ROOT; };
 		A49661813038C15F00242699 /* Race Assistant.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Race Assistant.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A49661923038C16100242699 /* Race AssistantTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Race AssistantTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A496619C3038C16100242699 /* Race AssistantUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Race AssistantUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -132,6 +134,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B01400000000000000000001,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -176,6 +179,7 @@
 		A49661783038C15F00242699 = {
 			isa = PBXGroup;
 			children = (
+				B01400000000000000000004,
 				A49661833038C15F00242699 /* Race Assistant */,
 				A49661953038C16100242699 /* Race AssistantTests */,
 				A496619F3038C16100242699 /* Race AssistantUITests */,
@@ -221,6 +225,7 @@
 			);
 			name = "Race Assistant";
 			packageProductDependencies = (
+				B01400000000000000000002,
 			);
 			productName = "Race Assistant";
 			productReference = A49661813038C15F00242699 /* Race Assistant.app */;
@@ -345,6 +350,7 @@
 /* Begin PBXProject section */
 		A49661793038C15F00242699 /* Project object */ = {
 			isa = PBXProject;
+			packageReferences = (B01400000000000000000003,);
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2660;
@@ -516,6 +522,12 @@
 		};
 /* End PBXTargetDependency section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		B01400000000000000000003 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/appmetrica/appmetrica-sdk-ios.git"; requirement = {kind = exactVersion; version = 7.1.0; }; };
+/* End XCRemoteSwiftPackageReference section */
+/* Begin XCSwiftPackageProductDependency section */
+		B01400000000000000000002 = {isa = XCSwiftPackageProductDependency; package = B01400000000000000000003; productName = AppMetricaCore; };
+/* End XCSwiftPackageProductDependency section */
 /* Begin XCBuildConfiguration section */
 		A49661A63038C16100242699 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -524,7 +536,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Race Assistant/Race_Assistant.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				DEVELOPMENT_TEAM = 6N4LGFD8Q2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -554,12 +566,13 @@
 		};
 		A49661A73038C16100242699 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B01400000000000000000004;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Race Assistant/Race_Assistant.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				DEVELOPMENT_TEAM = 6N4LGFD8Q2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -793,7 +806,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				DEVELOPMENT_TEAM = 6N4LGFD8Q2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -827,7 +840,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 30;
+				CURRENT_PROJECT_VERSION = 31;
 				DEVELOPMENT_TEAM = 6N4LGFD8Q2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;

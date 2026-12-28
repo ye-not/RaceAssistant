@@ -6,7 +6,7 @@ struct PlannerGrid: View {
     @Binding var month: Bool
     let stages: [Stage]
     let plans: [PersonalPlan]
-    private var calendar: Calendar { .current }
+    private var calendar: Calendar { RaceZone.calendar(nil) }
     private let ru = Locale(identifier: "ru_RU")
 
     static func dates(_ date: Date, month: Bool, calendar: Calendar = .current) -> [Date] {
@@ -24,7 +24,7 @@ struct PlannerGrid: View {
         let active = calendar.isDate(selected, inSameDayAs: date)
         let today = calendar.isDateInToday(date)
         let disciplines = Set(events.map(Grandstand.discipline)).sorted()
-        let mine = events.contains(where: \.inPlanner) || plans.contains { $0.covers(date) }
+        let mine = events.contains(where: \.inPlanner) || plans.contains { $0.covers(date, calendar: calendar) }
         return Button { selected = date } label: {
             VStack(spacing: 2) {
                 Text(String(calendar.component(.day, from: date)))
@@ -42,21 +42,22 @@ struct PlannerGrid: View {
             }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
         .opacity(!month || calendar.isDate(date, equalTo: selected, toGranularity: .month) ? 1 : 0.5)
-        .accessibilityLabel(date.formatted(.dateTime.day().month().year().locale(ru)))
+        .accessibilityLabel(RaceZone.label(date, zone: calendar.timeZone, pattern: "d MMMM yyyy"))
         .accessibilityValue((today ? "Сегодня. " : "") + (mine ? "Моё. " : "") + disciplines.joined(separator: ", "))
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     var body: some View {
-        let days = Self.dates(selected, month: month)
-        let items = days.map { day in stages.filter { Grandstand.covers($0, day: day) } }
+        let calendar = self.calendar
+        let days = Self.dates(selected, month: month, calendar: calendar)
+        let items = days.map { day in stages.filter { Grandstand.covers($0, day: day, calendar: calendar) } }
         VStack(spacing: 5) {
             HStack {
                 Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 34, height: 40) }
                     .accessibilityLabel(month ? "Предыдущий месяц" : "Предыдущая неделя")
                 Spacer()
                 DatePicker("Перейти к дате", selection: $selected, displayedComponents: .date)
-                    .labelsHidden().environment(\.locale, ru)
+                    .labelsHidden().environment(\.locale, ru).environment(\.timeZone, calendar.timeZone)
                 Spacer()
                 Button("Сегодня") { selected = .now }.font(.subheadline)
                 Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 34, height: 40) }
@@ -64,7 +65,7 @@ struct PlannerGrid: View {
             }.buttonStyle(.borderless)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 1) {
                 ForEach(days.prefix(7), id: \.self) { date in
-                    Text(date.formatted(.dateTime.weekday(.short).locale(ru))).font(.caption).foregroundStyle(.secondary)
+                    Text(RaceZone.label(date, zone: calendar.timeZone, pattern: "EE")).font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(days.indices, id: \.self) { i in cell(days[i], events: items[i]) }
             }
@@ -111,10 +112,11 @@ struct PlannerActions: View {
     @Bindable var stage: Stage
     var body: some View {
         Toggle("Закрепить в «Моё»", isOn: $stage.pinnedToCalendar)
-        Toggle("Подписка на этап", isOn: $stage.followsStage)
+        Toggle("Подписка на этап", isOn: $stage.followsStage).onChange(of: stage.followsStage) { _, _ in Metrics.record(.subscription_changed) }
         if let circuit = stage.circuit {
             @Bindable var linked = circuit
             Toggle("Подписка на автодром", isOn: $linked.followsCircuit)
+                .onChange(of: linked.followsCircuit) { _, _ in Metrics.record(.subscription_changed) }
         }
     }
 }

@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>RAMetricaKey</key>
+	<string>$(RA_METRICA_KEY)</string>
+	<key>RAUpdatesURL</key>
+	<string>$(RA_UPDATES_URL)</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>yandexmaps</string>

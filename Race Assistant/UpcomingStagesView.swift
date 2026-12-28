@@ -1,22 +1,33 @@
 import SwiftUI
 import SwiftData
 
+struct CalendarFilters: Codable, Equatable {
+    var personal = false
+    var subscriptionsOnly = false
+    var seriesFilter = ""
+    var circuitFilter = ""
+    var discipline = ""
+    var sortOrder = 0
+
+    static func load(_ defaults: UserDefaults = .standard) -> Self {
+        defaults.data(forKey: "calendar.filters").flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? Self()
+    }
+    func save(_ defaults: UserDefaults = .standard) {
+        defaults.set(try? JSONEncoder().encode(self), forKey: "calendar.filters")
+    }
+}
+
 struct UpcomingStagesView: View {
     @Query private var stages: [Stage]
-    @State private var seriesFilter = ""
-    @State private var circuitFilter = ""
-    @State private var sortOrder = 0
-    @State private var interestedOnly = false
+    @State private var filters: CalendarFilters
     @State private var search = ""
     @State private var configuring = false
 
     @Query(sort: \PersonalPlan.start) private var plans: [PersonalPlan]
     @State private var selected = Date.now
-    @State private var month = true
+    @AppStorage("calendar.month") private var month = true
     @State private var creating = false
     @State private var editing: PersonalPlan?
-    @State private var discipline = ""
-    @State private var subscriptionsOnly = false
     @Binding private var personalRequest: Date?
     @State private var week: Date?
     private let day: Date?
@@ -27,7 +38,8 @@ struct UpcomingStagesView: View {
         self.root = root
         _selected = State(initialValue: initialDay)
         self.day = day
-        _interestedOnly = State(initialValue: personal)
+        let saved = root ? CalendarFilters.load() : CalendarFilters(personal: personal)
+        _filters = State(initialValue: saved)
     }
 
     static func overlaps(_ stage: Stage, week: Date, calendar: Calendar = .current) -> Bool {
@@ -52,26 +64,26 @@ struct UpcomingStagesView: View {
 
     private var filtered: [Stage] {
         upcoming.filter { stage in
-            (seriesFilter.isEmpty || stage.season?.championship?.name == seriesFilter) &&
-            (circuitFilter.isEmpty || stage.circuit?.name == circuitFilter) &&
-            (!interestedOnly || stage.inPlanner) &&
-            (discipline.isEmpty || Grandstand.discipline(stage) == discipline) &&
-            (!subscriptionsOnly || stage.followsStage || stage.circuit?.followsCircuit == true || stage.season?.championship?.isFollowed == true) &&
+            (filters.seriesFilter.isEmpty || stage.season?.championship?.name == filters.seriesFilter) &&
+            (filters.circuitFilter.isEmpty || stage.circuit?.name == filters.circuitFilter) &&
+            (!filters.personal || stage.inPlanner) &&
+            (filters.discipline.isEmpty || Grandstand.discipline(stage) == filters.discipline) &&
+            (!filters.subscriptionsOnly || stage.followsStage || stage.circuit?.followsCircuit == true || stage.season?.championship?.isFollowed == true) &&
             (search.isEmpty || [stage.name, stage.season?.championship?.name ?? "", stage.circuit?.name ?? ""]
                 .contains { $0.localizedCaseInsensitiveContains(search) })
         }
     }
 
     private func sortedRows(_ matches: [Stage]) -> [Stage] {
-        if root && sortOrder == 0 { return Grandstand.ordered(matches, now: selected) }
-        if let day, sortOrder == 0 { return Grandstand.ordered(matches, now: day) }
+        if root && filters.sortOrder == 0 { return Grandstand.ordered(matches, now: selected) }
+        if let day, filters.sortOrder == 0 { return Grandstand.ordered(matches, now: day) }
         return matches.sorted { lhs, rhs in
             if lhs.isInterested != rhs.isInterested { return lhs.isInterested }
-            if sortOrder == 1 {
+            if filters.sortOrder == 1 {
                 let a = lhs.season?.championship?.name ?? "", b = rhs.season?.championship?.name ?? ""
                 if a != b { return a < b }
             }
-            if sortOrder == 2 {
+            if filters.sortOrder == 2 {
                 let a = lhs.circuit?.name ?? "", b = rhs.circuit?.name ?? ""
                 if a != b { return a < b }
             }
@@ -83,10 +95,10 @@ struct UpcomingStagesView: View {
     private var filteredPlans: [PersonalPlan] {
         plans.filter { item in
             let link = item.stage
-            return (seriesFilter.isEmpty || link?.season?.championship?.name == seriesFilter)
-                && (circuitFilter.isEmpty || link?.circuit?.name == circuitFilter)
-                && (discipline.isEmpty || link.map(Grandstand.discipline) == discipline)
-                && (!subscriptionsOnly || link?.followsStage == true || link?.circuit?.followsCircuit == true || link?.season?.championship?.isFollowed == true)
+            return (filters.seriesFilter.isEmpty || link?.season?.championship?.name == filters.seriesFilter)
+                && (filters.circuitFilter.isEmpty || link?.circuit?.name == filters.circuitFilter)
+                && (filters.discipline.isEmpty || link.map(Grandstand.discipline) == filters.discipline)
+                && (!filters.subscriptionsOnly || link?.followsStage == true || link?.circuit?.followsCircuit == true || link?.season?.championship?.isFollowed == true)
                 && (search.isEmpty || [item.title, item.place, link?.name ?? "", link?.season?.championship?.name ?? "", link?.circuit?.name ?? ""].contains { $0.localizedCaseInsensitiveContains(search) })
         }
     }
@@ -98,7 +110,7 @@ struct UpcomingStagesView: View {
         }
         Section {
             HStack {
-                Picker("Показывать", selection: $interestedOnly) {
+                Picker("Показывать", selection: $filters.personal) {
                     Text("Все").tag(false)
                     Text("Моё").tag(true)
                 }.pickerStyle(.segmented)
@@ -107,13 +119,13 @@ struct UpcomingStagesView: View {
             }
             PlannerGrid(selected: $selected, month: $month, stages: matches, plans: entries)
         }
-        Section(selected.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "ru_RU")))) {
-            ForEach(entries.filter { $0.covers(selected) }) { item in
+        Section(RaceZone.label(selected, zone: RaceZone.zone(nil), pattern: "EEEE, d MMMM · ZZZZ")) {
+            ForEach(entries.filter { $0.covers(selected, calendar: RaceZone.calendar(nil)) }) { item in
                 Button { editing = item } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Label(item.title, systemImage: item.remind ? "bell.fill" : "person.fill").bold()
-                        Text(item.start.formatted(date: .abbreviated, time: .shortened) +
-                             (item.end.map { " – " + $0.formatted(date: .abbreviated, time: .shortened) } ?? ""))
+                        Text(RaceZone.label(item.start, zone: RaceZone.zone(nil), pattern: "d MMM HH:mm") +
+                             (item.end.map { " – " + RaceZone.label($0, zone: RaceZone.zone(nil), pattern: "d MMM HH:mm") } ?? ""))
                         if !item.place.isEmpty { Text(item.place) }
                         if let stage = item.stage { Text(stage.name) }
                     }.font(.subheadline)
@@ -125,7 +137,8 @@ struct UpcomingStagesView: View {
     var body: some View {
         let matches = filtered
         let entries = root ? filteredPlans : []
-        let rows = sortedRows(root ? matches.filter { Grandstand.covers($0, day: selected) } : matches)
+        let calendar = RaceZone.calendar(nil)
+        let rows = sortedRows(root ? matches.filter { Grandstand.covers($0, day: selected, calendar: calendar) } : matches)
         return List {
             if root { planner(matches, entries) }
             if let week, let interval = Calendar.current.dateInterval(of: .weekOfYear, for: week) {
@@ -149,7 +162,7 @@ struct UpcomingStagesView: View {
             let others = rows.filter { !$0.inPlanner }
             if !mine.isEmpty { Section("Мои этапы") { stageRows(mine) } }
             if !others.isEmpty { Section(mine.isEmpty ? "Этапы" : "Другие этапы") { stageRows(others) } }
-            if rows.isEmpty && !entries.contains(where: { $0.covers(selected) }) { Text(upcoming.isEmpty && day != nil ? "В этот день соревнований нет" : "Этапов с такими условиями нет").foregroundStyle(.secondary) }
+            if rows.isEmpty && !entries.contains(where: { $0.covers(selected, calendar: RaceZone.calendar(nil)) }) { Text(upcoming.isEmpty && day != nil ? "В этот день соревнований нет" : "Этапов с такими условиями нет").foregroundStyle(.secondary) }
         }
         .searchable(text: $search, prompt: "Этап, серия или автодром")
         .navigationTitle(day?.formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier: "ru_RU"))) ?? (week == nil ? (root ? "Календарь" : "Текущие и предстоящие этапы") : "Календарь недели"))
@@ -162,15 +175,16 @@ struct UpcomingStagesView: View {
         .sheet(isPresented: $configuring) { settings }
         .sheet(isPresented: $creating) { PlanEditor(existing: nil, day: selected) { selected = $0 } }
         .sheet(item: $editing) { item in PlanEditor(existing: item, day: selected) { selected = $0 } }
+        .onChange(of: filters) { _, value in if root { value.save() } }
         .onChange(of: personalRequest, initial: true) { _, value in
             if let value {
                 search = ""
-                seriesFilter = ""
-                circuitFilter = ""
-                discipline = ""
-                subscriptionsOnly = false
+                filters.seriesFilter = ""
+                filters.circuitFilter = ""
+                filters.discipline = ""
+                filters.subscriptionsOnly = false
                 selected = value
-                interestedOnly = true
+                filters.personal = true
                 personalRequest = nil
             }
         }
@@ -206,24 +220,24 @@ struct UpcomingStagesView: View {
     private var settings: some View {
         NavigationStack {
             Form {
-                Toggle("Мой календарь", isOn: $interestedOnly)
-                Toggle("Только подписки", isOn: $subscriptionsOnly)
-                Picker("Дисциплина", selection: $discipline) {
+                Toggle("Мой календарь", isOn: $filters.personal)
+                Toggle("Только подписки", isOn: $filters.subscriptionsOnly)
+                Picker("Дисциплина", selection: $filters.discipline) {
                     Text("Все").tag("")
                     ForEach(Set(upcoming.map(Grandstand.discipline)).sorted(), id: \.self) { Text($0).tag($0) }
                 }
-                Picker("Сортировка внутри разделов", selection: $sortOrder) {
+                Picker("Сортировка внутри разделов", selection: $filters.sortOrder) {
                     Text("По дате").tag(0)
                     Text("По серии").tag(1)
                     Text("По автодрому").tag(2)
                 }
                 NavigationLink {
-                    SearchableOptionsView(title: "Серия", allTitle: "Все серии", options: seriesNames, selection: $seriesFilter)
-                } label: { LabeledContent("Серия", value: seriesFilter.isEmpty ? "Все (\(seriesNames.count))" : seriesFilter) }
+                    SearchableOptionsView(title: "Серия", allTitle: "Все серии", options: seriesNames, selection: $filters.seriesFilter)
+                } label: { LabeledContent("Серия", value: filters.seriesFilter.isEmpty ? "Все (\(seriesNames.count))" : filters.seriesFilter) }
                 NavigationLink {
-                    SearchableOptionsView(title: "Автодром", allTitle: "Все автодромы", options: circuitNames, selection: $circuitFilter)
-                } label: { LabeledContent("Автодром", value: circuitFilter.isEmpty ? "Все (\(circuitNames.count))" : circuitFilter) }
-                Button("Сбросить фильтры") { seriesFilter = ""; circuitFilter = ""; interestedOnly = false; sortOrder = 0; subscriptionsOnly = false; discipline = ""; search = "" }
+                    SearchableOptionsView(title: "Автодром", allTitle: "Все автодромы", options: circuitNames, selection: $filters.circuitFilter)
+                } label: { LabeledContent("Автодром", value: filters.circuitFilter.isEmpty ? "Все (\(circuitNames.count))" : filters.circuitFilter) }
+                Button("Сбросить фильтры") { filters.seriesFilter = ""; filters.circuitFilter = ""; filters.personal = false; filters.sortOrder = 0; filters.subscriptionsOnly = false; filters.discipline = ""; search = "" }
                 Text("В «Моё» входят личные записи, этапы с участием, подпиской на серию и добавленные вручную. Удерживайте этап для управления подписками и календарём. Подписки на автодром и этап доступны в «Только подписки» и не меняют роль и напоминания.")
                     .font(.caption).foregroundStyle(.secondary)
             }

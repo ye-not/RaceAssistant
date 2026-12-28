@@ -24,7 +24,7 @@ struct PlanEditor: View {
     init(existing: PersonalPlan?, day: Date, initialStage: Stage? = nil, onSave: @escaping (Date) -> Void) {
         self.existing = existing
         self.onSave = onSave
-        let date = existing?.start ?? Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: day) ?? day
+        let date = existing?.start ?? RaceZone.calendar(initialStage).date(bySettingHour: 10, minute: 0, second: 0, of: day) ?? day
         _start = State(initialValue: date)
         _title = State(initialValue: existing?.title ?? "")
         _end = State(initialValue: existing?.end ?? date.addingTimeInterval(3600))
@@ -66,6 +66,7 @@ struct PlanEditor: View {
                     Button("Удалить событие", role: .destructive) { deleting = true }
                 }
             }
+            .environment(\.timeZone, RaceZone.zone(stage))
             .navigationTitle(existing == nil ? "Новое событие" : "Личное событие")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
