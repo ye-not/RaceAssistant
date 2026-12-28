@@ -20,6 +20,7 @@ struct ContentView: View {
   @State private var circuitToOpen: Circuit?
   @State private var championshipToOpen: Championship?
   @State private var showingTestSeries = false
+  @State private var cockpit = false
   @State private var showingBackup = false
 
   @State private var myStage: Stage?
@@ -85,6 +86,7 @@ struct ContentView: View {
         tab = 2
       }
     }
+    .fullScreenCover(isPresented: $cockpit) { RaceCockpitView() }
     .sheet(isPresented: $showingTestSeries) { TestSeriesView() }
     .sheet(isPresented: $showingBackup) { BackupView() }
     .sheet(isPresented: $showingStagePicker) {
@@ -177,6 +179,10 @@ struct ContentView: View {
         }
       }
       Section("Инструменты") {
+        if RaceCockpitView.available {
+          Button("Race Cockpit · тест", systemImage: "steeringwheel") { cockpit = true }
+            .accessibilityIdentifier("cockpit.enter")
+        }
         NavigationLink("Участие и рабочие этапы") {
           List(work) { stage in NavigationLink(stage.name) { StageDetailView(stage: stage) } }
             .overlay {

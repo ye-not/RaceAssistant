@@ -138,15 +138,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         guard let overview else { return }
         let now = Date()
         let stage = workingStage
-        let events = stage.map(SchedulePresentation.events) ?? []
-        let halted = stage.flatMap { value in
-            value.scheduleEvents.first {
-                $0.isRace && $0.status == "red_flag" && SchedulePresentation.relevant($0, stage: value)
-            }
-        }
-        let hasWork = stage?.participation == .official && stage?.myRole != nil &&
-            (halted != nil || events.contains { $0.plannedStart > now || SchedulePresentation.end($0) > now })
-        if !hasWork {
+        let timeline = CockpitTimeline(stage: stage, now: now)
+        let halted = timeline.halted
+        if !timeline.hasWork {
             let signature = stage.map { scheduleSignature($0) } ?? "none"
             if !overviewIsSchedule || signature != scheduleContentSignature {
                 overviewIsSchedule = true
@@ -191,8 +185,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             overview.updateSections([CPListSection(items: overviewItems, header: heading, sectionIndexTitle: nil)])
             stageSignature = heading
         }
-        let current = SchedulePresentation.current(events, now: now)
-        let future = events.filter { $0.plannedStart > now }
+        let current = timeline.current
         if let halted {
             update(overviewItems[0], text: "КРАСНЫЙ ФЛАГ · \(halted.title)",
                    detail: "\(label(halted)) · ожидание решения о продолжении")
@@ -205,7 +198,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             }
             details.append("осталось \(RaceClock.countdown(until: SchedulePresentation.end(current), now: now))")
             update(overviewItems[0], text: "Сейчас · \(current.title)", detail: details.joined(separator: " · "))
-        } else if let next = future.first {
+        } else if let next = timeline.next {
             update(overviewItems[0], text: "Следующее · \(next.title)", detail:
                 "\(label(next)) · через \(RaceClock.countdown(until: next.plannedStart, now: now))")
         } else {
@@ -217,9 +210,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         diagnostic.stageName = stage?.name ?? "Не выбран"
         diagnostic.role = stage?.myRole.map(SchedulePresentation.roleName) ?? "Не выбрана"
         diagnostic.currentTitle = overviewItems[0].text ?? ""
-        let following = halted == nil
-            ? (current == nil ? future.dropFirst().first : future.first)
-            : nil
+        let following = timeline.following
         diagnostic.nextTitle = following?.title ?? "Нет"
         if let following {
             var details = [
@@ -461,7 +452,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             return
         }
         let active = periods(stage).first { $0.isActive }
-        let race = active?.scheduleEvent ?? SchedulePresentation.current(stage.scheduleEvents.filter { $0.isRace }, now: .now)
+        let race = active?.scheduleEvent ?? CockpitTimeline.race(stage, now: .now)
         let signature = "\(stage.persistentModelID)|\(race?.notificationID.uuidString ?? "none")|\(active.map { String(describing: $0.persistentModelID) } ?? "idle")"
         if signature != scSignature {
             scItems = [:]
@@ -480,11 +471,11 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 let id = race.notificationID
                 let periodID = active?.persistentModelID
                 if active == nil {
-                    add("start", "НАЧАТЬ SC") { [weak self] in self?.performSC("start", raceID: id) }
+                    add("start", "НАЧАТЬ SC") { [weak self] in self?.performSC(.start, raceID: id) }
                 } else {
-                    add("plus", "+ КРУГ") { [weak self] in self?.performSC("plus", raceID: id, periodID: periodID) }
-                    add("minus", "− КРУГ") { [weak self] in self?.performSC("minus", raceID: id, periodID: periodID) }
-                    add("finish", "ЗАВЕРШИТЬ SC") { [weak self] in self?.performSC("finish", raceID: id, periodID: periodID) }
+                    add("plus", "+ КРУГ") { [weak self] in self?.performSC(.plus, raceID: id, periodID: periodID) }
+                    add("minus", "− КРУГ") { [weak self] in self?.performSC(.minus, raceID: id, periodID: periodID) }
+                    add("finish", "ЗАВЕРШИТЬ SC") { [weak self] in self?.performSC(.finish, raceID: id, periodID: periodID) }
                     add("cancel", "ОТМЕНИТЬ ВЫЕЗД") { [weak self] in self?.confirmCancel(raceID: id, periodID: periodID) }
                 }
             }
@@ -501,7 +492,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         let alert = CPAlertTemplate(titleVariants: ["Удалить текущий выезд SC?"], actions: [
             CPAlertAction(title: "Удалить выезд", style: .destructive) { [weak self] _ in
                 self?.interfaceController?.dismissTemplate(animated: true, completion: nil)
-                self?.performSC("cancel", raceID: raceID, periodID: periodID)
+                self?.performSC(.cancel, raceID: raceID, periodID: periodID)
             },
             CPAlertAction(title: "Вернуться", style: .cancel) { [weak self] _ in
                 self?.interfaceController?.dismissTemplate(animated: true, completion: nil)
@@ -510,29 +501,13 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         interfaceController?.presentTemplate(alert, animated: true, completion: nil)
     }
 
-    private func performSC(_ action: String, raceID: UUID, periodID: PersistentIdentifier? = nil) {
+    private func performSC(_ action: CockpitSC.Action, raceID: UUID, periodID: PersistentIdentifier? = nil) {
         guard let selected = try? AppModelContainer.shared.get(), selected === context.container,
               let stage = workingStage, SchedulePresentation.isSafetyCar(stage.myRole),
               let race = stage.scheduleEvents.first(where: { $0.notificationID == raceID }) else { refresh(); return }
-        let active = periods(stage).first { $0.isActive }
-        if action == "start" {
-            guard active == nil, SchedulePresentation.current(stage.scheduleEvents.filter { $0.isRace }, now: .now) === race else { refresh(); return }
-            let period = SafetyCarPeriod(startedAt: .now, scheduleEvent: race)
-            period.isRunning = true
-            context.insert(period)
-        } else {
-            guard let active, active.scheduleEvent === race, active.persistentModelID == periodID else { refresh(); return }
-            switch action {
-            case "plus": active.lapCount += 1
-            case "minus": active.lapCount = max(0, active.lapCount - 1)
-            case "finish": active.isRunning = false
-            case "cancel": context.delete(active)
-            default: return
-            }
-        }
-        do { try context.save() }
-        catch {
-            context.rollback()
+        do {
+            try CockpitSC.apply(action, race: race, in: stage, periodID: periodID, now: .now, context: context)
+        } catch {
             let alert = CPAlertTemplate(titleVariants: ["Не удалось сохранить SC", error.localizedDescription], actions: [
                 CPAlertAction(title: "OK", style: .default) { [weak self] _ in self?.interfaceController?.dismissTemplate(animated: true, completion: nil) }
             ])
