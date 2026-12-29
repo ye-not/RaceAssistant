@@ -18,7 +18,7 @@ EXPECTED = Counter(
     schema_1=23, schema_4=2, schedules=25, events=1105,
     empty=2, missing_start=6, missing_zone=2, duration_conflict=10,
     same_start=119, same_start_rows=258, event_collision=1,
-    stage_collision=1, outside_stage=36, needs_clarification=11, overnight=1, karting_mentions=46, withheld_lengths=21, unassigned=9, empty_type=2,
+    stage_collision=1, outside_stage=36, needs_clarification=11, overnight=1, karting_mentions=51, withheld_lengths=21, unassigned=9, empty_type=2,
 )
 
 
@@ -185,6 +185,20 @@ def karting_markers(item, path):
             yield from karting_markers(item[key], f"{path}/{segment}")
 
 
+def check_map(seed, catalog):
+    circuits = names(seed["referenceData"]["circuits"])
+    points = field(catalog, "mapPoints", list)
+    base = [entry for entry in catalog["circuits"] if entry.get("latitude") is not None]
+    check(len(base) == 9 and len(points) == 106, "map inventory")
+    check(names(base + points) == circuits, "map coverage")
+    places = {row["name"]: (row["city"], row["country"]) for row in seed["referenceData"]["circuits"]}
+    for point in base + points:
+        check(-90 <= point["latitude"] <= 90 and -180 <= point["longitude"] <= 180, "invalid coordinates")
+    for point in points:
+        check(places.get(point["name"]) == (point["city"], point["country"]), "map identity")
+        check(point["source"].startswith("https://") and date.fromisoformat(point["checkedAt"]), "map source")
+
+
 def inventory(documents):
     seed, catalog = documents[SEED], documents[CATALOG]
     check(seed["schemaVersion"] == 5 and catalog["version"] == 16, "seed or catalog version")
@@ -313,6 +327,7 @@ def validate(inputs, baseline):
         return {}, [], errors
     try:
         stats, findings = inventory(docs)
+        check_map(docs[SEED], docs[CATALOG])
     except (ValueError, TypeError, KeyError, AttributeError) as error:
         return {}, [], errors + [str(error)]
     for key in sorted(EXPECTED.keys() | stats.keys()):

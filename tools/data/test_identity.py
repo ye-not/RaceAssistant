@@ -5,7 +5,7 @@ import json
 import unittest
 from itertools import permutations
 
-from validate import CATALOG, EXPECTED, ROOT, SEED, inventory
+from validate import CATALOG, EXPECTED, ROOT, SEED, check_map, inventory
 
 
 class IdentityTests(unittest.TestCase):
@@ -146,12 +146,24 @@ class IdentityTests(unittest.TestCase):
             self.documents[stem + ".json"]["scheduleImports"][0]["events"].reverse()
         self.assertEqual(assignments(), before)
 
+    def test_map_requires_complete_locations_and_sources(self):
+        check_map(self.seed, self.catalog)
+        points = self.catalog["mapPoints"]
+        for field, invalid in (("latitude", 91), ("longitude", -181), ("city", "wrong"),
+                               ("source", ""), ("checkedAt", "invalid"), ("name", points[1]["name"])):
+            with self.subTest(field=field):
+                changed = [dict(points[0], **{field: invalid}), *points[1:]]
+                with self.assertRaises(ValueError):
+                    check_map(self.seed, dict(self.catalog, mapPoints=changed))
+
     def test_karting_markers_are_evidence_not_a_track_classification(self):
-        stats, _ = inventory(self.documents)
-        self.assertEqual(stats["karting_mentions"], 46)
+        stats, initial = inventory(self.documents)
+        self.assertEqual(stats["karting_mentions"], 51)
+        # Five new matches are references to existing venues in the map index.
+        self.assertEqual(sum("#/mapPoints/" in note and "karting_marker" in note for note in initial), 5)
         self.rec["discipline"] = "Картинг"
         self.catalog["circuits"][0].update(description="Kartodromo", notes="Go-kart")
         self.qatar["events"][0]["title"] = "Karting"
         stats, notes = inventory(self.documents)
-        self.assertEqual(stats["karting_mentions"], 50)
+        self.assertEqual(stats["karting_mentions"], 55)
         self.assertIn(f"{CATALOG}#/circuits/0/notes karting_marker", notes)
