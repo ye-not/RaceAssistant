@@ -69,6 +69,26 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(sum("no_file" in note for note in notes), 288)
         self.assertEqual(result, validate(dict(reversed(self.data.items())), self.baseline))
 
+    def test_demo_cannot_enter_production_schedule_list(self):
+        seed = json.loads(self.data[SEED])
+        seed["scheduleFiles"].append("RATS")
+        self.data[SEED] = json.dumps(seed).encode()
+        self.assertIn("separate resource in production schedules", validate(self.data, self.baseline)[2])
+
+    def test_official_programme_validation(self):
+        filename = "OfficialTests.json"
+        original = self.data[filename]
+        for field, value, reason in [
+            ("circuit", "No such circuit", "invalid test binding"),
+            ("zone", "Nowhere/Unknown", "invalid test zone"),
+            ("source", "", "missing source"),
+        ]:
+            with self.subTest(field=field):
+                events = json.loads(original)
+                events[0][field] = value
+                self.data[filename] = json.dumps(events).encode()
+                self.assertIn(reason, validate(self.data, self.baseline)[2])
+
     def test_invalid_json_and_duplicate_members(self):
         for raw in (b"{", b'{"a":1,"a":2}', b'{"a":NaN}'):
             with self.subTest(raw=raw):

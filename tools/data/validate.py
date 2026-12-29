@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SEED = "RaceAssistantSeed.json"
 CATALOG = "CircuitCatalog.json"
 EXPECTED = Counter(
-    files=27, circuits=115, series=32, stages=313, rec_4h=4,
+    files=29, circuits=115, series=32, stages=313, rec_4h=4,
+    official_tests=17, test_sessions=30,
     schema_1=23, schema_4=2, schedules=25, events=1105,
     empty=2, missing_start=6, missing_zone=2, duration_conflict=10,
     same_start=119, same_start_rows=258, event_collision=1,
@@ -190,7 +191,9 @@ def inventory(documents):
     check(seed["scheduleImports"] == [], "unexpected inline schedules")
     schedules = [stem + ".json" for stem in field(seed, "scheduleFiles", list)]
     check(len(set(schedules)) == len(schedules), "duplicate schedule reference")
-    check(set(documents) == {SEED, CATALOG, *schedules}, "missing or unreferenced resource")
+    separate = {"RATS.json", "OfficialTests.json"}
+    check(separate.isdisjoint(schedules), "separate resource in production schedules")
+    check(set(documents) == {SEED, CATALOG, *schedules, *separate}, "missing or unreferenced resource")
     catalogued = names(field(catalog, "circuits", list))
     series = names(field(catalog, "series", list))
     circuits = names(seed["referenceData"]["circuits"])
@@ -200,6 +203,27 @@ def inventory(documents):
     check(series == names(seed["series"]), "series sets differ")
     stats = Counter(files=len(documents), circuits=len(circuits), series=len(series), withheld_lengths=len(circuits - catalogued),
                     circuit_label_overlap=0, karting_mentions=0)
+    demo = names(documents["RATS.json"]["series"])
+    check(demo == {normalized("Race Assistant Test Series (RATS) · Тест")} and demo.isdisjoint(series),
+          "demo series must remain isolated")
+    tests = documents["OfficialTests.json"]
+    check(len({item["id"] for item in tests}) == len(tests), "duplicate test ID")
+    for item in tests:
+        check(name(item, "series") in series and name(item, "circuit") in circuits, "invalid test binding")
+        check(item["source"].startswith("https://") and date.fromisoformat(item["checked"]), "missing source")
+        start, end = date.fromisoformat(item["start"]), date.fromisoformat(item["end"])
+        check(start <= end, "reversed test dates")
+        try:
+            zone = ZoneInfo(item["zone"])
+        except ZoneInfoNotFoundError as error:
+            raise ValueError("invalid test zone") from error
+        stats["official_tests"] += 1
+        for row in item["rows"]:
+            check(start <= date.fromisoformat(row["day"]) <= end, "test session outside event")
+            times = [datetime.fromisoformat(row["day"] + "T" + row[k]).replace(tzinfo=zone)
+                     for k in ("from", "to")]
+            check(times[0] < times[1], "reversed test session")
+            stats["test_sessions"] += 1
     findings = []
     for pointers in circuit_overlaps(seed, catalog):
         stats["circuit_label_overlap"] += 1
