@@ -20,6 +20,10 @@ final class PlannerUI: XCTestCase {
         let tabs = app.tabBars.firstMatch.buttons
         XCTAssertTrue(tabs["Календарь"].waitForExistence(timeout: 20))
         tabs["Календарь"].tap()
+        // The previous visit can persist a week, including a visit through My Calendar.
+        let mode = app.buttons["calendar.week"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 10))
+        if app.buttons["Следующая неделя"].exists { mode.tap() }
         XCTAssertTrue(app.buttons["Следующий месяц"].waitForExistence(timeout: 10))
         photo("month")
         app.buttons["Следующий месяц"].tap()

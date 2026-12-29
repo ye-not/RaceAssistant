@@ -26,9 +26,13 @@ final class CockpitUI: XCTestCase {
         if mine.waitForExistence(timeout: 12) { mine.tap() }
         else { app.tabBars.buttons["Моё"].tap() }
         let entry = app.buttons["cockpit.enter"].firstMatch
+        let list = app.collectionViews.firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 8))
         for _ in 0..<4 {
             if entry.exists && entry.isHittable { break }
-            app.swipeUp()
+            // Keep the entire gesture above the floating tab bar in landscape.
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.76))
+                .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.26)))
         }
         tap("cockpit.enter")
         XCTAssertTrue(app.buttons["cockpit.panel"].waitForExistence(timeout: 10))
