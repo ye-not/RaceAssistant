@@ -4,6 +4,8 @@
 <dict>
 	<key>RAMetricaKey</key>
 	<string>$(RA_METRICA_KEY)</string>
+	<key>RAContentBase</key>
+	<string>$(RA_CONTENT_BASE)</string>
 	<key>RAUpdatesURL</key>
 	<string>$(RA_UPDATES_URL)</string>
 	<key>LSApplicationQueriesSchemes</key>

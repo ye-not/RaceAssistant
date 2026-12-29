@@ -167,8 +167,7 @@ struct StageResources: View {
             guard let url = StageScheduleFilesView.bundle(for: stage),
                   let data = try? Data(contentsOf: url),
                   let file = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
-            for (key, title) in [("sourceURL", "Источник расписания"), ("streamURL", "Трансляция"),
-                                 ("timingURL", "Live Timing"), ("rulesURL", "Регламент"), ("ticketsURL", "Билеты")] {
+            for (key, title) in [("sourceURL", "Источник расписания"), ("rulesURL", "Регламент"), ("ticketsURL", "Билеты")] {
                 if let raw = file[key] as? String, let item = ResourceLink(title + "|" + raw) { resources.append(item) }
             }
         }

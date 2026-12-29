@@ -22,6 +22,7 @@ enum StageNotificationMode: String, Codable, CaseIterable {
 
 @Model
 final class Stage {
+    var contentID: String?
     var eventKindRaw: String?
     var testingID: String?
     var personalLinks: String = ""

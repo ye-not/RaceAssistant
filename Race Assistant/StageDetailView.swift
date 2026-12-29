@@ -225,6 +225,7 @@ struct StageDetailView: View {
                         }
                     }.accessibilityIdentifier("weekend.role")
                 }
+                if !isTestDay { OfficialLinksSection(stage: stage) }
                 Picker("Раздел", selection: $page) {
                     Text("Расписание").tag(0)
                     Text("Информация").tag(1)

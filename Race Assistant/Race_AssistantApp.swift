@@ -103,6 +103,7 @@ struct Race_AssistantApp: App {
             if explorer == "catalog" {
                 series.name = "СМП РСКГ"
                 track.shortName = "MRW"
+                track.city = "Волоколамск"
                 let context = store.mainContext
                 for title in ["Formula 1", "REC", "Любительский чемпионат по кольцевым гонкам на автомобилях с открытыми колёсами"] {
                     context.insert(Championship(name: title))
@@ -113,6 +114,7 @@ struct Race_AssistantApp: App {
                 for name in ["Автодром", "Клубная трасса", "Мини-кольцо"] { context.insert(Circuit(name: name)) }
             }
             try store.mainContext.save()
+            if explorer == "catalog" { try ContentIndex.bind(store.mainContext) }
             return store
         } catch {
             fatalError("Upcoming stages fixture failed: \(error)")
@@ -159,6 +161,7 @@ struct Race_AssistantApp: App {
                                 catch { print("Календарь тестов не сохранён") }
                             }
                         }
+                        try? ContentIndex.bind(context)
                         await stores.rebuildRemindersIfNeeded(context)
                         _ = await StewardReminderManager.synchronize(context)
                         PhoneWatchConnectivityManager.shared.sendPreferredStage()

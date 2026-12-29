@@ -21,12 +21,15 @@ struct BackupPreferences: Codable, Equatable {
     let catalog: Int
     let scheme: Bool
     let dakar: Bool
+    let officialLinks, updates: Data?
 
     init(_ defaults: UserDefaults) {
         spectator = defaults.object(forKey: "spectatorRaceStartEnabled") as? Bool ?? true
         seed = defaults.integer(forKey: "RaceAssistantSeedImportVersion")
         catalog = defaults.integer(forKey: "raceassistant.circuitCatalog.version")
         scheme = defaults.bool(forKey: "raceassistant.mrw.gp9.seed.v1")
+        officialLinks = defaults.data(forKey: OfficialContent.key)
+        updates = defaults.data(forKey: "updates.v1")
         dakar = defaults.bool(forKey: DakarCalendar.key)
     }
 
@@ -35,6 +38,9 @@ struct BackupPreferences: Codable, Equatable {
         defaults.set(seed, forKey: "RaceAssistantSeedImportVersion")
         defaults.set(catalog, forKey: "raceassistant.circuitCatalog.version")
         defaults.set(scheme, forKey: "raceassistant.mrw.gp9.seed.v1")
+        defaults.set(officialLinks, forKey: OfficialContent.key)
+        defaults.set(updates, forKey: "updates.v1")
+        if defaults === UserDefaults.standard { OfficialContent.shared.reload() }
         defaults.set(dakar, forKey: DakarCalendar.key)
     }
 }
@@ -46,7 +52,8 @@ struct PortableBackup: Codable {
     private static let legacy = Data("RaceAssistant/1\n".utf8)
     private static let previous = Data("RaceAssistant/2\n".utf8)
     private static let third = Data("RaceAssistant/3\n".utf8)
-    private static let magic = Data("RaceAssistant/4\n".utf8)
+    private static let fourth = Data("RaceAssistant/4\n".utf8)
+    private static let magic = Data("RaceAssistant/5\n".utf8)
     var preferences: BackupPreferences
     var counts: [String: Int] = [:]
     var columns: [String: Data] = [:]
@@ -61,13 +68,17 @@ struct PortableBackup: Codable {
     static func decode(_ data: Data) throws -> Self {
         guard data.count <= limit else { throw BackupError.limit }
         let v1 = data.starts(with: legacy)
-        let v4 = data.starts(with: magic)
+        let v5 = data.starts(with: magic)
+        let v4 = v5 || data.starts(with: fourth)
         let v3 = v4 || data.starts(with: third)
         guard v1 || v3 || data.starts(with: previous) else { throw BackupError.version }
         let bytes = data.dropFirst(magic.count)
         let body = bytes.dropFirst(32)
         guard Data(SHA256.hash(data: body)) == bytes.prefix(32),
               let copy = try? PropertyListDecoder().decode(Self.self, from: body),
+              !v5 || ["Stage", "Championship", "Circuit"].allSatisfy({ copy.columns[$0 + ".contentID"] != nil }),
+              copy.preferences.officialLinks.map({ (try? LinkFeed.decode($0)) != nil }) ?? true,
+              copy.preferences.updates.map({ UpdateInbox.validCache($0) }) ?? true,
               (copy.columns["Stage.eventKindRaw"] != nil) == v4,
               (copy.columns["Stage.testingID"] != nil) == v4,
               (copy.columns["Stage.personalNote"] != nil) == v3,
@@ -251,6 +262,7 @@ private final class BackupGraph {
         }
         register(championshipRows)
         try field(championshipRows, "name", \.name)
+        if source == nil || source?.columns["Championship.contentID"] != nil { try field(championshipRows, "contentID", \.contentID) }
         try field(championshipRows, "logoData", \.logoData)
         try field(championshipRows, "isFollowed", \.isFollowed)
         try field(championshipRows, "website", \.website)
@@ -267,6 +279,7 @@ private final class BackupGraph {
 
         register(stageRows)
         try field(stageRows, "name", \.name)
+        if source == nil || source?.columns["Stage.contentID"] != nil { try field(stageRows, "contentID", \.contentID) }
         try field(stageRows, "startDate", \.startDate)
         try field(stageRows, "endDate", \.endDate)
         try link(stageRows, "raceWeekend", \.raceWeekend, raceWeekendRows)
@@ -312,6 +325,7 @@ private final class BackupGraph {
 
         register(circuitRows)
         try field(circuitRows, "name", \.name)
+        if source == nil || source?.columns["Circuit.contentID"] != nil { try field(circuitRows, "contentID", \.contentID) }
         try field(circuitRows, "shortName", \.shortName)
         try field(circuitRows, "city", \.city)
         try field(circuitRows, "country", \.country)

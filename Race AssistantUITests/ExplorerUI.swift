@@ -14,6 +14,11 @@ final class ExplorerUI: XCTestCase {
             app.launchEnvironment["RA_UI_EXPLORER_SCROLL"] = "1"
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
         }
+        if name.contains("testOfficialLinks") {
+            app.launchEnvironment["RA_UI_LINKS"] = """
+            {"schemaVersion":1,"complete":true,"count":1,"links":[{"id":"circuit:b6473362-0f02-49e7-a157-6bd861107e9e","revision":1,"timing":"https://example.org/timing","stream":null}]}
+            """
+        }
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Обзор"].waitForExistence(timeout: 15))
         app.tabBars.buttons["Обзор"].tap()
@@ -36,6 +41,27 @@ final class ExplorerUI: XCTestCase {
         image.name = "explorer-" + name
         image.lifetime = .keepAlways
         add(image)
+    }
+
+    func testOfficialLinks() {
+        start()
+        tap("Все серии · поиск")
+        tap("explorer.open.СМП РСКГ")
+        for screen in ["series-links", "stage-links"] {
+            if screen == "stage-links" { tap("series.next") }
+            for id in ["official.timing","official.stream"] {
+                let item = app.descendants(matching: .any)[id].firstMatch
+                XCTAssertTrue(item.waitForExistence(timeout: 6))
+                if !item.isHittable { app.swipeUp() }
+                if screen == "stage-links" { XCTAssertTrue(item.label.contains("От чемпионата"), item.label) }
+            }
+            photo(screen)
+        }
+        tap("weekend.track")
+        let links = app.descendants(matching: .any)
+        XCTAssertTrue(links["official.timing"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertFalse(links["official.stream"].firstMatch.exists)
+        photo("track-links")
     }
 
     func testBrowse() {

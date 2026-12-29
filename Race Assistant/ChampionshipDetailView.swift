@@ -18,6 +18,7 @@ struct ChampionshipDetailView: View {
     @AppStorage("series.eventScope") private var scope = EventScope.all
     var body: some View {
         List {
+            OfficialLinksSection(series: championship)
             EventFilter(scope: $scope)
             Section {
                 CatalogLogo(data: championship.logoData, symbol: "flag.checkered").frame(height: 70).frame(maxWidth: .infinity)

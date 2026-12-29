@@ -117,6 +117,7 @@ struct ContentView: View {
       Metrics.record(.app_open)
       while !Task.isCancelled {
         await inbox.refresh()
+        if !UpdateInbox.usingFixture { await OfficialContent.shared.refresh() }
         do { try await Task.sleep(for: .seconds(900)) } catch { break }
       }
     }

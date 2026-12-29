@@ -139,7 +139,7 @@ private final class NoUpdateRedirect: NSObject, URLSessionTaskDelegate {
 
     init(defaults: UserDefaults = .standard, sample: Bool = false) {
         self.defaults = defaults
-        endpoint = sample ? nil : (Bundle.main.object(forInfoDictionaryKey: "RAUpdatesURL") as? String).flatMap(RaceUpdate.https)
+        endpoint = sample ? nil : (ContentAPI.endpoint("v1/updates") ?? (Bundle.main.object(forInfoDictionaryKey: "RAUpdatesURL") as? String).flatMap(RaceUpdate.https))
         key = sample ? "updates.test.v1" : "updates.v1"
         #if DEBUG && targetEnvironment(simulator)
         if sample && ProcessInfo.processInfo.environment["RA_UI_FRESH_UPDATES"] == "1" {
@@ -149,6 +149,11 @@ private final class NoUpdateRedirect: NSObject, URLSessionTaskDelegate {
         cache = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Cache.self, from: $0) } ?? Cache()
         if !cache.messages.allSatisfy(\.valid) || Set(cache.messages.map(\.id)).count != cache.messages.count { cache = Cache() }
         if sample && cache.messages.isEmpty { replace(.sample(now: .now)) }
+    }
+    static func validCache(_ data: Data) -> Bool {
+        guard data.count <= 2_000_000, let value = try? JSONDecoder().decode(Cache.self, from: data) else { return false }
+        return value.messages.count <= 100 && value.messages.allSatisfy(\.valid)
+            && Set(value.messages.map(\.id)).count == value.messages.count
     }
     private func persist() {
         if let data = try? JSONEncoder().encode(cache) { defaults.set(data, forKey: key) }

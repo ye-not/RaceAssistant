@@ -58,6 +58,7 @@ struct CircuitDetailView: View {
 
     var body: some View {
         List {
+            OfficialLinksSection(circuit: circuit)
             CircuitInformationSection(circuit: circuit)
             if !circuit.configurations.isEmpty { configurationsSection }
             upcomingStagesSection
