@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import Testing
 import SwiftData
@@ -109,5 +110,76 @@ extension ExplorerTests {
         #expect(stage.scheduleEvents.first?.actualStart == now)
         #expect(stage.scheduleEvents.first?.safetyCarPeriods.first?.lapCount == 2)
         #expect(!context.hasChanges)
+    }
+}
+
+extension ExplorerTests {
+    @Test func mapAndListShareMatchingStages() throws {
+        let schema = AppModelContainer.schema
+        let db = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+        let track = Circuit(name: "Silverstone Circuit", city: "Сильверстоун", country: "Великобритания")
+        let f1 = Championship(name: "Formula 1")
+        let wec = Championship(name: "FIA WEC")
+        let now = Date.now
+        let race = Stage(name: "Race", startDate: now, endDate: now, season: Season(year: 2027, championship: f1), circuit: track)
+        let test = Stage(name: "Prologue", startDate: now.addingTimeInterval(86400), endDate: now.addingTimeInterval(90000),
+                         season: Season(year: 2027, championship: wec), circuit: track)
+        test.eventKind = .test
+        db.mainContext.insert(race)
+        db.mainContext.insert(test)
+        try db.mainContext.save()
+        let rows = ExplorerItem.tracks([track, Circuit(name: "Без координат")], stages: [race, test], now: now)
+        var options = ExplorerOptions()
+        #expect(options.results(rows).count == 2)
+        options.championships = [f1.persistentModelID]
+        options.eventScope = .tests
+        #expect(options.results(rows, now: now).isEmpty)
+        options.championships.insert(wec.persistentModelID)
+        options.discipline = "Выносливость"
+        options.country = track.country
+        options.followed = true
+        options.upcoming = true
+        #expect(options.results(rows, now: now).isEmpty)
+        track.followsCircuit = true
+        #expect(options.results(rows, query: "Silverstone", now: now).first?.next === test)
+        #expect(options.results(rows, query: "race", now: now).isEmpty)
+        #expect(options.results(rows, now: now.addingTimeInterval(500000)).isEmpty)
+        options.discipline = "Формулы"
+        #expect(options.results(rows, now: now).isEmpty)
+        options.eventScope = .races
+        #expect(options.results(rows, now: now).first?.next === race)
+        track.followsCircuit = false
+        #expect(options.results(rows, now: now).isEmpty)
+    }
+}
+
+extension ExplorerTests {
+    @Test func mapCoordinatesRespectLocalEdits() throws {
+        let local = Circuit(name: "Local", country: "RU")
+        let rows = ExplorerItem.tracks([local], stages: [], now: .now)
+        #expect(ExplorerOptions(country: "Россия").results(rows, query: "россия").count == 1)
+        #expect(ExplorerOptions().results(rows, query: "RU").count == 1)
+        #expect(CircuitPoint.catalog.count == 106)
+        for point in CircuitPoint.catalog.values {
+            let track = Circuit(name: point.name, city: point.city, country: point.country)
+            let coordinate = try #require(CircuitPoint.coordinate(track))
+            #expect(coordinate.latitude == point.latitude && coordinate.longitude == point.longitude)
+            #expect(track.latitude == nil && track.longitude == nil)
+        }
+        let track = Circuit(name: "Smolensk Ring", city: "Смоленск", country: "Россия")
+        #expect(CircuitPoint.coordinate(track) != nil)
+        track.city = "Другой город"
+        #expect(CircuitPoint.coordinate(track) == nil)
+        track.city = "Дорогобуж"
+        track.latitude = 12.5
+        #expect(CircuitPoint.coordinate(track) == nil)
+        track.longitude = 180.1
+        #expect(CircuitPoint.coordinate(track) == nil)
+        track.longitude = -20
+        #expect(CircuitPoint.coordinate(track)?.latitude == 12.5)
+        #expect(CircuitPoint.coordinate(track)?.longitude == -20)
+        track.latitude = .nan
+        #expect(CircuitPoint.coordinate(track) == nil)
+        #expect(CircuitPoint.coordinate(Circuit(name: "Local")) == nil)
     }
 }

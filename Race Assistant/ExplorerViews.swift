@@ -6,6 +6,7 @@ struct ExplorerRow: View {
     @Environment(\.dynamicTypeSize) private var size
     @State private var failure: String?
     let item: ExplorerItem
+    var compact = false
     let open: () -> Void
 
     @ViewBuilder private var logo: some View {
@@ -22,7 +23,7 @@ struct ExplorerRow: View {
             let rest = item.countries.count - 2
             return "Страны этапов · " + item.countries.prefix(2).joined(separator: ", ") + (rest > 0 ? " +\(rest)" : "")
         case .track(let track):
-            return [track.city, track.country].filter { !$0.isEmpty }.joined(separator: ", ")
+            return [track.city, ExplorerSearch.country(track.country)].filter { !$0.isEmpty }.joined(separator: ", ")
         }
     }
 
@@ -52,11 +53,11 @@ struct ExplorerRow: View {
                             }.font(.subheadline)
                         }
                         if !location.isEmpty { Text(location).font(.caption).foregroundStyle(.secondary) }
-                        if let stage = item.next {
+                        if !compact, let stage = item.next {
                             TestingBadge(stage: stage)
                             let date = stage.startDate.formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier: "ru_RU")))
                             Text("\(date) · \(stage.name)").font(.caption.weight(.medium))
-                        } else {
+                        } else if !compact {
                             Text("Нет предстоящих этапов").font(.caption).foregroundStyle(.secondary)
                         }
                     }.fixedSize(horizontal: false, vertical: true)
@@ -92,6 +93,15 @@ struct ExplorerList: View {
     @State private var filtering = false
     @Environment(\.dynamicTypeSize) private var size
 
+    @State private var mapping = false
+    @State private var mapLoaded = false
+    @State private var selectedTrack: PersistentIdentifier?
+
+    private var championships: [Championship] {
+        let series = items.flatMap(\.events).compactMap { $0.season?.championship }
+        return Set(series).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
     private var filters: some View {
         NavigationStack {
             Form {
@@ -108,11 +118,35 @@ struct ExplorerList: View {
                             ForEach(Set(items.compactMap(\.discipline)).sorted(), id: \.self) { Text($0).tag(Optional($0)) }
                             if items.contains(where: { $0.discipline == nil }) { Text("Не указана").tag(Optional("")) }
                         }
+                    } else {
+                        EventFilter(scope: $options.eventScope)
+                        Picker("Дисциплина", selection: $options.discipline) {
+                            Text("Все").tag(String?.none)
+                            ForEach(Set(items.flatMap(\.events).map { Grandstand.discipline($0) }).sorted(), id: \.self) {
+                                Text($0).tag(Optional($0))
+                            }
+                        }
                     }
                     Picker(series ? "Страна этапа" : "Страна", selection: $options.country) {
                         Text("Все").tag(String?.none)
                         ForEach(Set(items.flatMap(\.countries)).sorted(), id: \.self) { Text($0).tag(Optional($0)) }
                         if items.contains(where: { $0.countries.isEmpty }) { Text("Не указана").tag(Optional("")) }
+                    }
+                }
+                if !series && !championships.isEmpty {
+                    Section("Чемпионаты · можно выбрать несколько") {
+                        ForEach(championships) { championship in
+                            let id = championship.persistentModelID
+                            Button {
+                                if !options.championships.insert(id).inserted { options.championships.remove(id) }
+                            } label: {
+                                HStack {
+                                    Text(championship.name).foregroundStyle(.primary)
+                                    Spacer()
+                                    if options.championships.contains(id) { Image(systemName: "checkmark") }
+                                }
+                            }.accessibilityAddTraits(options.championships.contains(id) ? .isSelected : [])
+                        }
                     }
                 }
                 Button("Сбросить фильтры") { options = ExplorerOptions(order: options.order) }
@@ -122,7 +156,7 @@ struct ExplorerList: View {
         }
     }
 
-    private var controls: some View {
+    private func controls(_ total: Int) -> some View {
         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         return layout {
             Button {
@@ -132,71 +166,106 @@ struct ExplorerList: View {
                       systemImage: options.count == 0 ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
             }.accessibilityIdentifier("explorer.filters")
             Spacer(minLength: 0)
-            Menu {
-                Picker("Сортировка", selection: $options.order) {
-                    ForEach(ExplorerOptions.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-            } label: {
-                Label(options.order.rawValue, systemImage: "arrow.up.arrow.down")
-            }.accessibilityIdentifier("explorer.order")
+            if mapping {
+                Text("Найдено · \(total)").foregroundStyle(.secondary)
+            } else {
+                Menu {
+                    Picker("Сортировка", selection: $options.order) {
+                        ForEach(ExplorerOptions.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                } label: {
+                    Label(options.order.rawValue, systemImage: "arrow.up.arrow.down")
+                }.accessibilityIdentifier("explorer.order")
+            }
         }.buttonStyle(.borderless).font(.subheadline)
     }
 
     var body: some View {
         let visible = options.results(items, query: search)
         let term = ExplorerSearch.key(search)
-        let events = visible.flatMap { $0.matchingEvents(term, scope: scope, upcomingOnly: options.upcoming) }
+        let events = visible.flatMap { $0.matchingEvents(term, scope: series ? scope : options.eventScope, upcomingOnly: options.upcoming) }
             .sorted { $0.startDate < $1.startDate }
-        List {
-            if items.isEmpty {
-                ContentUnavailableView(series ? "Нет чемпионатов" : "Нет автодромов",
-                                       systemImage: series ? "flag.checkered" : "road.lanes",
-                                       description: Text("Добавьте запись кнопкой «+»."))
-            } else {
-                Section {
-                    controls
-                    if options.count > 0 {
-                        Button("Сбросить фильтры") { options = ExplorerOptions(order: options.order) }
-                    }
-                }
-                if !term.isEmpty {
-                    Section("Мероприятия · \(events.count)") {
-                        EventFilter(scope: $scope)
-                        ForEach(events) { stage in
-                            NavigationLink { StageDetailView(stage: stage) } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    TestingBadge(stage: stage)
-                                    Text(stage.name).font(.headline)
-                                    Text(stage.season?.championship?.name ?? "").font(.subheadline)
-                                    Text(Grandstand.dates(stage)).font(.caption)
+        VStack(spacing: 0) {
+            if !series && !items.isEmpty {
+                VStack(spacing: 8) {
+                    Picker("Представление", selection: $mapping) {
+                        Text("Список").tag(false)
+                        Text("Карта").tag(true)
+                    }.pickerStyle(.segmented).accessibilityIdentifier("explorer.mode")
+                    controls(visible.count)
+                }.padding(.horizontal).padding(.vertical, 8)
+            }
+            ZStack {
+                List {
+                    if items.isEmpty {
+                        ContentUnavailableView(series ? "Нет чемпионатов" : "Нет автодромов",
+                                               systemImage: series ? "flag.checkered" : "road.lanes",
+                                               description: Text("Добавьте запись кнопкой «+»."))
+                    } else {
+                        Section {
+                            if series { controls(visible.count) }
+                            if series && options.count > 0 {
+                                Button("Сбросить фильтры") { options = ExplorerOptions(order: options.order) }
+                            }
+                        }
+                        if !term.isEmpty {
+                            Section("Мероприятия · \(events.count)") {
+                                if series { EventFilter(scope: $scope) }
+                                ForEach(events) { stage in
+                                    NavigationLink { StageDetailView(stage: stage) } label: {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            TestingBadge(stage: stage)
+                                            Text(stage.name).font(.headline)
+                                            Text(stage.season?.championship?.name ?? "").font(.subheadline)
+                                            Text(Grandstand.dates(stage)).font(.caption)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if visible.isEmpty {
+                            ContentUnavailableView {
+                                Label("Ничего не найдено", systemImage: "magnifyingglass")
+                            } description: {
+                                Text("Измените запрос или условия отбора.")
+                            } actions: {
+                                Button("Показать все") { search = ""; options = ExplorerOptions(order: options.order) }
+                            }
+                        } else {
+                            Section("Найдено · \(visible.count)") {
+                                ForEach(visible) { item in
+                                    ExplorerRow(item: item) {
+                                        if case .track(let track) = item.object, CircuitPoint.coordinate(track) != nil {
+                                            selectedTrack = item.id
+                                        }
+                                        open(item.object)
+                                    }
+                                        .listRowBackground(selectedTrack == item.id ? Color.indigo.opacity(0.13) : Color(uiColor: .secondarySystemGroupedBackground))
+                                        .swipeActions(allowsFullSwipe: false) {
+                                            if let remove, case .track(let track) = item.object {
+                                                Button("Удалить", role: .destructive) { remove(track) }
+                                            }
+                                        }
                                 }
                             }
                         }
                     }
                 }
-                if visible.isEmpty {
-                    ContentUnavailableView {
-                        Label("Ничего не найдено", systemImage: "magnifyingglass")
-                    } description: {
-                        Text("Измените запрос или условия отбора.")
-                    } actions: {
-                        Button("Показать все") { search = ""; options = ExplorerOptions(order: options.order) }
-                    }
-                } else {
-                    Section("Найдено · \(visible.count)") {
-                        ForEach(visible) { item in
-                            ExplorerRow(item: item) { open(item.object) }
-                                .swipeActions(allowsFullSwipe: false) {
-                                    if let remove, case .track(let track) = item.object {
-                                        Button("Удалить", role: .destructive) { remove(track) }
-                                    }
-                                }
-                        }
-                    }
+                .listSectionSpacing(14)
+                .scrollDismissesKeyboard(.immediately)
+                .opacity(mapping ? 0 : 1)
+                .allowsHitTesting(!mapping)
+                .accessibilityHidden(mapping)
+                if mapLoaded || mapping {
+                    CircuitMap(items: visible, selection: $selectedTrack, list: { mapping = false }, open: open)
+                        .opacity(mapping ? 1 : 0)
+                        .allowsHitTesting(mapping)
+                        .accessibilityHidden(!mapping)
+                        .onAppear { mapLoaded = true }
                 }
             }
         }
-        .listSectionSpacing(14)
+        .navigationBarTitleDisplayMode(series ? .automatic : .inline)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: series ? "Название или сокращение" : "Трасса, конфигурация, город или страна")
         .onSubmit(of: .search) { if !search.isEmpty { Metrics.record(.search_used) } }

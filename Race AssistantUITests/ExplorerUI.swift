@@ -7,6 +7,9 @@ final class ExplorerUI: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         app.launchEnvironment = ["RA_UI_FUTURE_STAGES": "0", "RA_UI_WEEKEND": "1", "RA_UI_EXPLORER": mode, "RA_UI_NO_PATH": "1"]
+        if mode == "map", app.launchArguments.last == "light" {
+            app.launchEnvironment.removeValue(forKey: "RA_UI_NO_PATH")
+        }
         if large {
             app.launchEnvironment["RA_UI_EXPLORER_SCROLL"] = "1"
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
@@ -125,5 +128,88 @@ final class ExplorerUI: XCTestCase {
         app.tabBars.buttons["Главная"].tap()
         app.tabBars.buttons["Обзор"].tap()
         XCTAssertEqual(position, row.frame.midY, accuracy: 10)
+    }
+}
+
+extension ExplorerUI {
+    func testMotorsportMap() {
+        tryMap(theme: "light")
+    }
+
+    func testDarkMap() {
+        tryMap(theme: "dark")
+    }
+
+    private func tryMap(theme: String) {
+        app.launchArguments += ["-appearance", theme]
+        start("map")
+        tap("Все автодромы")
+        tap("Карта")
+        let cluster = app.descendants(matching: .any)["map.cluster"].firstMatch
+        XCTAssertTrue(cluster.waitForExistence(timeout: 12))
+        let clusters = app.otherElements.matching(identifier: "map.cluster")
+        guard let visible = clusters.allElementsBoundByIndex.first(where: { $0.isHittable }) else {
+            XCTFail("No visible cluster")
+            return
+        }
+        let fit = app.buttons["map.fit"].firstMatch
+        func width() -> Int { Int((fit.value as? String ?? "").filter { $0.isNumber }) ?? 0 }
+        let initialValue = fit.value as? String ?? ""
+        let world = width()
+        photo(theme + "-clusters")
+        visible.tap()
+        let changed = NSPredicate(format: "value != %@", initialValue)
+        let zoomed = XCTNSPredicateExpectation(predicate: changed, object: fit)
+        XCTAssertEqual(XCTWaiter.wait(for: [zoomed], timeout: 8), .completed, "width \(world) → \(width())")
+        photo(theme + "-zoom")
+        XCTAssertGreaterThan(width(), 0)
+        XCTAssertLessThan(width(), world)
+        let pin = app.descendants(matching: .any)["map.track.Moscow Raceway"].firstMatch
+        let zoomWidth = width()
+        tap("Список")
+        tap("Карта")
+        XCTAssertEqual(width(), zoomWidth)
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("gp9\n")
+        XCTAssertTrue(pin.waitForExistence(timeout: 8))
+        pin.tap()
+        let star = app.buttons["explorer.follow.Moscow Raceway"].firstMatch
+        XCTAssertTrue(star.waitForExistence(timeout: 8))
+        star.tap()
+        XCTAssertEqual(star.label, "Отписаться")
+        XCTAssertTrue(app.buttons["map.event"].firstMatch.waitForExistence(timeout: 5))
+        photo(theme + "-card")
+        tap("Список")
+        XCTAssertEqual(search.value as? String, "gp9")
+        XCTAssertEqual(star.label, "Отписаться")
+        tap("Карта")
+        XCTAssertTrue(app.buttons["map.event"].firstMatch.waitForExistence(timeout: 5))
+        star.tap()
+        XCTAssertEqual(star.label, "Подписаться")
+        tap("explorer.filters")
+        XCTAssertTrue(app.segmentedControls["eventFilter"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["СМП РСКГ"].firstMatch.waitForExistence(timeout: 5))
+        photo(theme + "-mapfilters")
+        tap("СМП РСКГ")
+        tap("Тесты")
+        tap("Готово")
+        XCTAssertTrue(app.staticTexts["Ничего не найдено"].waitForExistence(timeout: 6))
+        tap("explorer.filters")
+        tap("Сбросить фильтры")
+        tap("Готово")
+        XCTAssertTrue(pin.waitForExistence(timeout: 8))
+        pin.tap()
+        tap("map.event")
+        XCTAssertTrue(app.navigationBars["Кубок · Финал"].waitForExistence(timeout: 6))
+        back("Автодромы")
+        tap("explorer.open.Moscow Raceway")
+        back("Автодромы")
+        search.tap()
+        search.buttons.firstMatch.tap()
+        search.typeText("bez koordinat\n")
+        XCTAssertTrue(app.staticTexts["Нет координат"].waitForExistence(timeout: 6))
+        tap("К списку")
+        XCTAssertTrue(app.buttons["explorer.open.Без координат"].waitForExistence(timeout: 5))
     }
 }

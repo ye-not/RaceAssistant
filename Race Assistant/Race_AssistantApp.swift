@@ -89,6 +89,17 @@ struct Race_AssistantApp: App {
                 item.stage = race
                 race.personalNote = "Взять пропуск"
             }
+            if explorer == "map" {
+                track.city = "Волоколамск"
+                track.latitude = 55.994996
+                track.longitude = 36.272081
+                track.defaultConfiguration = track.configurations.first
+                series.name = "СМП РСКГ"
+                for point in CircuitPoint.catalog.values {
+                    store.mainContext.insert(Circuit(name: point.name, city: point.city, country: point.country))
+                }
+                store.mainContext.insert(Circuit(name: "Без координат"))
+            }
             if explorer == "catalog" {
                 series.name = "СМП РСКГ"
                 track.shortName = "MRW"

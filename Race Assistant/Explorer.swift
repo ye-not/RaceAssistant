@@ -28,8 +28,14 @@ enum ExplorerSearch {
             .filter { $0.isLetter || $0.isNumber }
     }
 
+    static func country(_ value: String) -> String {
+        let raw = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard raw.count == 2 else { return raw }
+        return Locale(identifier: "ru_RU").localizedString(forRegionCode: raw.uppercased()) ?? raw
+    }
+
     static func fields(_ circuit: Circuit) -> [String] {
-        var names = [circuit.name, circuit.shortName, circuit.city, circuit.country]
+        var names = [circuit.name, circuit.shortName, circuit.city, circuit.country, country(circuit.country)]
         if circuit.name == "NRing Circuit" { names.append("Nring Curcuit") }
         return names + circuit.configurations.filter { !$0.isArchived }.map(\.name)
     }
@@ -102,7 +108,7 @@ struct ExplorerItem: Identifiable {
         name = track.name
         fields = ExplorerSearch.fields(track) + stages.map(\.searchTerms)
         discipline = nil
-        let country = track.country.trimmingCharacters(in: .whitespacesAndNewlines)
+        let country = ExplorerSearch.country(track.country)
         countries = country.isEmpty ? [] : [country]
         events = stages
         next = Self.nearest(stages, now: now)
@@ -118,7 +124,7 @@ struct ExplorerItem: Identifiable {
 
     @MainActor
     static func tracks(_ circuits: [Circuit], stages: [Stage], now: Date) -> [Self] {
-        let grouped = Dictionary(grouping: stages) { $0.circuit?.persistentModelID }
+        let grouped = Dictionary(grouping: stages) { ($0.circuit ?? $0.circuitConfiguration?.circuit)?.persistentModelID }
         return circuits.map { Self($0, stages: grouped[$0.persistentModelID] ?? [], now: now) }
     }
 }
@@ -134,14 +140,32 @@ struct ExplorerOptions {
     var country: String?
     var followed = false
     var upcoming = false
-    var count: Int { [discipline != nil, country != nil, followed, upcoming].filter { $0 }.count }
+    var championships: Set<PersistentIdentifier> = []
+    var eventScope = EventScope.all
+    var count: Int { [!championships.isEmpty, eventScope != .all, discipline != nil, country != nil, followed, upcoming].filter { $0 }.count }
 
-    func results(_ items: [ExplorerItem], query: String = "") -> [ExplorerItem] {
+    // Resolve every event constraint on the same stage, including the card's date.
+    @MainActor
+    func results(_ items: [ExplorerItem], query: String = "", now: Date = .now) -> [ExplorerItem] {
         let term = ExplorerSearch.key(query)
-        return items.filter { item in
+        let constrained = discipline != nil || !championships.isEmpty || eventScope != .all || upcoming
+        let candidates = items.compactMap { item -> ExplorerItem? in
+            guard constrained, case .track(let track) = item.object else { return item }
+            let stages = item.events.filter { stage in
+                if let discipline, Grandstand.discipline(stage) != discipline { return false }
+                if !championships.isEmpty {
+                    guard let id = stage.season?.championship?.persistentModelID,
+                          championships.contains(id) else { return false }
+                }
+                return eventScope.includes(stage)
+            }
+            let matching = upcoming ? SchedulePresentation.upcoming(stages, now: now) : stages
+            return matching.isEmpty ? nil : ExplorerItem(track, stages: matching, now: now)
+        }
+        return candidates.filter { item in
             if followed && !item.followed { return false }
             if upcoming && item.next == nil { return false }
-            if let discipline, (item.discipline ?? "") != discipline { return false }
+            if case .series = item.object, let discipline, (item.discipline ?? "") != discipline { return false }
             if let country, !(country.isEmpty ? item.countries.isEmpty : item.countries.contains(country)) { return false }
             return ExplorerSearch.matches(item.fields, term: term)
         }.sorted { lhs, rhs in
