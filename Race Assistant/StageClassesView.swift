@@ -93,7 +93,9 @@ struct ClassAssignmentView: View {
 enum StageClassSetup {
     static func configure(_ context: ModelContext) {
         do {
-            for stage in try context.fetch(FetchDescriptor<Stage>()) where !stage.classesConfigured {
+            // Tests inherit via availableClasses. Persisting the same classes on a
+            // second stage can move the existing SwiftData relationship off a race.
+            for stage in try context.fetch(FetchDescriptor<Stage>()) where !stage.classesConfigured && !stage.isTesting {
                 let used = stage.scheduleEvents.flatMap(\.eventClasses).compactMap(\.raceClass)
                 var seen = Set<PersistentIdentifier>()
                 stage.raceClasses = (used.isEmpty ? (stage.season?.championship?.raceClasses ?? []) : used)

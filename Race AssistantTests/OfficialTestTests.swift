@@ -10,6 +10,31 @@ import Testing
         return try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
     }
 
+    @Test func testingDoesNotReassignRaceClassesOnRestart() throws {
+        let store = try memory()
+        let context = store.mainContext
+        let series = Championship(name: "Series")
+        let season = Season(year: 2027, championship: series)
+        let race = Stage(name: "Race", startDate: .now, endDate: .now, season: season)
+        let test = Stage(name: "Test", startDate: .now, endDate: .now, season: season)
+        test.eventKind = .test
+        let category = RaceClass(name: "GT")
+        series.raceClasses = [category]
+        race.raceClasses = [category]
+        race.classesConfigured = true
+        context.insert(race)
+        context.insert(test)
+        try context.save()
+        StageClassSetup.configure(context)
+        StageClassSetup.configure(context)
+        let reopened = ModelContext(store)
+        let stages = try reopened.fetch(FetchDescriptor<Stage>())
+        let original = try #require(stages.first { !$0.isTesting })
+        let other = try #require(stages.first { $0.isTesting })
+        #expect(original.raceClasses.map(\.name) == ["GT"])
+        #expect(other.raceClasses.isEmpty && other.availableClasses.map(\.name) == ["GT"])
+    }
+
     @Test func calendarAndCorrection() throws {
         let store = try memory()
         let context = store.mainContext

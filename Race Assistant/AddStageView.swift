@@ -143,8 +143,10 @@ struct AddStageView: View {
         stage.participation = participation
         stage.myRole = participation == .official ? officialRole : nil
         stage.participationClasses = selectedClasses
-        stage.raceClasses = season.championship?.raceClasses.filter { $0.active } ?? []
-        stage.classesConfigured = true
+        if !stage.isTesting {
+            stage.raceClasses = season.championship?.raceClasses.filter { $0.active } ?? []
+            stage.classesConfigured = true
+        }
         modelContext.insert(stage)
         season.stages.append(stage)
 

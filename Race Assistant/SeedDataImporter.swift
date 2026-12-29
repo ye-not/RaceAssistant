@@ -1082,11 +1082,11 @@ enum SeedDataImporter {
 
         // An imported schedule makes its actual classes available in the stage editor.
         for value in stage.scheduleEvents.flatMap({ $0.eventClasses.compactMap(\.raceClass) }) {
-            if !stage.raceClasses.contains(where: { $0 === value }) { stage.raceClasses.append(value) }
+            if !stage.isTesting && !stage.raceClasses.contains(where: { $0 === value }) { stage.raceClasses.append(value) }
             if let series = stage.season?.championship,
                !series.raceClasses.contains(where: { $0 === value }) { series.raceClasses.append(value) }
         }
-        stage.classesConfigured = true
+        if !stage.isTesting { stage.classesConfigured = true }
         print(
             "✅ Расписание импортировано: \(importedCount), пропущено: \(skippedCount)"
         )
