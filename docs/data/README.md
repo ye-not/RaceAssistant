@@ -1,5 +1,61 @@
 # RA-020-09-A · Источники и качество ресурсов
 
+## RA-DEV-015 · Официальные тесты сезона 2027
+
+Срез 28.12.2026 по 33 сериям приложения, включая Dakar. Искали отдельные официальные тесты и коллективные дни по объявлениям федераций, серий, организаторов и трасс. В девяти сериях подтверждены 16 мероприятий, в том числе четыре в конце 2026 года. В [данных приложения](../../Race%20Assistant/OfficialTests.json) у каждой записи указаны источник, дата проверки, часовой пояс IANA и опубликованные интервалы по местному времени. Пустая программа означает отсутствие надёжных интервалов в этом срезе. Даты подлежат повторной проверке при изменениях организаторов. Использованы календарные факты и ссылки, без копий документов и графики.
+
+| Серия | Мероприятие и источник | Даты | Сессии | Запись |
+|---|---|---|---|---|
+| Asian Le Mans Series | [Пролог · Ле-Кастелле](https://press.asianlemansseries.com/assets/fileuploads/6a/eb/6aeb5153d8786.pdf) | 2026-11-12 | 3 · предварительно | добавлена |
+| Asian Le Mans Cup | [Коллективные тесты · Ле-Кастелле](https://press.asianlemansseries.com/assets/fileuploads/6a/eb/6aeb5153d8786.pdf) | 2026-11-12 | 3 · предварительно | добавлена |
+| ABB FIA Formula E World Championship | [Предсезонные тесты · Харама](https://www.fiaformulae.com/en/news/explainers/formula-e-pre-season-testing-everything-you-need-to-know-about-gen4-in-madrid) | 2026-11-16 — 2026-11-20 | 6 | добавлена |
+| IMSA WeatherTech SportsCar Championship | [IMSA 2027 Pre-Season Sanctioned Test](https://www.imsa.com/wp-content/uploads/sites/32/2026/12/02/2026-IMSA-Official-Schedule-and-SR-Daytona-2027-Pre-Season-TEST-120226.pdf) | 2026-12-10 — 2026-12-11 | 5 | добавлена |
+| Asian Le Mans Series | [Коллективные тесты · Херес](https://www.asianlemansseries.com/umbrella_media/2026-2027-asian-le-mans-series-event-schedule-r2-jerez-v1-6b119814115dc303822117.pdf) | 2027-01-14 | 2 · предварительно | добавлена |
+| Asian Le Mans Cup | [Коллективные тесты · Херес](https://www.asianlemansseries.com/umbrella_media/2026-2027-asian-le-mans-series-event-schedule-r2-jerez-v1-6b119814115dc303822117.pdf) | 2027-01-14 | 2 · предварительно | добавлена |
+| IMSA WeatherTech SportsCar Championship | [Roar Before The Rolex 24](https://www.imsa.com/wp-content/uploads/sites/32/2026/11/18/2027-IMSA-Provisional-Schedule-and-SR-Daytona-ROAR-111826.pdf) | 2027-01-22 — 2027-01-24 | 6 · предварительно | уточнена |
+| IMSA WeatherTech SportsCar Championship | [Sebring Licensed Test](https://www.imsa.com/wp-content/uploads/sites/32/2026/10/08/CM-IWSC-27-01-2027-IWSC-Testing-Overview-100826.pdf) | 2027-02-17 — 2027-02-18 | — | добавлена |
+| NTT INDYCAR SERIES | [Unser INDYCAR Open Test](https://www.indycar.com/news/2026/12/12-02-phoenix-wurth250) | 2027-02-23 — 2027-02-24 | 3 | добавлена |
+| Formula 1 | [Bahrain Pre-Season Testing](https://www.formula1.com/en/racing/2027/pre-season-testing) | 2027-02-24 — 2027-02-27 | — | добавлена |
+| European Le Mans Series | [Official Prologue](https://www.europeanlemansseries.com/en/news/six-race-calendar-and-early-start-for-exciting-2027-elms-season/13656) | 2027-03-08 — 2027-03-09 | — | уточнена |
+| FIA WEC | [Official Prologue](https://www.fiawec.com/en/news/fia-wec-reveals-nine-round-2027-calendar-as-series-expands/13598) | 2027-03-21 — 2027-03-22 | — | уточнена |
+| GT World Challenge Europe | [Season Prologue](https://www.gt-world-challenge-europe.com/event/268/official-test-days) | 2027-04-13 — 2027-04-14 | — | добавлена |
+| NTT INDYCAR SERIES | [Indy 500 Open Test](https://www.indycar.com/news/2026/11/11-24-kansas-2027) | 2027-04-29 — 2027-04-30 | — | добавлена |
+| GT World Challenge Europe | [24 Hours of Spa · Prologue](https://gt-world-challenge-europe.com/news/3316/prologue-evolutions-announced-for-gt-world-in-2027-?filter_team_news=0) | 2027-06-15 — 2027-06-16 | — | добавлена |
+| IMSA WeatherTech SportsCar Championship | [Road Atlanta Licensed Test](https://www.imsa.com/wp-content/uploads/sites/32/2026/10/08/CM-IWSC-27-01-2027-IWSC-Testing-Overview-100826.pdf) | 2027-08-30 — 2027-08-31 | — | добавлена |
+
+Для Ле-Кастелле дата также подтверждена [организатором](https://www.asianlemansseries.com/en/news/4-hours-of-le-castellet-by-alms-spotters-guide/13921). При повторной проверке PDF пресс-центра не открылся, часы оставлены предварительными.
+
+Отдельно уточнён тип существующего [пролога WEC в Имоле](https://www.fiawec.com/en/race/official-prologue-imola-2026) 14.04.2026. Он вне итогов сезона 2027. Для Дайтоны в декабре использована уточнённая программа вместо раннего диапазона. Для Roar включены шесть сессий IWSC 23–24 января, 22 января оставлено в датах мероприятия. Тест новичков IMSA в сентябре на рассмотрении. Для Кубка в Хересе исключён интервал дозаправки с противоречивой длительностью. Время TBC и TBA не назначалось. Форматы с отдельными сериями на одном автодроме сохранены раздельно.
+
+### Отдельная программа тестов пока не подтверждена · 24
+
+- СМП РСКГ
+- REC
+- GT SportCup
+- Classic Touring
+- FIA Formula 2 Championship
+- FIA Formula 3 Championship
+- Porsche Mobil 1 Supercup
+- DTM
+- GT World Challenge Asia
+- GT World Challenge Australia
+- GT World Challenge America
+- NASCAR Cup Series
+- RDS GP
+- RDRC
+- Чемпионат и Первенство России по картингу
+- Зимний Кубок СМП Картинг
+- Чемпионат России по трековым гонкам
+- Чемпионат и Кубок России по ледовым гонкам
+- FIA Karting
+- Castrol Toyota FR Oceania Trophy
+- Dubai O Plate
+- Yas Speed Festival
+- Michelin 24H SERIES
+- Dakar Rally
+
+Это результат проверки на указанную дату. Он не исключает дальнейших объявлений. Обычные тренировки в программе уикенда, включая Official Practice Dubai O Plate, и частные заезды Dakar не выделены в тестовые мероприятия.
+
 Срез от 23.12.2026 по базе `34f5319`. Проверены локальные файлы. Содержимое исходных XLSX, PDF и удалённых страниц независимо не сверялось. Сведения об источниках взяты из полей generatedFrom, sourceURL, sourceVersion, sourceDate, checkedAt и operationalRevision. Дата проверки не определяет дату выпуска. Для **каждой позиции** ниже основание повторного распространения не подтверждено. До утверждения прав RA-AUD-026 остаётся открытым. Результаты не утверждают контракты C01/02/05/08.
 
 ## Воспроизведение
