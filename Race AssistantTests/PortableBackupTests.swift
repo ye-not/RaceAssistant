@@ -189,3 +189,33 @@ struct PortableBackupTests {
         }
     }
 }
+
+extension PortableBackupTests {
+    @Test func restoredCancellationKeepsBaselineAndHistory() throws {
+        try isolated { _, defaults, store in
+            let context = store.mainContext
+            let stage = Stage(name: "Round", startDate: .now, endDate: .now)
+            context.insert(stage)
+            try context.save()
+            let id = UUID()
+            let a = OfficialSchedule.Row(id: UUID(), title: "A", start: "09:00:00", end: "09:10:00", next_day: false, minutes: 10)
+            let b = OfficialSchedule.Row(id: UUID(), title: "B", start: "10:00:00", end: "10:10:00", next_day: false, minutes: 10)
+            func value(_ version: Int, _ rows: [OfficialSchedule.Row]) -> OfficialSchedule {
+                OfficialSchedule(schemaVersion: 2, version: version, id: id, versionId: UUID(),
+                    series: "Series", stage: "Round", day: "2027-01-03", zone: "UTC", rows: rows)
+            }
+            try value(1, [a, b]).apply(to: stage, context: context)
+            try value(2, [b]).apply(to: stage, context: context)
+            let file = try PortableBackup.capture(context, defaults: defaults).verifiedFile()
+            let schema = AppModelContainer.schema
+            let copy = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+            try PortableBackup.decode(file).populate(copy.mainContext)
+            let round = try #require(copy.mainContext.fetch(FetchDescriptor<Stage>()).first)
+            #expect(round.officialSnapshot == stage.officialSnapshot)
+            #expect(ScheduleReceipt.read(round.officialSnapshot)?.changes.first?.id == a.id)
+            try copy.mainContext.save()
+            try value(3, [a, b]).apply(to: round, context: copy.mainContext)
+            #expect(round.scheduleEvents.count == 2 && round.scheduleEvents.allSatisfy { $0.status == "scheduled" })
+        }
+    }
+}

@@ -126,6 +126,7 @@ struct EditStageView: View {
                 }
             }
         }
+        .editingSchedule(stage)
     }
 
     private func save() {

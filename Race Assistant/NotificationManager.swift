@@ -85,7 +85,9 @@ final class NotificationManager: NSObject {
 
     @MainActor
     static func triggerComponents(for date: Date) -> DateComponents {
-        Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar.dateComponents([.timeZone, .year, .month, .day, .hour, .minute, .second], from: date)
     }
 
     @MainActor
@@ -106,28 +108,10 @@ final class NotificationManager: NSObject {
                 )
         )
 
-        let isSpectatorStart = spectatorStartEnabled(for: event, stage: event.stage)
-
         let start = event.plannedStart
         let watch = PhoneWatchConnectivityManager.shared
-
-        guard let stage =
-            event.stage
-        else {
-            return
-        }
-
-        guard event.status == "scheduled",
-              !stage.scheduleEvents.contains(where: { $0.isRace && $0.status == "red_flag" }) else { return }
-
-        guard isSpectatorStart || shouldNotify(for: event, stage: stage) else { return }
-
-        let offsets = (isSpectatorStart ? [0] : []) + (shouldNotify(for: event, stage: stage) ? reminderOffsets(for: stage) : [])
-
-        guard !offsets.isEmpty else {
-            return
-        }
-
+        guard let stage = event.stage else { return }
+        let offsets = futureOffsets(for: event, now: .now)
         var requests: [UNNotificationRequest] = []
         for minutesBefore in offsets {
             if minutesBefore != 0 && watch.owns(WatchReminder(event: eventID, start: start, minutes: minutesBefore)) { continue }
@@ -205,6 +189,7 @@ final class NotificationManager: NSObject {
                 return
             }
             do {
+                guard let fire = (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate(), fire > Date() else { continue }
                 try await center.add(request)
                 if queuedStages[stageID] != nil {
                     center.removePendingNotificationRequests(withIdentifiers: requests.map(\.identifier))
@@ -342,6 +327,16 @@ final class NotificationManager: NSObject {
         print(
             "iPhone notifications rescheduled as fallback"
         )
+    }
+
+    @MainActor
+    func futureOffsets(for event: ScheduleEvent, now: Date) -> [Int] {
+        guard let stage = event.stage, event.status == "scheduled",
+              !stage.scheduleEvents.contains(where: { $0.isRace && $0.status == "red_flag" })
+        else { return [] }
+        let start = spectatorStartEnabled(for: event, stage: stage) ? [0] : []
+        let reminders = shouldNotify(for: event, stage: stage) ? reminderOffsets(for: stage) : []
+        return (start + reminders).filter { event.plannedStart.addingTimeInterval(-Double($0 * 60)) > now }
     }
 
     // MARK: - Notification Filtering

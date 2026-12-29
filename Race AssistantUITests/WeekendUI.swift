@@ -72,3 +72,33 @@ final class WeekendUI: XCTestCase {
         XCTAssertTrue(app.buttons["День в календаре"].exists)
     }
 }
+
+extension WeekendUI {
+    func testScheduleChanges() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment = ["RA_UI_FUTURE_STAGES": "1", "RA_UI_WEEKEND": "1",
+                                 "RA_UI_NO_PATH": "1", "RA_UI_SYNC": "1"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deny = springboard.buttons["Не разрешать"].firstMatch
+        if deny.waitForExistence(timeout: 3) { deny.tap() }
+        let stage = app.buttons["feature.Кубок · Финал"].firstMatch
+        XCTAssertTrue(stage.waitForExistence(timeout: 15))
+        stage.tap()
+        let link = app.buttons["schedule.status"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 8))
+        link.tap()
+        let history = app.buttons["schedule.changes"].firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 6))
+        history.tap()
+        for value in ["09:00:00", "10:00:00"] {
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", value))
+                .firstMatch.waitForExistence(timeout: 4))
+        }
+        let item = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        item.name = "Schedule-35"
+        item.lifetime = .keepAlways
+        add(item)
+    }
+}

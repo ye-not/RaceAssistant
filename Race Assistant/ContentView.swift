@@ -110,6 +110,9 @@ struct ContentView: View {
           .navigationDestination(item: $mySeries) { ChampionshipDetailView(championship: $0) }
       }.tag(3).tabItem { Label("Моё", systemImage: "person.crop.circle") }
     }
+    .task(id: scenePhase) {
+      if scenePhase == .active { await ScheduleSync.shared.activate(modelContext) }
+    }
     .preferredColorScheme(theme == "system" ? nil : theme == "dark" ? .dark : .light)
     .task(id: scenePhase) {
       guard scenePhase == .active else { return }

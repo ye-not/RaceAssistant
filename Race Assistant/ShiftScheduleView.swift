@@ -122,6 +122,7 @@ struct ShiftScheduleView: View {
                 }
             }
         }
+        .editingSchedule(event.stage)
         .onAppear {
             if event.groupID?.isEmpty != false { scope = .event }
         }

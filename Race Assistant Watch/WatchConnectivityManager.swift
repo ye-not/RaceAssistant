@@ -47,14 +47,18 @@ struct WatchRefresh {
     private(set) var message = ""
     private var lastRequest = Date.distantPast
 
-    mutating func begin(manual: Bool, reachable: Bool, now: Date) -> UUID? {
+    private(set) var retryManual = false
+
+    mutating func begin(manual: Bool, reachable: Bool, now: Date, needsUnlock: Bool = false) -> UUID? {
         guard reachable else {
             pending = nil
             lastRequest = .distantPast
-            message = "Нет связи с iPhone"
+            retryManual = retryManual || manual
+            message = needsUnlock ? String(localized: "Разблокируйте iPhone после перезапуска") : String(localized: "Нет связи с iPhone")
             return nil
         }
         guard manual || (pending == nil && now.timeIntervalSince(lastRequest) > 5) else { return nil }
+        retryManual = false
         lastRequest = now
         let request = UUID()
         pending = request
@@ -108,13 +112,16 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
         activationState = session.activationState
         isReachable = activationState == .activated && session.isReachable
         if activationState == .activated { receive(session.receivedApplicationContext) }
-        guard let request = refresh.begin(manual: manual, reachable: isReachable, now: .now) else { return }
+        let direct = manual || refresh.retryManual
+        guard let request = refresh.begin(manual: direct, reachable: isReachable, now: .now,
+            needsUnlock: activationState == .activated && session.iOSDeviceNeedsUnlockAfterRebootForReachability)
+        else { return }
         let failed: (Error) -> Void = { _ in
             Task { @MainActor in
                 self.refresh.finish(request, message: "Ошибка связи. Повторите запрос")
             }
         }
-        if manual {
+        if direct {
             session.sendMessage(["requestSchedule": true], replyHandler: { payload in
                 Task { @MainActor in
                     guard self.refresh.pending == request else { return }

@@ -23,6 +23,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private var schedulePageOffset = 0
     private var scheduleStageID: PersistentIdentifier?
     private var scheduleContentSignature = ""
+    private var openScheduleSignature = ""
     private var workButtonsSignature = ""
 
     private var context: ModelContext!
@@ -138,10 +139,18 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         guard let overview else { return }
         let now = Date()
         let stage = workingStage
+        if let template = scheduleTemplate, interfaceController?.topTemplate === template {
+            let signature = stage.map { Self.scheduleSignature($0) } ?? "none"
+            if signature != openScheduleSignature {
+                configureScheduleDays(stage)
+                renderSchedule(template, stage: stage, offset: schedulePageOffset)
+                openScheduleSignature = signature
+            }
+        }
         let timeline = CockpitTimeline(stage: stage, now: now)
         let halted = timeline.halted
         if !timeline.hasWork {
-            let signature = stage.map { scheduleSignature($0) } ?? "none"
+            let signature = stage.map { Self.scheduleSignature($0) } ?? "none"
             if !overviewIsSchedule || signature != scheduleContentSignature {
                 overviewIsSchedule = true
                 overviewItems = []; stageSignature = ""
@@ -263,13 +272,14 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         configureScheduleDays(stage)
         let template = CPListTemplate(title: "Расписание", sections: [])
         scheduleTemplate = template
+        openScheduleSignature = stage.map { Self.scheduleSignature($0) } ?? "none"
         renderSchedule(template, stage: stage, offset: 0)
         push(template)
     }
 
-    private func scheduleSignature(_ stage: Stage) -> String {
+    static func scheduleSignature(_ stage: Stage) -> String {
         let entries = stage.scheduleEvents.sorted { $0.notificationID.uuidString < $1.notificationID.uuidString }
-            .map { "\($0.notificationID)|\($0.plannedStart.timeIntervalSince1970)|\($0.plannedDuration)|\($0.title)|\($0.status)" }
+            .map { "\($0.notificationID)|\($0.plannedStart.timeIntervalSince1970)|\($0.plannedDuration)|\($0.title)|\($0.status)|\(SchedulePresentation.classes($0))" }
         return "\(stage.persistentModelID)|\(stage.name)|\(stage.participationRawValue)|\(stage.myRole?.name ?? "")|\(entries.joined(separator: ";"))"
     }
 

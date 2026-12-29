@@ -10,54 +10,42 @@ struct StageScheduleFilesView: View {
     @State private var exportDocument = JSONExportDocument(data: Data())
     @State private var message: String?
 
-    #if DEBUG && targetEnvironment(simulator)
+    @ObservedObject private var sync = ScheduleSync.shared
     @State private var scheduleKey = ""
     @State private var preview: OfficialSchedule?
-    @State private var previewBase: Data?
     @State private var loading = false
 
-    private func checkLocalServer() async {
+    private func checkServer() async {
         loading = true
         defer { loading = false }
         do {
-            let base = stage.officialSnapshot
-            let previous = try base.map { try JSONDecoder().decode(OfficialSchedule.self, from: $0) }
-            guard let id = previous?.id ?? UUID(uuidString: scheduleKey) else {
-                message = "Укажите UUID расписания."
-                return
-            }
-            let value = try await OfficialSchedule.fetch(from: URL(string: "http://127.0.0.1:58405")!,
-                                                         id: id, previous: previous)
-            guard previous != nil || UUID(uuidString: scheduleKey) == id else { return }
-            if value == previous {
-                message = "Установлена последняя версия."
-            } else {
-                previewBase = base
-                preview = value
-            }
+            guard let endpoint = ContentAPI.endpoint("") else { return }
+            guard stage.officialSnapshot == nil, let id = UUID(uuidString: scheduleKey) else { return }
+            let value = try await OfficialSchedule.fetch(from: endpoint, id: id)
+            guard stage.officialSnapshot == nil, UUID(uuidString: scheduleKey) == id else { return }
+            preview = value
         } catch {
-            message = "Не удалось получить проверенную версию. Локальное расписание сохранено."
+            previewStatus = ScheduleSync.message(error)
         }
     }
 
     private func applyPreview(_ value: OfficialSchedule) {
         do {
-            guard previewBase == stage.officialSnapshot else {
+            guard stage.officialSnapshot == nil else {
                 preview = nil
-                message = "Расписание уже изменилось. Проверьте обновления ещё раз."
+                previewStatus = String(localized: "Расписание уже изменилось. Проверьте обновления ещё раз.")
                 return
             }
-            let summary = try value.applyWithSummary(to: stage, context: modelContext)
+            try value.apply(to: stage, context: modelContext)
             preview = nil
-            message = summary.isEmpty ? "Версия сохранена на устройстве."
-                : "Изменения для вас\n" + summary.joined(separator: "\n")
+            previewStatus = nil
             PhoneWatchConnectivityManager.shared.sendPreferredStage()
-            Task { await NotificationManager.shared.rescheduleNotifications(for: stage) }
+            Task { await sync.reconcile(stage, version: value) }
         } catch {
-            message = "Обновление не применено. Проверьте версию и локальные правки."
+            previewStatus = ScheduleSync.message(error)
         }
     }
-    #endif
+    @State private var previewStatus: String?
 
     private var bundledURL: URL? { Self.bundle(for: stage) }
 
@@ -82,17 +70,44 @@ struct StageScheduleFilesView: View {
 
     var body: some View {
         List {
-            #if DEBUG && targetEnvironment(simulator)
-            Section("Тестовый сервер на этом Mac") {
-                if stage.officialSnapshot == nil {
+            Section("Официальное расписание") {
+                if ContentAPI.endpoint("") == nil {
+                    Label("Сервер не настроен. Доступны локальные данные", systemImage: "internaldrive")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } else if stage.officialSnapshot == nil {
                     TextField("UUID расписания", text: $scheduleKey)
                         .autocorrectionDisabled().textInputAutocapitalization(.never).disabled(loading)
-                        .onChange(of: scheduleKey) { preview = nil }
+                        .onChange(of: scheduleKey) { preview = nil; previewStatus = nil }
+                    Button("Проверить публикацию") {
+                        preview = nil
+                        previewStatus = nil
+                        Task { await checkServer() }
+                    }.disabled(loading || UUID(uuidString: scheduleKey) == nil)
+
+                } else {
+                    Button("Обновить расписание") {
+                        Task { await sync.refresh(stage, context: modelContext, manual: true) }
+                    }.disabled(sync.busy.contains(stage.persistentModelID))
+                    if let status = sync.status[stage.persistentModelID] { Text(status).font(.footnote) }
                 }
-                Button("Проверить обновления") {
-                    preview = nil
-                    Task { await checkLocalServer() }
-                }.disabled(loading)
+                if let previewStatus { Text(previewStatus).font(.footnote) }
+                if loading || sync.busy.contains(stage.persistentModelID) { ProgressView("Проверяем расписание…") }
+                if let last = sync.last(stage) {
+                    Text("Последняя проверка · \(last.formatted())").font(.footnote)
+                }
+                if let receipt = ScheduleReceipt.read(stage.officialSnapshot), !receipt.changes.isEmpty {
+                    DisclosureGroup("Изменения · \(receipt.received.formatted())") {
+                        ForEach(receipt.changes) { change in
+                            VStack(alignment: .leading) {
+                                if let before = change.before { Text("Было · \(before.text)") }
+                                else if change.restored { Text("Восстановлено после отмены") }
+                                else { Text("Добавлено") }
+                                if let after = change.after { Text("Стало · \(after.text)") }
+                                else { Text("Отменено") }
+                            }.font(.caption)
+                        }
+                    }.accessibilityIdentifier("schedule.changes")
+                }
                 if let value = preview {
                     Text("\(value.series) · \(value.stage) · \(value.day) · \(value.zone)")
                     ForEach(value.rows, id: \.id) { row in
@@ -105,7 +120,6 @@ struct StageScheduleFilesView: View {
                     Button("Применить версию \(value.version) к этапу «\(stage.name)»") { applyPreview(value) }
                 }
             }
-            #endif
             Section {
                 Button("Скачать JSON этого этапа") { export() }
                 Button("Загрузить JSON этого этапа") { showingImporter = true }
@@ -174,5 +188,23 @@ struct StageScheduleFilesView: View {
             let result = try SeedDataImporter.importExternalJSON(from: url, modelContext: modelContext, expectedStage: stage)
             message = "Обновлено событий: \(result.eventCount)"
         } catch { message = error.localizedDescription }
+    }
+}
+
+struct ScheduleStatusLink: View {
+    let stage: Stage
+    @ObservedObject var sync = ScheduleSync.shared
+    var body: some View {
+        NavigationLink { StageScheduleFilesView(stage: stage) } label: {
+            if sync.busy.contains(stage.persistentModelID) {
+                ProgressView("Проверяем расписание…")
+            } else if let status = sync.status[stage.persistentModelID] {
+                Label(status, systemImage: "arrow.triangle.2.circlepath")
+            } else if let date = stage.scheduleUpdatedAt {
+                Label("Версия от \(date.formatted())", systemImage: "clock.arrow.circlepath")
+            } else {
+                Text("Официальное расписание")
+            }
+        }.font(.footnote).accessibilityIdentifier("schedule.status")
     }
 }

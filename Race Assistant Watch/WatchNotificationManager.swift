@@ -273,20 +273,11 @@ final class WatchNotificationManager:
 
         // MARK: Trigger
 
-        let components =
-            Calendar.current
-                .dateComponents(
-                    [
-                        .year,
-                        .month,
-                        .day,
-                        .hour,
-                        .minute,
-                        .second
-                    ],
-                    from:
-                        notificationDate
-                )
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let components = calendar.dateComponents(
+            [.timeZone, .year, .month, .day, .hour, .minute, .second], from: notificationDate
+        )
 
         let trigger =
             UNCalendarNotificationTrigger(

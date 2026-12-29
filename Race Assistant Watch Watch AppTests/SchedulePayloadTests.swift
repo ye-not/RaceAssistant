@@ -214,3 +214,17 @@ extension SchedulePayloadTests {
         #expect(refresh.message == "Нет выбранного этапа с расписанием")
     }
 }
+
+extension SchedulePayloadTests {
+    @Test func manualTapWhileLockedIsRetriedOnce() {
+        var refresh = WatchRefresh()
+        let locked = refresh.begin(manual: true, reachable: false, now: .now, needsUnlock: true)
+        #expect(locked == nil && refresh.retryManual)
+        #expect(refresh.message == String(localized: "Разблокируйте iPhone после перезапуска"))
+        let retry = refresh.begin(manual: refresh.retryManual, reachable: true, now: .now)
+        #expect(retry != nil && !refresh.retryManual)
+        refresh.received(available: true)
+        let duplicate = refresh.begin(manual: false, reachable: true, now: .now)
+        #expect(duplicate == nil)
+    }
+}

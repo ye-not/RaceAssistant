@@ -206,6 +206,9 @@ struct StageDetailView: View {
                         }
                     }
                     WeekendHeader(stage: stage, now: context.date, events: visibleEvents)
+                    if !isTestDay, stage.officialSnapshot != nil {
+                        ScheduleStatusLink(stage: stage)
+                    }
                     if let series = stage.season?.championship, !isTestDay {
                         NavigationLink { ChampionshipDetailView(championship: series) } label: {
                             Label(series.name, systemImage: "flag.checkered")
@@ -329,6 +332,7 @@ struct StageDetailView: View {
             .listSectionSpacing(14)
         }
         .onAppear { if !isTestDay { Metrics.record(.weekend_open) } }
+        .onChange(of: stage.scheduleUpdatedAt) { _, _ in day = nil }
         .onChange(of: raceCalendar.timeZone.identifier) { _, _ in day = nil }
         .navigationTitle(stage.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -467,7 +471,7 @@ struct StageDetailView: View {
             Button("Добавить событие", systemImage: "plus") { showingAddScheduleEvent = true }
             if !isTestDay {
                 NavigationLink { StageScheduleFilesView(stage: stage) } label: {
-                    Label("Файлы расписания и импорт", systemImage: "doc")
+                    Label("Обновление и файлы расписания", systemImage: "doc").accessibilityIdentifier("schedule.files")
                 }
             }
             if SchedulePresentation.isSafetyCar(stage.myRole) || !allSafetyCarPeriods.isEmpty {

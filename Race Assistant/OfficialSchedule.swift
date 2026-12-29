@@ -110,7 +110,8 @@ struct OfficialSchedule: Codable, Equatable {
     static func fetch(from endpoint: URL, id: UUID, previous: Self? = nil, session: URLSession = .shared) async throws -> Self {
         var url = endpoint.appendingPathComponent("v2/schedules").appendingPathComponent(id.uuidString.lowercased())
         if let since = previous?.versionId { url.append(queryItems: [URLQueryItem(name: "since", value: since.uuidString)]) }
-        let (data, response) = try await session.data(from: url)
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+        let (data, response) = try await session.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure.unavailable }
         return try decode(data, id: id, previous: previous)
     }
@@ -148,20 +149,28 @@ struct OfficialSchedule: Codable, Equatable {
             guard let key = event.officialSessionID else { continue }
             guard known.updateValue(event, forKey: key) == nil else { throw Failure.conflict }
         }
+        let incoming = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
         for row in old?.rows ?? [] {
             guard let event = known[row.id], event.title == row.title, row.matches(event),
                   event.plannedStart == previous[row.id], event.plannedDuration == row.minutes
             else { throw Failure.conflict }
+            if event.isRace && (event.status == "red_flag" || event.safetyCarPeriods.contains(where: \.isActive)) {
+                guard incoming[row.id] == row, old?.day == day, old?.zone == zone else { throw Failure.conflict }
+            }
         }
-        let encoded = try JSONEncoder().encode(self)
         do {
+            var receipt = try ScheduleReceipt.prepare(self, old: old, stage: target, previous: previous)
             for row in rows {
                 guard let start = starts[row.id] else { throw Failure.invalid }
                 if let event = known[row.id] {
                     if previous[row.id] == nil {
-                        guard event.status == "officialCancelled", event.title == row.title, row.matches(event),
-                              event.plannedStart == start, event.plannedDuration == row.minutes
+                        let baseline = receipt.cancelled[row.id] ?? row
+                        guard event.status == "officialCancelled", event.title == baseline.title, baseline.matches(event),
+                              event.plannedStart == (receipt.cancelledStart[row.id] ?? start),
+                              event.plannedDuration == baseline.minutes
                         else { throw Failure.conflict }
+                        receipt.cancelled[row.id] = nil
+                        receipt.cancelledStart[row.id] = nil
                         event.status = "scheduled"
                     }
                     if !row.matches(event) { try catalog.assign(row, to: event, in: context) }
@@ -181,7 +190,7 @@ struct OfficialSchedule: Codable, Equatable {
             for (key, event) in known where starts[key] == nil && event.status == "scheduled" {
                 event.status = "officialCancelled"
             }
-            target.officialSnapshot = encoded
+            target.officialSnapshot = try receipt.encode(with: self)
             target.scheduleUpdatedAt = .now
             try beforeSave()
             try context.save()

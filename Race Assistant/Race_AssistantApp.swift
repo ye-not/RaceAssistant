@@ -13,7 +13,7 @@ struct Race_AssistantApp: App {
 
     #if DEBUG && targetEnvironment(simulator)
     // UI tests exercise the real queries without seeding or editing a persistent store.
-    private static let upcomingFixture: ModelContainer? = {
+    static let upcomingFixture: ModelContainer? = {
         guard let input = ProcessInfo.processInfo.environment["RA_UI_FUTURE_STAGES"],
               let count = Int(input), (0...12).contains(count) else { return nil }
         do {
@@ -88,6 +88,21 @@ struct Race_AssistantApp: App {
                 context.insert(item)
                 item.stage = race
                 race.personalNote = "Взять пропуск"
+                if ProcessInfo.processInfo.environment["RA_UI_SYNC"] == "1" {
+                    try context.save()
+                    let id = UUID(), session = UUID()
+                    let day = DateFormatter()
+                    day.locale = Locale(identifier: "en_US_POSIX")
+                    day.dateFormat = "yyyy-MM-dd"
+                    for version in 1...2 {
+                        let time = version == 1 ? "09" : "10"
+                        let row = OfficialSchedule.Row(id: session, title: "Спринт", start: time + ":00:00",
+                            end: time + ":30:00", next_day: false, minutes: 30, kind: "race")
+                        try OfficialSchedule(schemaVersion: 2, version: version, id: id, versionId: UUID(),
+                            series: series.name, stage: race.name, day: day.string(from: today),
+                            zone: "Europe/Moscow", rows: [row]).apply(to: race, context: context)
+                    }
+                }
             }
             if explorer == "map" {
                 track.city = "Волоколамск"
@@ -137,7 +152,12 @@ struct Race_AssistantApp: App {
                 ContentView()
                     .task {
                         #if DEBUG && targetEnvironment(simulator)
-                        guard Self.upcomingFixture == nil else { return }
+                        if Self.upcomingFixture != nil {
+                            if ProcessInfo.processInfo.environment["RA_UI_SYNC_PAIR"] == "1" {
+                                PhoneWatchConnectivityManager.shared.sendPreferredStage()
+                            }
+                            return
+                        }
                         #endif
                         let context = sharedModelContainer.mainContext
 

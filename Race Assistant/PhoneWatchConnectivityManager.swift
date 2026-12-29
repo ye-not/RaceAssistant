@@ -242,7 +242,13 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
         var result: [String: Any]?
         do {
             try Self.routePreferredStage(fetch: {
-                try AppModelContainer.shared.get().mainContext.fetch(FetchDescriptor<Stage>())
+                #if DEBUG && targetEnvironment(simulator)
+                if ProcessInfo.processInfo.environment["RA_UI_SYNC_PAIR"] == "1",
+                   let fixture = Race_AssistantApp.upcomingFixture {
+                    return try fixture.mainContext.fetch(FetchDescriptor<Stage>())
+                }
+                #endif
+                return try AppModelContainer.shared.get().mainContext.fetch(FetchDescriptor<Stage>())
             }) { stage, stages in
                 if let stage {
                     result = send(stage: stage, stages: stages, replying: replying)

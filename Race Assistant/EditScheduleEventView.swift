@@ -299,6 +299,7 @@ struct EditScheduleEventView: View {
                 )
             }
         }
+        .editingSchedule(event.stage)
     }
 
     // MARK: - Duration

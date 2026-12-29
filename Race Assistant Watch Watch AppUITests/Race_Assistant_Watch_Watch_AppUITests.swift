@@ -41,3 +41,30 @@ final class Race_Assistant_Watch_Watch_AppUITests: XCTestCase {
         }
     }
 }
+
+extension Race_Assistant_Watch_Watch_AppUITests {
+    @MainActor
+    func testForegroundPhoneRefresh() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["RA_WATCH_PAIR"] == "1")
+        let app = XCUIApplication()
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.Carousel")
+        for label in ["Не разрешать", "Don’t Allow", "Don't Allow"] {
+            let deny = springboard.buttons[label].firstMatch
+            if deny.exists { deny.tap(); break }
+        }
+        let stage = app.staticTexts["Кубок · Финал"].firstMatch
+        XCTAssertTrue(stage.waitForExistence(timeout: 30), app.debugDescription)
+        let button = app.buttons["Обновить"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 20))
+        for _ in 0..<5 where !button.isHittable { app.swipeUp() }
+        let stamp = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Снимок:")).firstMatch
+        let previous = stamp.exists ? stamp.label : ""
+        button.tap()
+        let result = app.staticTexts["Расписание получено"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(stamp.waitForExistence(timeout: 5))
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", previous), object: stamp)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 8), .completed)
+    }
+}
