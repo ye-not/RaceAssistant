@@ -1,5 +1,47 @@
 # RA-020-09-A · Источники и качество ресурсов
 
+## RA-DEV-017 · официальные ссылки и Race Updates · 34
+
+Проверка 29 декабря 2026 года. Из 33 серий для 18 указаны постоянные ресурсы, всего 12 полей тайминга и 15 трансляций. Одна страница может обслуживать оба поля. В [реестре](../../Race%20Assistant/OfficialContent.plist) приведены источники и дата. В таблице прочерк означает отсутствие подтверждённого адреса. Доступ может зависеть от региона, подписки и времени эфира.
+
+Для ближайших мероприятий, включая январские гонки, Roar, Sebring, тесты в Бахрейне и пролог WEC, отдельные подтверждённые ссылки именно на сессии 2027 не внесены. Сменяемые страницы серии остаются на уровне чемпионата. Конкретный показ не гарантирован. Для трасс самостоятельные адреса не добавлялись.
+
+| Серия | Тайминг | Трансляция |
+|---|---|---|
+| СМП РСКГ | [Канал](https://timing.smpesports.ru/Race/List) · [источник](https://raf-rcrs.ru/) | [Канал](https://vk.com/rafrcrs) · [источник](https://raf-rcrs.ru/news/takih_skidok_bolshe_ne_budet_otkryvayutsa_proddazhi_2026) |
+| REC | — | [Канал](https://vk.com/russianendurancechallenge) · [источник](https://rusendurance.com/o_nas) |
+| GT SportCup | — | — |
+| Classic Touring | — | — |
+| FIA WEC | — | [Канал](https://plus.fiawec.com/) · [источник](https://www.fiawec.com/en/news/fiawec-now-available-via-app-store-and-google-play/13256) |
+| Formula 1 | [Канал](https://www.formula1.com/en/timing/f1-live) · [источник](https://www.formula1.com/en/timing/f1-live) | [Канал](https://f1tv.formula1.com/) · [источник](https://f1tv.formula1.com/) |
+| FIA Formula 2 Championship | [Канал](https://www.fiaformula2.com/livetiming/index.html) · [источник](https://www.fiaformula2.com/livetiming/index.html) | — |
+| FIA Formula 3 Championship | [Канал](https://www.fiaformula3.com/livetiming/index.html) · [источник](https://www.fiaformula3.com/livetiming/index.html) | — |
+| Porsche Mobil 1 Supercup | [Канал](https://racing.porsche.com/mobil-1-supercup/live-timing) · [источник](https://racing.porsche.com/mobil-1-supercup/live-timing) | — |
+| European Le Mans Series | — | [Канал](https://plus.fiawec.com/) · [источник](https://www.europeanlemansseries.com/en/page/live) |
+| ABB FIA Formula E World Championship | — | — |
+| DTM | [Канал](https://www.dtm.com/en/live-timing) · [источник](https://www.dtm.com/en/live-timing) | [Канал](https://www.youtube.com/@DTM/streams) · [источник](https://www.youtube.com/@DTM/streams) |
+| GT World Challenge Europe | [Канал](https://www.gt-world-challenge-europe.com/watch-live) · [источник](https://www.gt-world-challenge-europe.com/watch-live) | [Канал](https://www.gt-world-challenge-europe.com/watch-live) · [источник](https://www.gt-world-challenge-europe.com/watch-live) |
+| GT World Challenge Asia | [Канал](https://www.gt-world-challenge-asia.com/watch-live) · [источник](https://www.gt-world-challenge-asia.com/watch-live) | [Канал](https://www.gt-world-challenge-asia.com/watch-live) · [источник](https://www.gt-world-challenge-asia.com/watch-live) |
+| GT World Challenge Australia | [Канал](https://www.gt-world-challenge-australia.com/watch-live) · [источник](https://www.gt-world-challenge-australia.com/watch-live) | [Канал](https://www.gt-world-challenge-australia.com/watch-live) · [источник](https://www.gt-world-challenge-australia.com/watch-live) |
+| GT World Challenge America | [Канал](https://www.gt-world-challenge-america.com/watch-live) · [источник](https://www.gt-world-challenge-america.com/watch-live) | [Канал](https://www.gt-world-challenge-america.com/watch-live) · [источник](https://www.gt-world-challenge-america.com/watch-live) |
+| IMSA WeatherTech SportsCar Championship | — | [Канал](https://imsa.tv/) · [источник](https://www.imsa.com/tvlive/) |
+| NTT INDYCAR SERIES | [Канал](https://www.indycar.com/leaderboard) · [источник](https://www.indycar.com/leaderboard) | [Канал](https://www.indycarlive.com/) · [источник](https://www.indycar.com/news/2026/02/02-19-international-tv) |
+| NASCAR Cup Series | — | — |
+| RDS GP | — | [Канал](https://www.rdstv.ru/) · [источник](https://www.rdstv.ru/) |
+| RDRC | — | — |
+| Чемпионат и Первенство России по картингу | — | — |
+| Зимний Кубок СМП Картинг | — | — |
+| Чемпионат России по трековым гонкам | — | — |
+| Чемпионат и Кубок России по ледовым гонкам | — | — |
+| FIA Karting | — | — |
+| Castrol Toyota FR Oceania Trophy | — | — |
+| Dubai O Plate | — | — |
+| Yas Speed Festival | — | — |
+| Michelin 24H SERIES | [Канал](https://livetiming.getraceresults.com/24hseries) · [источник](https://www.24hseries.com/) | [Канал](https://www.youtube.com/user/24HSeries) · [источник](https://www.24hseries.com/) |
+| Asian Le Mans Series | — | [Канал](https://live.asianlemansseries.com/en/) · [источник](https://live.asianlemansseries.com/en/) |
+| Asian Le Mans Cup | — | — |
+| Dakar Rally | — | — |
+
 ## RA-DEV-016 · Motorsport Map · 0.2.0 (33)
 
 29.12.2026 сверены 115 автодромов. У 9 в исходном каталоге указаны координаты, для оставшихся 106 добавлены географические точки в [mapPoints](../../Race%20Assistant/CircuitCatalog.json) со ссылками source и датой checkedAt. Это точки автодромов для обзора, въезд и конфигурацию они не определяют. Использованы опубликованные координаты из справочных статей о конкретных трассах, в том числе Wikipedia, и профильных каталогов. Даты и программы соревнований не менялись. Для Пекина проверено соответствие [этапу GT](https://www.gt-world-challenge-asia.com/event/95/beijing-street-circuit) и [E-Town](https://en.wikipedia.org/wiki/Beijing_E-Town_Street_Circuit) длиной 4894 м. В Дубае выбрана [открытая картинговая трасса](https://www.racevision.io/blog/united-arab-emirates/dubai-outdoor-kartdrome). Для [Атрона](https://gripline.ru/tracks/atron/) и [Аргамака](https://gripline.ru/tracks/kartodrom-argamak/) использованы точки профильного каталога. Пять дополнительных текстовых упоминаний картинга в названиях и ссылках индекса учитываются отдельно при проверке прежних 46. Версия установки справочника осталась 16.

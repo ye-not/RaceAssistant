@@ -6,6 +6,251 @@
     "description": "Draft C02 for synthetic examples. Catalog and schedule list use v1. Schedule updates use v2 with portable IDs and comparison."
   },
   "paths": {
+    "/v1/links": {
+      "get": {
+        "operationId": "officialLinks",
+        "responses": {
+          "200": {
+            "description": "Public snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schemaVersion",
+                    "count",
+                    "complete",
+                    "links"
+                  ],
+                  "properties": {
+                    "schemaVersion": {
+                      "const": 1
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "complete": {
+                      "const": true
+                    },
+                    "links": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "revision",
+                          "timing",
+                          "stream"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "timing": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri",
+                            "pattern": "^https://"
+                          },
+                          "stream": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri",
+                            "pattern": "^https://"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/updates": {
+      "get": {
+        "operationId": "raceUpdates",
+        "responses": {
+          "200": {
+            "description": "Public snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schemaVersion",
+                    "messages"
+                  ],
+                  "properties": {
+                    "schemaVersion": {
+                      "const": 1
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "revision",
+                          "type",
+                          "title",
+                          "summary",
+                          "body",
+                          "imageURL",
+                          "publishAt",
+                          "expiresAt",
+                          "priority",
+                          "enabled",
+                          "hideAfterRead",
+                          "dismissible",
+                          "action",
+                          "audience",
+                          "minAppVersion",
+                          "maxAppVersion"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "type": {
+                            "enum": [
+                              "championship",
+                              "competition",
+                              "schedule",
+                              "app",
+                              "info",
+                              "maintenance"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "imageURL": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri",
+                            "pattern": "^https://"
+                          },
+                          "publishAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "expiresAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "priority": {
+                            "type": "integer"
+                          },
+                          "enabled": {
+                            "const": true
+                          },
+                          "hideAfterRead": {
+                            "type": "boolean"
+                          },
+                          "dismissible": {
+                            "type": "boolean"
+                          },
+                          "action": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "additionalProperties": false,
+                            "required": [
+                              "kind",
+                              "value"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "enum": [
+                                  "history",
+                                  "external",
+                                  "stage",
+                                  "series",
+                                  "circuit"
+                                ]
+                              },
+                              "value": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "audience": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "roles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "subscriptions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "minAppVersion": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "maxAppVersion": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      "maxItems": 100
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v2/schedules/{id}": {
       "get": {
         "operationId": "getScheduleUpdate",

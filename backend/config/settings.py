@@ -61,3 +61,7 @@ DATABASES = {
         "PASSWORD": os.environ.get("RA_DB_PASSWORD", ""),
     }
 }
+
+RA_CONTENT_INDEX = os.environ.get("RA_CONTENT_INDEX") or (
+    Path(__file__).resolve().parents[2] / "Race Assistant" / "OfficialContent.plist"
+)
