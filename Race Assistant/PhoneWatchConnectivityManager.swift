@@ -435,6 +435,8 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
             )
 
         schedule.participationRawValue = stage.participation.rawValue
+        schedule.testing = stage.isTesting
+        schedule.preliminary = stage.scheduleUpdatedAt == nil && stage.testInfo?.preliminary == true
         schedule.displayZoneID = RaceZone.zone(stage).identifier
         schedule.stageAvailable = true
         schedule.stewardMode = StewardRole.matches(stage)

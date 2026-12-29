@@ -250,6 +250,10 @@ struct ContentView: View {
             spacing: 4
         ) {
 
+            if connectivity.scheduleData?.testing == true {
+                Label(connectivity.scheduleData?.preliminary == true ? "Тесты · предварительно" : "Тесты",
+                      systemImage: "testtube.2").font(.caption).foregroundStyle(.teal)
+            }
             Text(displayCalendar.timeZone.identifier).font(.caption2).foregroundStyle(.secondary)
             HStack(
                 spacing: 4

@@ -90,19 +90,22 @@ struct CircuitDetailView: View {
         } message: { Text(errorMessage ?? "") }
     }
 
+    @AppStorage("track.eventScope") private var scope = EventScope.all
     private var upcomingCircuitStages: [Stage] {
-        SchedulePresentation.upcoming(stages.filter { $0.circuit === circuit }, now: .now)
+        SchedulePresentation.upcoming(stages.filter { $0.circuit === circuit && scope.includes($0) }, now: .now)
             .sorted { $0.startDate < $1.startDate }
     }
 
     private var upcomingStagesSection: some View {
-        Section("Предстоящие соревнования") {
+        Section("Предстоящие события") {
+            EventFilter(scope: $scope)
             if upcomingCircuitStages.isEmpty {
-                Text("Предстоящих этапов нет").foregroundStyle(.secondary)
+                Text("Предстоящих событий нет").foregroundStyle(.secondary)
             } else {
                 ForEach(Array(upcomingCircuitStages.prefix(5)), id: \.persistentModelID) { stage in
                     NavigationLink { StageDetailView(stage: stage) } label: {
                         VStack(alignment: .leading, spacing: 4) {
+                            TestingBadge(stage: stage)
                             Text(stage.name)
                             Text("\(stage.season?.championship?.name ?? "Без серии") · \(stage.startDate.formatted(date: .abbreviated, time: .omitted))")
                                 .font(.caption).foregroundStyle(.secondary)
@@ -110,11 +113,12 @@ struct CircuitDetailView: View {
                     }
                 }
                 if upcomingCircuitStages.count > 5 {
-                    NavigationLink("Все соревнования") {
+                    NavigationLink("Все события") {
                         List {
                             ForEach(upcomingCircuitStages, id: \.persistentModelID) { stage in
                                 NavigationLink { StageDetailView(stage: stage) } label: {
                                     VStack(alignment: .leading, spacing: 4) {
+                                        TestingBadge(stage: stage)
                                         Text(stage.name)
                                         Text(stage.startDate.formatted(date: .abbreviated, time: .omitted))
                                             .font(.caption).foregroundStyle(.secondary)

@@ -15,15 +15,18 @@ struct ChampionshipDetailView: View {
     @State private var expandedSeasonIDs: Set<PersistentIdentifier> = []
     @State private var didConfigureInitialExpansion = false
 
+    @AppStorage("series.eventScope") private var scope = EventScope.all
     var body: some View {
         List {
+            EventFilter(scope: $scope)
             Section {
                 CatalogLogo(data: championship.logoData, symbol: "flag.checkered").frame(height: 70).frame(maxWidth: .infinity)
                 Text(championship.name).font(.title2.bold())
-                if let nearest = SchedulePresentation.upcoming(championship.seasons.flatMap(\.stages), now: .now)
+                if let nearest = SchedulePresentation.upcoming(championship.seasons.flatMap(\.stages).filter(scope.includes), now: .now)
                     .min(by: { $0.startDate < $1.startDate }) {
                     NavigationLink { StageDetailView(stage: nearest) } label: {
                         VStack(alignment: .leading, spacing: 5) {
+                            TestingBadge(stage: nearest)
                             Text(nearest.name).font(.headline)
                             if stageState(nearest) == .current {
                                 Text("Идёт по календарю")
@@ -34,7 +37,7 @@ struct ChampionshipDetailView: View {
                         }
                     }.accessibilityIdentifier("series.next")
                 } else {
-                    Text("Нет предстоящих этапов").foregroundStyle(.secondary)
+                    Text("Нет предстоящих событий").foregroundStyle(.secondary)
                 }
                 Toggle("Интересуюсь этой серией", isOn: Binding(
                     get: { championship.isFollowed },
@@ -146,17 +149,22 @@ struct ChampionshipDetailView: View {
                     Text("Нет этапов")
                         .foregroundStyle(.secondary)
                 } else {
-                    let stages = sortedStages(for: season)
-                    let done = stages.filter { stageState($0) == .past }.count
+                    let stages = sortedStages(for: season).filter(scope.includes)
+                    let rounds = season.championshipRounds
+                    let done = rounds.filter { stageState($0) == .past }.count
                     let id = season.persistentModelID
-                    ProgressView("Прошло по календарю · \(done) из \(stages.count)", value: Double(done), total: Double(stages.count))
+                    if !rounds.isEmpty {
+                        ProgressView("Прошло по календарю · \(done) из \(rounds.count)", value: Double(done), total: Double(rounds.count))
                         .font(.subheadline).tint(.teal)
-                    if done > 0 && done < stages.count {
+                    }
+                    if stages.isEmpty { Text("Нет событий выбранного типа").foregroundStyle(.secondary) }
+                    let past = stages.filter { stageState($0) == .past }.count
+                    if past > 0 && past < stages.count {
                         Button(completed.contains(id) ? "Скрыть прошедшие" : "Показать прошедшие") {
                             if !completed.insert(id).inserted { completed.remove(id) }
                         }
                     }
-                    ForEach(stages.filter { done == stages.count || completed.contains(id) || stageState($0) != .past }) { stage in
+                    ForEach(stages.filter { past == stages.count || completed.contains(id) || stageState($0) != .past }) { stage in
                         NavigationLink {
                             StageDetailView(stage: stage)
                         } label: {
@@ -196,7 +204,7 @@ struct ChampionshipDetailView: View {
 
                     Spacer()
 
-                    Text(stagesCountText(season.stages.count))
+                    Text(stagesCountText(season.championshipRounds.count))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -224,6 +232,7 @@ struct ChampionshipDetailView: View {
                             .foregroundStyle(.green)
                     }
 
+                    TestingBadge(stage: stage)
                     Text(stage.name)
                         .font(.headline)
                         .foregroundStyle(

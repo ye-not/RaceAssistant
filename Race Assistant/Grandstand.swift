@@ -105,7 +105,9 @@ struct GrandstandView: View {
   let inbox: UpdateInbox
   let reader: UpdateReader
   @Binding var opened: RaceUpdate?
-  let stages: [Stage]
+  let source: [Stage]
+  @AppStorage("home.eventScope") private var scope = EventScope.all
+  private var stages: [Stage] { source.filter(scope.includes) }
   @State private var discipline = ""
   @State private var week = 0
   @State private var offline = false
@@ -166,7 +168,7 @@ struct GrandstandView: View {
         Label("Без сети · сохранённые данные", systemImage: "wifi.slash").font(.caption)
       }
       if !stages.contains(where: { Grandstand.covers($0, day: now) }) {
-        Text("Сегодня соревнований нет").font(.subheadline).foregroundStyle(.secondary)
+        Text("Сегодня событий нет").font(.subheadline).foregroundStyle(.secondary)
       }
     }.padding(.horizontal, 8).buttonStyle(.borderless)
   }
@@ -185,6 +187,7 @@ struct GrandstandView: View {
           .foregroundStyle(today ? Color.white : Color.primary)
           .background(today ? Color.blue : Color.clear, in: Circle())
         HStack(spacing: 2) {
+          if events.contains(where: \.isTesting) { Image(systemName: "testtube.2").font(.system(size: 10)).foregroundStyle(.teal) }
           if mine { Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(.orange) }
           ForEach(categories.prefix(3), id: \.self) { name in
             Circle().fill(Grandstand.color(name)).frame(width: 5, height: 5)
@@ -193,7 +196,7 @@ struct GrandstandView: View {
       }.frame(maxWidth: .infinity).contentShape(Rectangle())
     }
     .accessibilityLabel(
-      day.formatted(date: .complete, time: .omitted) + ", этапов " + String(events.count)
+      day.formatted(date: .complete, time: .omitted) + ", событий " + String(events.count)
         + (mine ? ", мои, " : ", ") + categories.joined(separator: ", ")
     )
     .accessibilityIdentifier("day." + String(Calendar.current.component(.weekday, from: day)))
@@ -212,6 +215,7 @@ struct GrandstandView: View {
           UpdateStrip(inbox: inbox, reader: reader, opened: $opened)
         }
         Section {
+          EventFilter(scope: $scope)
           weekStrip(now).listRowInsets(EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
         }
         if !all.isEmpty {
@@ -249,25 +253,25 @@ struct GrandstandView: View {
           .accessibilityIdentifier("home.discipline")
           if filtered.isEmpty {
             Text(
-              discipline.isEmpty ? "Предстоящих этапов нет" : "Нет этапов в выбранной дисциплине"
+              scope == .tests ? "Предстоящих тестов нет" : (discipline.isEmpty ? "Предстоящих этапов нет" : "Нет этапов в выбранной дисциплине")
             ).foregroundStyle(.secondary)
           }
           ForEach(filtered.prefix(5)) { stage in
             GrandstandRow(stage: stage, selected: $selected, series: $series)
           }
           if filtered.count > 5 {
-            Text("Скрыто этапов — \(filtered.count - 5)").foregroundStyle(.secondary)
+            Text("Скрыто \(filtered.contains(where: \.isTesting) ? "событий" : "этапов") — \(filtered.count - 5)").foregroundStyle(.secondary)
               .accessibilityIdentifier("upcoming.hiddenCount")
           }
           NavigationLink {
-            UpcomingStagesView()
+            UpcomingStagesView(initialScope: scope)
           } label: {
             Label(
-              future.isEmpty ? "Текущие и предстоящие этапы" : "Все предстоящие этапы",
+              scope == .tests ? "Все предстоящие тесты" : (future.isEmpty ? "Текущие и предстоящие этапы" : "Все предстоящие этапы"),
               systemImage: "calendar")
           }
         } header: {
-          Text("Предстоящие этапы")
+          Text("Предстоящие события")
         } footer: {
           Text(
             "По дням · сначала спортсмены, затем судьи и подписки. Звезда отмечает ваши этапы. Цвет точек соответствует дисциплине."
@@ -276,7 +280,7 @@ struct GrandstandView: View {
       }
     }
     .navigationDestination(item: $series) { ChampionshipDetailView(championship: $0) }
-    .navigationDestination(item: $selectedDay) { UpcomingStagesView(day: $0) }
+    .navigationDestination(item: $selectedDay) { UpcomingStagesView(day: $0, initialScope: scope) }
     .navigationDestination(item: $selected) { StageDetailView(stage: $0) }
     .environment(\.locale, Locale(identifier: "ru_RU"))
     .task {
@@ -308,8 +312,9 @@ private struct FeatureCard: View {
       HStack {
         Text(stage.season?.championship?.name ?? "").font(.subheadline.bold())
         Spacer()
-        Image(systemName: "flag.checkered")
+        if !stage.isTesting { Image(systemName: "flag.checkered") }
       }
+      TestingBadge(stage: stage)
       Text(stage.name).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
       Text(Grandstand.dates(stage) + " · " + (stage.circuit?.name ?? "Место не указано")).font(
         .subheadline)
@@ -361,6 +366,7 @@ struct GrandstandRow: View {
         selected = stage
       } label: {
         VStack(alignment: .leading, spacing: 4) {
+          TestingBadge(stage: stage)
           Text(stage.name).font(.headline)
           Text(Grandstand.dates(stage) + " · " + Grandstand.discipline(stage)).font(.subheadline)
           if let first = SchedulePresentation.events(stage).first {

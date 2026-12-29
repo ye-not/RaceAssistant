@@ -53,6 +53,7 @@ struct ExplorerRow: View {
                         }
                         if !location.isEmpty { Text(location).font(.caption).foregroundStyle(.secondary) }
                         if let stage = item.next {
+                            TestingBadge(stage: stage)
                             let date = stage.startDate.formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier: "ru_RU")))
                             Text("\(date) · \(stage.name)").font(.caption.weight(.medium))
                         } else {
@@ -85,6 +86,7 @@ struct ExplorerList: View {
     let items: [ExplorerItem]
     var remove: ((Circuit) -> Void)? = nil
     let open: (ExplorerItem.Object) -> Void
+    @AppStorage("search.eventScope") private var scope = EventScope.all
     @State private var search = ""
     @State private var options = ExplorerOptions()
     @State private var filtering = false
@@ -142,6 +144,9 @@ struct ExplorerList: View {
 
     var body: some View {
         let visible = options.results(items, query: search)
+        let term = ExplorerSearch.key(search)
+        let events = visible.flatMap { $0.matchingEvents(term, scope: scope, upcomingOnly: options.upcoming) }
+            .sorted { $0.startDate < $1.startDate }
         List {
             if items.isEmpty {
                 ContentUnavailableView(series ? "Нет чемпионатов" : "Нет автодромов",
@@ -152,6 +157,21 @@ struct ExplorerList: View {
                     controls
                     if options.count > 0 {
                         Button("Сбросить фильтры") { options = ExplorerOptions(order: options.order) }
+                    }
+                }
+                if !term.isEmpty {
+                    Section("Мероприятия · \(events.count)") {
+                        EventFilter(scope: $scope)
+                        ForEach(events) { stage in
+                            NavigationLink { StageDetailView(stage: stage) } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    TestingBadge(stage: stage)
+                                    Text(stage.name).font(.headline)
+                                    Text(stage.season?.championship?.name ?? "").font(.subheadline)
+                                    Text(Grandstand.dates(stage)).font(.caption)
+                                }
+                            }
+                        }
                     }
                 }
                 if visible.isEmpty {

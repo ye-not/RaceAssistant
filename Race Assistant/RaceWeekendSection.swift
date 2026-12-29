@@ -11,7 +11,7 @@ struct RaceWeekendSection: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(weekend.name)
-                        Text("Общее расписание · \(weekend.stages.count) этапов")
+                        Text("Общее расписание · \(weekend.stages.count) мероприятий")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -135,7 +135,7 @@ struct RaceWeekendManagementView: View {
                 } label: {
                     VStack(alignment: .leading) {
                         Text(weekend.name)
-                        Text("\(weekend.circuit?.name ?? "Автодром") · \(weekend.stages.count) этапов")
+                        Text("\(weekend.circuit?.name ?? "Автодром") · \(weekend.stages.count) мероприятий")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }

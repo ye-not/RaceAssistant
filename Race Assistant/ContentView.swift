@@ -50,7 +50,7 @@ struct ContentView: View {
   var body: some View {
     TabView(selection: $tab) {
       NavigationStack {
-        GrandstandView(inbox: inbox, reader: reader, opened: $opened, stages: stages)
+        GrandstandView(inbox: inbox, reader: reader, opened: $opened, source: stages)
           .navigationTitle("Race Assistant")
           .navigationBarTitleDisplayMode(.inline)
           .toolbar {
@@ -202,20 +202,23 @@ struct ContentView: View {
     tab = 1
   }
 
+  @AppStorage("personal.eventScope") private var personalScope = EventScope.all
   private var personal: some View {
+    let stages = self.stages.filter(personalScope.includes)
     let mine = Grandstand.ordered(
       SchedulePresentation.upcoming(stages, now: .now).filter(\.inPlanner), now: .now)
     let followed = championships.filter(\.isFollowed)
     let work = stages.filter { $0.participation == .official || $0.participation == .athlete }
       .sorted { $0.startDate > $1.startDate }
     return List {
+      EventFilter(scope: $personalScope)
       Section("Ближайшие") {
         if mine.isEmpty { Text("Личных этапов пока нет").foregroundStyle(.secondary) }
         ForEach(mine.prefix(3)) { stage in
           GrandstandRow(stage: stage, selected: $myStage, series: $mySeries)
         }
         Button("Мой календарь") { openCalendar(.now) }
-        ForEach(plans.filter { ($0.end ?? $0.start) >= .now }.prefix(3)) { plan in
+        ForEach(plans.filter { ($0.end ?? $0.start) >= .now && ($0.stage.map(personalScope.includes) ?? true) }.prefix(3)) { plan in
           Button { openCalendar(plan.start) } label: {
             Label(plan.title + " · " + RaceZone.label(plan.start, zone: RaceZone.zone(nil), pattern: "d MMM HH:mm ZZZZ"), systemImage: "calendar")
           }
@@ -227,7 +230,7 @@ struct ContentView: View {
             .contextMenu { Button("Отписаться") { circuit.followsCircuit = false } }
         }
         ForEach(stages.filter(\.followsStage)) { stage in
-          NavigationLink(stage.name) { StageDetailView(stage: stage) }.contextMenu { PlannerActions(stage: stage) }
+          NavigationLink { StageDetailView(stage: stage) } label: { TestingBadge(stage: stage); Text(stage.name) }.contextMenu { PlannerActions(stage: stage) }
         }
         if followed.isEmpty && !circuits.contains(where: \.followsCircuit) && !stages.contains(where: \.followsStage) { Text("Подпишитесь на серию в «Обзоре»").foregroundStyle(.secondary) }
         ForEach(followed) { series in
@@ -241,7 +244,7 @@ struct ContentView: View {
             .accessibilityIdentifier("cockpit.enter")
         }
         NavigationLink("Участие и рабочие этапы") {
-          List(work) { stage in NavigationLink(stage.name) { StageDetailView(stage: stage) } }
+          List(work) { stage in NavigationLink { StageDetailView(stage: stage) } label: { TestingBadge(stage: stage); Text(stage.name) } }
             .overlay {
               if work.isEmpty {
                 ContentUnavailableView(
@@ -314,6 +317,7 @@ private struct QuickSchedulePickerView: View {
           StageScheduleFilesView(stage: stage)
         } label: {
           VStack(alignment: .leading, spacing: 3) {
+            TestingBadge(stage: stage)
             Text(stage.name)
             Text(
               "\(stage.season?.championship?.name ?? "") · \(stage.startDate.formatted(date: .abbreviated, time: .omitted))"

@@ -23,6 +23,7 @@ struct PlannerGrid: View {
     private func cell(_ date: Date, events: [Stage]) -> some View {
         let active = calendar.isDate(selected, inSameDayAs: date)
         let today = calendar.isDateInToday(date)
+        let tests = events.contains(where: \.isTesting)
         let disciplines = Set(events.map(Grandstand.discipline)).sorted()
         let mine = events.contains(where: \.inPlanner) || plans.contains { $0.covers(date, calendar: calendar) }
         return Button { selected = date } label: {
@@ -34,6 +35,7 @@ struct PlannerGrid: View {
                     .background(active ? Color.indigo : .clear, in: Capsule())
                     .overlay { if today { Capsule().stroke(.teal, lineWidth: 2) } }
                 HStack(spacing: 2) {
+                    if tests { Image(systemName: "testtube.2").font(.system(size: 10)).foregroundStyle(.teal) }
                     if mine { Image(systemName: "star.fill").font(.system(size: 8)).foregroundStyle(.orange) }
                     ForEach(disciplines.prefix(3), id: \.self) { name in
                         Circle().fill(Grandstand.color(name)).frame(width: 5, height: 5)
@@ -43,7 +45,7 @@ struct PlannerGrid: View {
         }.buttonStyle(.plain)
         .opacity(!month || calendar.isDate(date, equalTo: selected, toGranularity: .month) ? 1 : 0.5)
         .accessibilityLabel(RaceZone.label(date, zone: calendar.timeZone, pattern: "d MMMM yyyy"))
-        .accessibilityValue((today ? "Сегодня. " : "") + (mine ? "Моё. " : "") + disciplines.joined(separator: ", "))
+        .accessibilityValue((tests ? "Тесты. " : "") + (today ? "Сегодня. " : "") + (mine ? "Моё. " : "") + disciplines.joined(separator: ", "))
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
@@ -92,6 +94,7 @@ struct PlannerCards: View {
                     Button { destination = stage } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(stage.season?.championship?.name ?? "").font(.caption.bold())
+                            TestingBadge(stage: stage)
                             Text(stage.name).font(.headline)
                             Text(Grandstand.dates(stage) + " · " + (stage.circuit?.name ?? "Место не указано"))
                             Text(stage.isInterested ? stage.participationTitle : "В моём календаре")

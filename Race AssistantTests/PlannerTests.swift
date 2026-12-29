@@ -63,7 +63,7 @@ struct PlannerTests {
         old.mainContext.insert(stage)
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         var graph = try PortableBackup.capture(old.mainContext, defaults: defaults)
-        graph.columns = graph.columns.filter { !$0.key.hasSuffix(".personalLinks") && $0.key != "Stage.personalNote" }
+        graph.columns = graph.columns.filter { !$0.key.hasSuffix(".personalLinks") && !["Stage.personalNote", "Stage.eventKindRaw", "Stage.testingID"].contains($0.key) }
         let v2Body = try PropertyListEncoder().encode(graph)
         let v2File = Data("RaceAssistant/2\n".utf8) + Data(SHA256.hash(data: v2Body)) + v2Body
         let v2 = try memory()

@@ -1,0 +1,445 @@
+[
+  {
+    "id": "imola26",
+    "series": "FIA WEC",
+    "season": "2026",
+    "title": "Official Prologue",
+    "circuit": "Autodromo Internazionale Enzo e Dino Ferrari",
+    "start": "2026-04-14",
+    "end": "2026-04-14",
+    "zone": "Europe/Rome",
+    "source": "https://www.fiawec.com/en/race/official-prologue-imola-2026",
+    "checked": "2026-12-28",
+    "preliminary": false,
+    "existing": true,
+    "rows": []
+  },
+  {
+    "id": "alms-paul",
+    "series": "Asian Le Mans Series",
+    "season": "2026/27",
+    "title": "Пролог · Ле-Кастелле",
+    "circuit": "Circuit Paul Ricard",
+    "start": "2026-11-12",
+    "end": "2026-11-12",
+    "zone": "Europe/Paris",
+    "source": "https://press.asianlemansseries.com/assets/fileuploads/6a/eb/6aeb5153d8786.pdf",
+    "checked": "2026-12-28",
+    "preliminary": true,
+    "existing": false,
+    "rows": [
+      {
+        "day": "2026-11-12",
+        "from": "08:40",
+        "to": "10:10",
+        "title": "Тестовая сессия 1"
+      },
+      {
+        "day": "2026-11-12",
+        "from": "12:00",
+        "to": "13:00",
+        "title": "Тестовая сессия 2 · Bronze"
+      },
+      {
+        "day": "2026-11-12",
+        "from": "15:45",
+        "to": "17:15",
+        "title": "Тестовая сессия 2"
+      }
+    ]
+  },
+  {
+    "id": "almc-paul",
+    "series": "Asian Le Mans Cup",
+    "season": "2026/27",
+    "title": "Коллективные тесты · Ле-Кастелле",
+    "circuit": "Circuit Paul Ricard",
+    "start": "2026-11-12",
+    "end": "2026-11-12",
+    "zone": "Europe/Paris",
+    "source": "https://press.asianlemansseries.com/assets/fileuploads/6a/eb/6aeb5153d8786.pdf",
+    "checked": "2026-12-28",
+    "preliminary": true,
+    "existing": false,
+    "rows": [
+      {
+        "day": "2026-11-12",
+        "from": "10:20",
+        "to": "11:50",
+        "title": "Тестовая сессия 1"
+      },
+      {
+        "day": "2026-11-12",
+        "from": "13:30",
+        "to": "14:00",
+        "title": "Дозаправка и смена шин"
+      },
+      {
+        "day": "2026-11-12",
+        "from": "14:05",
+        "to": "15:35",
+        "title": "Тестовая сессия 2"
+      }
+    ]
+  },
+  {
+    "id": "fe",
+    "series": "ABB FIA Formula E World Championship",
+    "season": "2026/27",
+    "title": "Предсезонные тесты · Харама",
+    "circuit": "Circuito de Madrid Jarama-RACE",
+    "start": "2026-11-16",
+    "end": "2026-11-20",
+    "zone": "Europe/Madrid",
+    "source": "https://www.fiaformulae.com/en/news/explainers/formula-e-pre-season-testing-everything-you-need-to-know-about-gen4-in-madrid",
+    "checked": "2026-12-28",
+    "preliminary": false,
+    "existing": false,
+    "rows": [
+      {
+        "day": "2026-11-16",
+        "from": "09:00",
+        "to": "12:00",
+        "title": "Тестовая сессия 1"
+      },
+      {
+        "day": "2026-11-16",
+        "from": "14:00",
+        "to": "17:00",
+        "title": "Тестовая сессия 2"
+      },
+      {
+        "day": "2026-11-18",
+        "from": "09:00",
+        "to": "12:00",
+        "title": "Тестовая сессия 3"
+      },
+      {
+        "day": "2026-11-18",
+        "from": "14:00",
+        "to": "17:00",
+        "title": "Тестовая сессия 4"
+      },
+      {
+        "day": "2026-11-20",
+        "from": "09:00",
+        "to": "12:00",
+        "title": "Тестовая сессия 5"
+      },
+      {
+        "day": "2026-11-20",
+        "from": "14:00",
+        "to": "17:00",
+        "title": "Тестовая сессия 6"
+      }
+    ]
+  },
+  {
+    "id": "dis",
+    "series": "IMSA WeatherTech SportsCar Championship",
+    "season": "2027",
+    "title": "IMSA 2027 Pre-Season Sanctioned Test",
+    "circuit": "Daytona International Speedway",
+    "start": "2026-12-10",
+    "end": "2026-12-11",
+    "zone": "America/New_York",
+    "source": "https://www.imsa.com/wp-content/uploads/sites/32/2026/12/02/2026-IMSA-Official-Schedule-and-SR-Daytona-2027-Pre-Season-TEST-120226.pdf",
+    "checked": "2026-12-28",
+    "preliminary": false,
+    "existing": false,
+    "rows": [
+      {
+        "day": "2026-12-10",
+        "from": "09:00",
+        "to": "12:30",
+        "title": "Тестовая сессия 1"
+      },
+      {
+        "day": "2026-12-10",
+        "from": "13:30",
+        "to": "18:00",
+        "title": "Тестовая сессия 2"
+      },
+      {
+        "day": "2026-12-10",
+        "from": "19:00",
+        "to": "21:00",
+        "title": "Тестовая сессия 3"
+      },
+      {
+        "day": "2026-12-11",
+        "from": "09:00",
+        "to": "12:30",
+        "title": "Тестовая сессия 4"
+      },
+      {
+        "day": "2026-12-11",
+        "from": "13:30",
+        "to": "17:00",
+        "title": "Тестовая сессия 5"
+      }
+    ]
+  },
+  {
+    "id": "alms-jerez",
+    "series": "Asian Le Mans Series",
+    "season": "2026/27",
+    "title": "Коллективные тесты · Херес",
+    "circuit": "Circuito de Jerez-Ángel Nieto",
+    "start": "2027-01-14",
+    "end": "2027-01-14",
+    "zone": "Europe/Madrid",
+    "source": "https://www.asianlemansseries.com/umbrella_media/2026-2027-asian-le-mans-series-event-schedule-r2-jerez-v1-6b119814115dc303822117.pdf",
+    "checked": "2026-12-28",
+    "preliminary": true,
+    "existing": false,
+    "rows": [
+      {
+        "day": "2027-01-14",
+        "from": "11:30",
+        "to": "13:00",
+        "title": "Тестовая сессия 1"
+      },
+      {
+        "day": "2027-01-14",
+        "from": "15:45",
+        "to": "17:15",
+        "title": "Тестовая сессия 2"
+      }
+    ]
+  },
+  {
+    "id": "almc-jerez",
+    "series": "Asian Le Mans Cup",
+    "season": "2026/27",
+    "title": "Коллективные тесты · Херес",
+    "circuit": "Circuito de Jerez-Ángel Nieto",
+    "start": "2027-01-14",
+    "end": "2027-01-14",
+    "zone": "Europe/Madrid",
+    "source": "https://www.asianlemansseries.com/umbrella_media/2026-2027-asian-le-mans-series-event-schedule-r2-jerez-v1-6b119814115dc303822117.pdf",
+    "checked": "2026-12-28",
+    "preliminary": true,
+    "existing": false,
+    "rows": [
+      {
+        "day": "2027-01-14",
+        "from": "09:20",
+        "to": "10:50",
+        "title": "Тестовая сессия 1"
+      },
+      {
+        "day": "2027-01-14",
+        "from": "14:00",
+        "to": "15:30",
+        "title": "Тестовая сессия 2"
+      }
+    ]
+  },
+  {
+    "id": "roar",
+    "series": "IMSA WeatherTech SportsCar Championship",
+    "season": "2027",
+    "title": "Roar Before The Rolex 24",
+    "circuit": "Daytona International Speedway",
+    "start": "2027-01-22",
+    "end": "2027-01-24",
+    "zone": "America/New_York",
+    "source": "https://www.imsa.com/wp-content/uploads/sites/32/2026/11/18/2027-IMSA-Provisional-Schedule-and-SR-Daytona-ROAR-111826.pdf",
+    "checked": "2026-12-28",
+    "preliminary": true,
+    "existing": true,
+    "rows": [
+      {
+        "day": "2027-01-23",
+        "from": "09:55",
+        "to": "12:10",
+        "title": "Тестовая сессия 1"
+      },
+      {
+        "day": "2027-01-23",
+        "from": "14:40",
+        "to": "15:40",
+        "title": "Тестовая сессия 2"
+      },
+      {
+        "day": "2027-01-23",
+        "from": "18:15",
+        "to": "20:15",
+        "title": "Тестовая сессия 3"
+      },
+      {
+        "day": "2027-01-24",
+        "from": "10:20",
+        "to": "12:20",
+        "title": "Тестовая сессия 4"
+      },
+      {
+        "day": "2027-01-24",
+        "from": "14:30",
+        "to": "15:30",
+        "title": "Тестовая сессия 5"
+      },
+      {
+        "day": "2027-01-24",
+        "from": "15:30",
+        "to": "16:30",
+        "title": "Тестовая сессия 6 · Bronze"
+      }
+    ]
+  },
+  {
+    "id": "sebring",
+    "series": "IMSA WeatherTech SportsCar Championship",
+    "season": "2027",
+    "title": "Sebring Licensed Test",
+    "circuit": "Sebring International Raceway",
+    "start": "2027-02-17",
+    "end": "2027-02-18",
+    "zone": "America/New_York",
+    "source": "https://www.imsa.com/wp-content/uploads/sites/32/2026/10/08/CM-IWSC-27-01-2027-IWSC-Testing-Overview-100826.pdf",
+    "checked": "2026-12-28",
+    "preliminary": false,
+    "existing": false,
+    "rows": []
+  },
+  {
+    "id": "phoenix",
+    "series": "NTT INDYCAR SERIES",
+    "season": "2027",
+    "title": "Unser INDYCAR Open Test",
+    "circuit": "Phoenix Raceway",
+    "start": "2027-02-23",
+    "end": "2027-02-24",
+    "zone": "America/Phoenix",
+    "source": "https://www.indycar.com/news/2026/12/12-02-phoenix-wurth250",
+    "checked": "2026-12-28",
+    "preliminary": false,
+    "existing": false,
+    "rows": [
+      {
+        "day": "2027-02-23",
+        "from": "13:00",
+        "to": "17:00",
+        "title": "Тестовая сессия 1 · Новички"
+      },
+      {
+        "day": "2027-02-24",
+        "from": "12:00",
+        "to": "16:00",
+        "title": "Тестовая сессия 2 · День"
+      },
+      {
+        "day": "2027-02-24",
+        "from": "18:00",
+        "to": "21:00",
+        "title": "Тестовая сессия 3 · Вечер"
+      }
+    ]
+  },
+  {
+    "id": "bahrain",
+    "series": "Formula 1",
+    "season": "2027",
+    "title": "Bahrain Pre-Season Testing",
+    "circuit": "Bahrain International Circuit",
+    "start": "2027-02-24",
+    "end": "2027-02-27",
+    "zone": "Asia/Bahrain",
+    "source": "https://www.formula1.com/en/racing/2027/pre-season-testing",
+    "checked": "2026-12-28",
+    "preliminary": false,
+    "existing": false,
+    "rows": []
+  },
+  {
+    "id": "elms",
+    "series": "European Le Mans Series",
+    "season": "2027",
+    "title": "Official Prologue",
+    "circuit": "Circuit de Barcelona-Catalunya",
+    "start": "2027-03-08",
+    "end": "2027-03-09",
+    "zone": "Europe/Madrid",
+    "source": "https://www.europeanlemansseries.com/en/news/six-race-calendar-and-early-start-for-exciting-2027-elms-season/13656",
+    "checked": "2026-12-28",
+    "preliminary": false,
+    "existing": true,
+    "rows": []
+  },
+  {
+    "id": "wec",
+    "series": "FIA WEC",
+    "season": "2027",
+    "title": "Official Prologue",
+    "circuit": "Lusail International Circuit",
+    "start": "2027-03-21",
+    "end": "2027-03-22",
+    "zone": "Asia/Qatar",
+    "source": "https://www.fiawec.com/en/news/fia-wec-reveals-nine-round-2027-calendar-as-series-expands/13598",
+    "checked": "2026-12-28",
+    "preliminary": false,
+    "existing": true,
+    "rows": []
+  },
+  {
+    "id": "paul",
+    "series": "GT World Challenge Europe",
+    "season": "2027",
+    "title": "Season Prologue",
+    "circuit": "Circuit Paul Ricard",
+    "start": "2027-04-13",
+    "end": "2027-04-14",
+    "zone": "Europe/Paris",
+    "source": "https://www.gt-world-challenge-europe.com/event/268/official-test-days",
+    "checked": "2026-12-28",
+    "preliminary": false,
+    "existing": false,
+    "rows": []
+  },
+  {
+    "id": "indy",
+    "series": "NTT INDYCAR SERIES",
+    "season": "2027",
+    "title": "Indy 500 Open Test",
+    "circuit": "Indianapolis Motor Speedway",
+    "start": "2027-04-29",
+    "end": "2027-04-30",
+    "zone": "America/Indiana/Indianapolis",
+    "source": "https://www.indycar.com/news/2026/11/11-24-kansas-2027",
+    "checked": "2026-12-28",
+    "preliminary": false,
+    "existing": false,
+    "rows": []
+  },
+  {
+    "id": "spa",
+    "series": "GT World Challenge Europe",
+    "season": "2027",
+    "title": "24 Hours of Spa · Prologue",
+    "circuit": "Circuit de Spa-Francorchamps",
+    "start": "2027-06-15",
+    "end": "2027-06-16",
+    "zone": "Europe/Brussels",
+    "source": "https://gt-world-challenge-europe.com/news/3316/prologue-evolutions-announced-for-gt-world-in-2027-?filter_team_news=0",
+    "checked": "2026-12-28",
+    "preliminary": false,
+    "existing": false,
+    "rows": []
+  },
+  {
+    "id": "atlanta",
+    "series": "IMSA WeatherTech SportsCar Championship",
+    "season": "2027",
+    "title": "Road Atlanta Licensed Test",
+    "circuit": "Michelin Raceway Road Atlanta",
+    "start": "2027-08-30",
+    "end": "2027-08-31",
+    "zone": "America/New_York",
+    "source": "https://www.imsa.com/wp-content/uploads/sites/32/2026/10/08/CM-IWSC-27-01-2027-IWSC-Testing-Overview-100826.pdf",
+    "checked": "2026-12-28",
+    "preliminary": false,
+    "existing": false,
+    "rows": []
+  }
+]

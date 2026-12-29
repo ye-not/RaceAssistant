@@ -107,7 +107,7 @@ struct SafetyCarStatisticsView: View {
 struct SafetyCarSeasonStatisticsView: View {
     @Query private var periods: [SafetyCarPeriod]
     let season: Season
-    private var items: [SafetyCarPeriod] { periods.filter { $0.scheduleEvent?.stage?.season === season } }
+    private var items: [SafetyCarPeriod] { periods.filter { $0.scheduleEvent?.stage?.season === season && $0.scheduleEvent?.stage?.isTesting == false } }
     private var classes: [String] {
         Array(Set(items.compactMap { $0.scheduleEvent }.map { SchedulePresentation.classes($0) })).sorted()
     }
@@ -127,7 +127,7 @@ struct SafetyCarSeasonStatisticsView: View {
                 if items.isEmpty { Text("Выездов SC пока нет").foregroundStyle(.secondary) }
             }
             Section("Этапы") {
-                ForEach(season.stages.sorted { $0.startDate < $1.startDate }) { stage in
+                ForEach(season.championshipRounds.sorted { $0.startDate < $1.startDate }) { stage in
                     let selected = items.filter { $0.scheduleEvent?.stage === stage }
                     NavigationLink { SafetyCarStatisticsView(stage: stage) } label: {
                         LabeledContent(stage.name, value: "\(selected.count) выездов · \(selected.reduce(0) { $0 + $1.lapCount }) кр.")
@@ -144,7 +144,7 @@ struct SafetyCarAllSeasonsView: View {
     var body: some View {
         List {
             ForEach(seasons.sorted { $0.year > $1.year }) { season in
-                let items = periods.filter { $0.scheduleEvent?.stage?.season === season }
+                let items = periods.filter { $0.scheduleEvent?.stage?.season === season && $0.scheduleEvent?.stage?.isTesting == false }
                 NavigationLink { SafetyCarSeasonStatisticsView(season: season) } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(season.championship?.name ?? "") · \(season.displayName)").font(.headline)

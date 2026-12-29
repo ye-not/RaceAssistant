@@ -54,6 +54,13 @@ struct Race_AssistantApp: App {
                 let date = calendar.date(byAdding: .day, value: index, to: today)!
                 store.mainContext.insert(Stage(name: "Fixture-\(index)-end", startDate: date, endDate: date, season: season, circuit: index == 0 ? track : nil))
             }
+            if ProcessInfo.processInfo.environment["RA_UI_TESTING"] == "1" {
+                series.name = "Тестовая серия"
+                track.name = "Bahrain International Circuit"
+                let stage = Stage(name: "Предсезонные тесты", startDate: today, endDate: today, season: season, circuit: track)
+                stage.eventKind = .test
+                store.mainContext.insert(stage)
+            }
             if weekend {
                 let context = store.mainContext
                 series.name = "Тестовая серия"
@@ -137,6 +144,8 @@ struct Race_AssistantApp: App {
                                 StageClassSetup.configure(context)
                                 do { try DakarCalendar.install(context) }
                                 catch { print("Календарь Dakar не сохранён") }
+                                do { try TestingCalendar.install(context) }
+                                catch { print("Календарь тестов не сохранён") }
                             }
                         }
                         await stores.rebuildRemindersIfNeeded(context)

@@ -23,6 +23,16 @@ struct SchedulePayloadTests {
         #expect(event.groupTitle == nil)
     }
 
+    @Test func testingMetadataRoundTrip() throws {
+        var schedule = try JSONDecoder().decode(WatchScheduleData.self, from: legacy)
+        #expect(schedule.testing == nil && schedule.preliminary == nil)
+        schedule.testing = true
+        schedule.preliminary = true
+        let result = try JSONDecoder().decode(WatchScheduleData.self, from: JSONEncoder().encode(schedule))
+        #expect(result.testing == true && result.preliminary == true)
+        #expect(result.events.count == schedule.events.count)
+    }
+
     @Test func invalidJSONIsNotAClearMessage() throws {
         #expect(throws: DecodingError.self) {
             try JSONDecoder().decode(WatchScheduleData.self, from: Data("{".utf8))

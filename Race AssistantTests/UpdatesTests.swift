@@ -117,6 +117,8 @@ import Foundation
         let decoder = JSONDecoder()
         let old = try decoder.decode(WatchScheduleData.self, from: encoder.encode(schedule))
         #expect(old.displayZoneID == nil)
+        schedule.testing = true
+        schedule.preliminary = true
         schedule.displayZoneID = "America/New_York"
         let current = try decoder.decode(WatchScheduleData.self, from: encoder.encode(schedule))
         #expect(current.displayZoneID == schedule.displayZoneID)

@@ -30,9 +30,14 @@ struct AddStageView: View {
     @State private var officialRole: Role?
     @State private var selectedClasses: [RaceClass] = []
 
+    @State private var kind = MotorsportKind.race
     var body: some View {
         NavigationStack {
             Form {
+                Picker("Тип мероприятия", selection: $kind) {
+                    Text("Соревнование").tag(MotorsportKind.race)
+                    Text("Тесты").tag(MotorsportKind.test)
+                }
                 Section("Этап") {
                     TextField("Название", text: $name)
 
@@ -133,6 +138,7 @@ struct AddStageView: View {
             circuit: selectedCircuit
         )
 
+        stage.eventKind = kind
         stage.circuitConfiguration = selectedConfiguration
         stage.participation = participation
         stage.myRole = participation == .official ? officialRole : nil

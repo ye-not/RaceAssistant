@@ -9,13 +9,15 @@ struct SeasonDetailView: View {
     @State private var showingAddStage = false
     @State private var stageToEdit: Stage?
 
+    @AppStorage("series.eventScope") private var scope = EventScope.all
     private var sortedStages: [Stage] {
-        season.stages.sorted { $0.startDate < $1.startDate }
+        season.stages.filter(scope.includes).sorted { $0.startDate < $1.startDate }
     }
 
     @State private var removing: Stage?
     var body: some View {
         List {
+            EventFilter(scope: $scope)
             if season.stages.contains(where: { SchedulePresentation.isSafetyCar($0.myRole) || !$0.scheduleEvents.flatMap(\.safetyCarPeriods).isEmpty }) {
             Section {
                 NavigationLink { SafetyCarSeasonStatisticsView(season: season) } label: {
@@ -27,7 +29,7 @@ struct SeasonDetailView: View {
                 ContentUnavailableView(
                     "Нет этапов",
                     systemImage: "flag.checkered",
-                    description: Text("Добавь первый этап сезона")
+                    description: Text(season.stages.isEmpty ? "Добавьте первое событие сезона" : "Измените фильтр мероприятий")
                 )
             } else {
                 ForEach(sortedStages) { stage in
@@ -36,6 +38,7 @@ struct SeasonDetailView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 7) {
+                                TestingBadge(stage: stage)
                                 Text(stage.name)
                                     .font(.headline)
 

@@ -66,6 +66,13 @@ struct ExplorerItem: Identifiable {
     let discipline: String?
     let countries: [String]
     let next: Stage?
+    let events: [Stage]
+
+    func matchingEvents(_ term: String, scope: EventScope, upcomingOnly: Bool) -> [Stage] {
+        guard !term.isEmpty else { return [] }
+        let candidates = upcomingOnly ? SchedulePresentation.upcoming(events, now: .now) : events
+        return candidates.filter { scope.includes($0) && ExplorerSearch.matches([$0.searchTerms], term: term) }
+    }
 
     var followed: Bool {
         switch object {
@@ -79,11 +86,12 @@ struct ExplorerItem: Identifiable {
         object = .series(series)
         id = series.persistentModelID
         name = series.name
-        fields = [series.name] + (ExplorerSearch.seriesNames[series.name] ?? [])
+        fields = [series.name] + (ExplorerSearch.seriesNames[series.name] ?? []) + series.seasons.flatMap(\.stages).map(\.searchTerms)
         discipline = Grandstand.disciplines[series.name]
         let stages = series.seasons.flatMap(\.stages)
         countries = Array(Set(stages.compactMap { $0.circuit?.country.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty })).sorted()
+        events = stages
         next = Self.nearest(stages, now: now)
     }
 
@@ -92,10 +100,11 @@ struct ExplorerItem: Identifiable {
         object = .track(track)
         id = track.persistentModelID
         name = track.name
-        fields = ExplorerSearch.fields(track)
+        fields = ExplorerSearch.fields(track) + stages.map(\.searchTerms)
         discipline = nil
         let country = track.country.trimmingCharacters(in: .whitespacesAndNewlines)
         countries = country.isEmpty ? [] : [country]
+        events = stages
         next = Self.nearest(stages, now: now)
     }
 

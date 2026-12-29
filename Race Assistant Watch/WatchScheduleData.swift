@@ -42,6 +42,8 @@ struct WatchScheduleData: Codable {
     let circuitName: String
     let myRole: String
     let events: [WatchScheduleItem]
+    var testing: Bool? = nil
+    var preliminary: Bool? = nil
     var displayZoneID: String? = nil
     var redFlagTitle: String? = nil
     var participationRawValue: String? = nil

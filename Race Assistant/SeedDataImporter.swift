@@ -801,6 +801,7 @@ enum SeedDataImporter {
                     circuit
             )
 
+        stage.eventKindRaw = item.eventKind?.rawValue
         modelContext.insert(
             stage
         )
@@ -1371,6 +1372,7 @@ private struct SeedSeason: Decodable {
 
 private struct SeedStage:
     Decodable {
+    let eventKind: MotorsportKind?
 
     let name: String
     let format: String
@@ -1487,6 +1489,9 @@ extension SeedDataImporter {
                 seasonName: schedule.seasonName, seasonYear: schedule.seasonYear,
                 stageName: schedule.stageName, modelContext: modelContext) else {
                 throw ExternalScheduleError.stageNotFound(schedule.stageName)
+            }
+            if let kind = schedule.eventKind, stage.eventKind != kind {
+                throw ExternalScheduleError.invalidSchedule("Тип мероприятия не совпадает.")
             }
             guard stage.officialSnapshot == nil else { throw ExternalScheduleError.invalidSchedule("Используйте обновление по идентификаторам сессий.") }
             if let expectedStage, stage !== expectedStage {
@@ -1667,6 +1672,7 @@ extension SeedDataImporter {
                         "seasonName": season.displayName,
                         "seasonYear": season.year,
                         "stageName": stage.name,
+                        "eventKind": stage.eventKind.rawValue,
                 "timeZoneIdentifier": exportZone.identifier,
                         "events": eventJSON
                     ])
@@ -1715,6 +1721,7 @@ private struct ExternalReferenceData: Decodable {
 }
 
 private struct ExternalScheduleImport: Decodable {
+    let eventKind: MotorsportKind?
     let seriesName: String
     let seasonName: String?
     let seasonYear: Int?

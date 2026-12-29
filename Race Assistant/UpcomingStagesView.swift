@@ -33,10 +33,15 @@ struct UpcomingStagesView: View {
     private let day: Date?
     private let root: Bool
 
-    init(day: Date? = nil, personal: Bool = false, root: Bool = false, initialDay: Date = .now, personalRequest: Binding<Date?> = .constant(nil)) {
+    @AppStorage("calendar.eventScope") private var savedScope = EventScope.all
+    @State private var localScope: EventScope
+    private var scope: EventScope { root ? savedScope : localScope }
+
+    init(day: Date? = nil, initialScope: EventScope = .all, personal: Bool = false, root: Bool = false, initialDay: Date = .now, personalRequest: Binding<Date?> = .constant(nil)) {
         _personalRequest = personalRequest
         self.root = root
         _selected = State(initialValue: initialDay)
+        _localScope = State(initialValue: initialScope)
         self.day = day
         let saved = root ? CalendarFilters.load() : CalendarFilters(personal: personal)
         _filters = State(initialValue: saved)
@@ -64,12 +69,13 @@ struct UpcomingStagesView: View {
 
     private var filtered: [Stage] {
         upcoming.filter { stage in
+            scope.includes(stage) &&
             (filters.seriesFilter.isEmpty || stage.season?.championship?.name == filters.seriesFilter) &&
             (filters.circuitFilter.isEmpty || stage.circuit?.name == filters.circuitFilter) &&
             (!filters.personal || stage.inPlanner) &&
             (filters.discipline.isEmpty || Grandstand.discipline(stage) == filters.discipline) &&
             (!filters.subscriptionsOnly || stage.followsStage || stage.circuit?.followsCircuit == true || stage.season?.championship?.isFollowed == true) &&
-            (search.isEmpty || [stage.name, stage.season?.championship?.name ?? "", stage.circuit?.name ?? ""]
+            (search.isEmpty || [stage.searchTerms, stage.season?.championship?.name ?? "", stage.circuit?.name ?? ""]
                 .contains { $0.localizedCaseInsensitiveContains(search) })
         }
     }
@@ -95,7 +101,7 @@ struct UpcomingStagesView: View {
     private var filteredPlans: [PersonalPlan] {
         plans.filter { item in
             let link = item.stage
-            return (filters.seriesFilter.isEmpty || link?.season?.championship?.name == filters.seriesFilter)
+            return (link.map(scope.includes) ?? true) && (filters.seriesFilter.isEmpty || link?.season?.championship?.name == filters.seriesFilter)
                 && (filters.circuitFilter.isEmpty || link?.circuit?.name == filters.circuitFilter)
                 && (filters.discipline.isEmpty || link.map(Grandstand.discipline) == filters.discipline)
                 && (!filters.subscriptionsOnly || link?.followsStage == true || link?.circuit?.followsCircuit == true || link?.season?.championship?.isFollowed == true)
@@ -140,6 +146,7 @@ struct UpcomingStagesView: View {
         let calendar = RaceZone.calendar(nil)
         let rows = sortedRows(root ? matches.filter { Grandstand.covers($0, day: selected, calendar: calendar) } : matches)
         return List {
+            EventFilter(scope: root ? $savedScope : $localScope)
             if root { planner(matches, entries) }
             if let week, let interval = Calendar.current.dateInterval(of: .weekOfYear, for: week) {
                 Section {
@@ -160,11 +167,11 @@ struct UpcomingStagesView: View {
             }
             let mine = rows.filter(\.inPlanner)
             let others = rows.filter { !$0.inPlanner }
-            if !mine.isEmpty { Section("Мои этапы") { stageRows(mine) } }
-            if !others.isEmpty { Section(mine.isEmpty ? "Этапы" : "Другие этапы") { stageRows(others) } }
-            if rows.isEmpty && !entries.contains(where: { $0.covers(selected, calendar: RaceZone.calendar(nil)) }) { Text(upcoming.isEmpty && day != nil ? "В этот день соревнований нет" : "Этапов с такими условиями нет").foregroundStyle(.secondary) }
+            if !mine.isEmpty { Section("Мои события") { stageRows(mine) } }
+            if !others.isEmpty { Section(mine.isEmpty ? "События" : "Другие события") { stageRows(others) } }
+            if rows.isEmpty && !entries.contains(where: { $0.covers(selected, calendar: RaceZone.calendar(nil)) }) { Text(scope == .tests ? "Тестов с такими условиями нет" : (upcoming.isEmpty && day != nil ? "В этот день соревнований нет" : "Этапов с такими условиями нет")).foregroundStyle(.secondary) }
         }
-        .searchable(text: $search, prompt: "Этап, серия или автодром")
+        .searchable(text: $search, prompt: "Событие, серия или автодром")
         .navigationTitle(day?.formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier: "ru_RU"))) ?? (week == nil ? (root ? "Календарь" : "Текущие и предстоящие этапы") : "Календарь недели"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -196,6 +203,7 @@ struct UpcomingStagesView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(stage.season?.championship?.name ?? "")
                         .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    TestingBadge(stage: stage)
                     Text(stage.name).font(.headline)
                     if Calendar.current.startOfDay(for: stage.endDate) < Calendar.current.startOfDay(for: .now) && !Grandstand.covers(stage, day: .now) { Text("Завершён").font(.caption) }
                     if root {
@@ -237,7 +245,7 @@ struct UpcomingStagesView: View {
                 NavigationLink {
                     SearchableOptionsView(title: "Автодром", allTitle: "Все автодромы", options: circuitNames, selection: $filters.circuitFilter)
                 } label: { LabeledContent("Автодром", value: filters.circuitFilter.isEmpty ? "Все (\(circuitNames.count))" : filters.circuitFilter) }
-                Button("Сбросить фильтры") { filters.seriesFilter = ""; filters.circuitFilter = ""; filters.personal = false; filters.sortOrder = 0; filters.subscriptionsOnly = false; filters.discipline = ""; search = "" }
+                Button("Сбросить фильтры") { if root { savedScope = .all } else { localScope = .all }; filters.seriesFilter = ""; filters.circuitFilter = ""; filters.personal = false; filters.sortOrder = 0; filters.subscriptionsOnly = false; filters.discipline = ""; search = "" }
                 Text("В «Моё» входят личные записи, этапы с участием, подпиской на серию и добавленные вручную. Удерживайте этап для управления подписками и календарём. Подписки на автодром и этап доступны в «Только подписки» и не меняют роль и напоминания.")
                     .font(.caption).foregroundStyle(.secondary)
             }

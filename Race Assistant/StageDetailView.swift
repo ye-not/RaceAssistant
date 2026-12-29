@@ -196,6 +196,15 @@ struct StageDetailView: View {
                 Section {
                     Label(raceCalendar.timeZone.identifier + (displayMode == "track" && stage.scheduleTimeZoneIdentifier.flatMap(TimeZone.init(identifier:)) == nil ? " · по устройству" : ""), systemImage: "clock")
                         .font(.caption).foregroundStyle(.secondary)
+                    if stage.isTesting {
+                        TestingBadge(stage: stage)
+                        if let info = stage.testInfo, let url = URL(string: info.source) {
+                            Link("Источник календаря · проверено \(info.checked)", destination: url).font(.caption)
+                        }
+                        if stage.scheduleEvents.isEmpty {
+                            Text("Даты подтверждены. Время сессий пока не указано.").font(.subheadline)
+                        }
+                    }
                     WeekendHeader(stage: stage, now: context.date, events: visibleEvents)
                     if let series = stage.season?.championship, !isTestDay {
                         NavigationLink { ChampionshipDetailView(championship: series) } label: {
