@@ -52,6 +52,7 @@ check() {
     done
     curl -fsS --max-time 10 --resolve "api.$DOMAIN:443:$probe" "https://api.$DOMAIN/v1/catalog" |
         python3 -c 'import json,sys; sys.exit(json.load(sys.stdin)["schemaVersion"] != 1)'
+    python3 infra/feeds.py "$DOMAIN" "$probe"
     curl -fsS --max-time 10 --resolve "editor.$DOMAIN:443:$probe" "https://editor.$DOMAIN/editor/login/" |
         grep 'csrfmiddlewaretoken' >/dev/null
 }
@@ -60,6 +61,7 @@ start() {
     deploying=1
     dc up -d --wait db
     manage check --deploy --fail-level WARNING
+    manage help schedule_identity >/dev/null
     manage migrate --noinput
     manage migrate --check
     manage collectstatic --clear --noinput

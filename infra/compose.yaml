@@ -37,10 +37,17 @@ services:
       RA_DOMAIN: ${DOMAIN:?}
       RA_KEY_FILE: /run/app-key
       RA_DB_USER: nobody
+      RA_CONTENT_INDEX: /app/OfficialContent.plist
       RA_DB_SOCKET: /var/run/postgresql
       RA_DB_PORT: "5432"
     volumes:
       - socket:/var/run/postgresql:ro
+      - type: bind
+        source: ../Race Assistant/OfficialContent.plist
+        target: /app/OfficialContent.plist
+        read_only: true
+        bind:
+          create_host_path: false
       - ${STATE}/conf/app-key:/run/app-key:ro
       - ${STATE}/media:/media
       - ${STATE}/static:/static

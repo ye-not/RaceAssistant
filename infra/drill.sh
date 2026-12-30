@@ -80,6 +80,9 @@ probe() {
     [[ $code == "$3" ]]
 }
 probe api.example.org /v1/catalog 200
+probe api.example.org /v1/links 200
+probe api.example.org /v1/updates 200
+probe api.example.org /v2/schedules 200
 probe api.example.org /editor/ 404
 probe editor.example.org /v1/catalog 404
 probe editor.example.org /editor/login/ 200

@@ -9,3 +9,5 @@
 !drafts/migrations/*.py
 !drafts/templates/admin/drafts/draft/*.html
 !drafts/templates/admin/drafts/*.html
+!drafts/management/*.py
+!drafts/management/commands/*.py

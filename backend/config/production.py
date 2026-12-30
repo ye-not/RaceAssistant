@@ -1,9 +1,24 @@
 """Only behind the dedicated TLS proxy. All configuration is mandatory."""
 import logging
+import plistlib
 import re
 
 from .settings import *  # noqa: F403
 
+# Fail at preflight, before migrations, if the editor would have no targets.
+def validate_content_index(path):
+    try:
+        rows = plistlib.loads(Path(path).read_bytes())
+        identifiers = {row["id"] for row in rows}
+        if (len(identifiers) != len(rows)
+                or not all(isinstance(row["label"], str) and row["label"].strip() for row in rows)
+                or not {"stage", "series", "circuit"} <= {key.partition(":")[0] for key in identifiers}):
+            raise ValueError
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, plistlib.InvalidFileException) as exc:
+        raise ImproperlyConfigured("Missing or invalid RA_CONTENT_INDEX") from exc
+
+
+validate_content_index(RA_CONTENT_INDEX)
 DEBUG = False
 SECRET_KEY = Path(os.environ["RA_KEY_FILE"]).read_text().strip()
 if len(SECRET_KEY) < 64 or len(set(SECRET_KEY)) < 10:

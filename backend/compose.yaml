@@ -30,7 +30,14 @@ services:
         condition: service_healthy
     volumes:
       - socket:/var/run/postgresql:ro
+      - type: bind
+        source: ../Race Assistant/OfficialContent.plist
+        target: /app/OfficialContent.plist
+        read_only: true
+        bind:
+          create_host_path: false
     environment:
+      RA_CONTENT_INDEX: /app/OfficialContent.plist
       RA_DB_SOCKET: /var/run/postgresql
       RA_DB_PORT: "5432"
       RA_DB_USER: ra_test
