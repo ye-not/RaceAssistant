@@ -10,7 +10,9 @@ chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 [[ -x $chrome && -f $config ]] || { echo "Guard failed at line $LINENO" >&2; exit 1; }
 work=$(mktemp -d /tmp/ra-editor.XXXXXXXX)
 sshargs=(-F "$config" -S "$work/control")
+proxy_pid=
 cleanup() {
+    if [[ -n $proxy_pid ]]; then kill "$proxy_pid" 2>/dev/null || true; fi
     if [[ -S $work/control ]]; then
         ssh "${sshargs[@]}" -O exit "$host" || true
     fi
@@ -35,7 +37,16 @@ fi
 url="https://editor.$domain/editor/login/"
 curl -fsS --noproxy '*' --connect-to "editor.$domain:443:127.0.0.1:18443" --max-time 10 "$url" |
     grep csrfmiddlewaretoken >/dev/null
+python3 -I "$(dirname "$0")/editor_proxy.py" "$domain" "$work/port" &
+proxy_pid=$!
+for n in {1..100}; do
+    if [[ -s $work/port ]]; then break; fi
+    sleep .05
+done
+port=$(cat "$work/port")
+[[ $port =~ ^[0-9]+$ ]] || exit 1
+proxy="http://127.0.0.1:$port"
+curl -fsS --noproxy '' --proxy "$proxy" --max-time 10 "$url" | grep csrfmiddlewaretoken >/dev/null
 echo 'HTTPS OK. Quit the separate Chrome instance to close the tunnel.'
 "$chrome" --user-data-dir="$work/profile" --no-first-run --no-default-browser-check \
-    --no-proxy-server --disable-quic --incognito \
-    --host-resolver-rules="MAP editor.$domain:443 127.0.0.1:18443" "$url"
+    --proxy-server="$proxy" --disable-quic --incognito "$url"
