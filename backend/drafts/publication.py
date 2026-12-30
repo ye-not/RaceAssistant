@@ -1,4 +1,8 @@
+from hashlib import sha256
 from uuid import UUID
+
+from django.http import HttpResponseNotModified
+from django.utils.http import parse_etags
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -59,7 +63,9 @@ def changes(before, after):
 @require_safe
 def schedule_update(request, publication_id):
     releases = Release.objects.filter(publication_id=publication_id, legacy=False)
-    current = releases.first()
+    current = releases.select_related("publication").first()
+    if current and current.publication.state != "active":
+        return JsonResponse({"error": current.publication.state}, status=410)
     if current is None:
         return JsonResponse({"error": "not_found"}, status=404)
     previous = None
@@ -83,5 +89,28 @@ def schedule_update(request, publication_id):
 
 @require_safe
 def schedules(request):
-    items = [{"id": item.pk, **item.payload} for item in Publication.objects.order_by("pk")]
+    items = [{"id": item.pk, **item.payload} for item in Publication.objects.filter(state="active").order_by("pk")]
     return JsonResponse({"schemaVersion": 1, "items": items})
+
+
+@require_safe
+def schedule_index(request):
+    # Read identity, state and published version in one query. No draft join.
+    rows = Release.objects.filter(legacy=False).select_related("publication").defer("payload", "publication__payload").order_by(
+        "publication_id", "-number").distinct("publication_id")
+    items = []
+    for release in rows:
+        pub = release.publication
+        identity = None
+        if pub.stage_key and pub.series_key and pub.circuit_key and pub.season:
+            identity = dict(stageID=f"stage:{pub.stage_key}", seriesID=f"series:{pub.series_key}",
+                            circuitID=f"circuit:{pub.circuit_key}", season=pub.season)
+        items.append(dict(id=pub.pk, versionId=release.pk, version=release.number,
+                          state=pub.state, identity=identity))
+    response = JsonResponse(dict(schemaVersion=2, items=items))
+    tag = '"' + sha256(response.content).hexdigest() + '"'
+    if tag in parse_etags(request.headers.get("If-None-Match", "")):
+        response = HttpResponseNotModified()
+    response["ETag"] = tag
+    response["Cache-Control"] = "no-cache"
+    return response

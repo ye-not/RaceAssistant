@@ -119,3 +119,44 @@ class UpdateTests(TestCase):
         del version.snapshot["rows"][0]["isPublic"]
         with self.assertRaises(ValidationError):
             publish_locked(self.draft, version, self.editor)
+
+    def test_discovery_lifecycle_and_privacy(self):
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        from catalog.content import targets
+
+        index = reverse("schedule_index")
+        first = self.client.get(index)
+        self.assertEqual(self.client.get(index, HTTP_IF_NONE_MATCH=first["ETag"]).status_code, 304)
+        self.assertEqual(self.client.post(index).status_code, 405)
+        item = first.json()["items"][0]
+        self.assertEqual(set(item), {"id", "versionId", "version", "state", "identity"})
+        self.assertIsNone(item["identity"])
+        self.draft.stage = "Not yet public"
+        self.save_version(False)
+        self.assertEqual(self.client.get(index).content, first.content)
+        self.assertNotContains(self.client.get(self.url), "Not yet public")
+        stage = uuid4()
+        keys = {k: UUID(next(x.split(":")[1] for x in targets() if x.startswith(k + ":")))
+                for k in ("series", "circuit")}
+        def update(**kw):
+            call_command("schedule_identity", str(self.release.publication_id), **kw)
+        with self.assertRaises(CommandError):
+            update(stage=UUID("0059950c-f6bc-4157-8ecd-86f44ceeaccc"), season="2027", **keys)
+        update(stage=stage, season="2027", **keys)
+        with self.assertRaises(CommandError):
+            update(stage=uuid4(), season="2027", **keys)
+        linked = self.client.get(index, HTTP_IF_NONE_MATCH=first["ETag"])
+        self.assertEqual(linked.json()["items"][0]["identity"]["stageID"], f"stage:{stage}")
+        self.draft.day = date(2027, 1, 4)
+        release = self.save_version()
+        latest = self.client.get(index, HTTP_IF_NONE_MATCH=linked["ETag"]).json()["items"][0]
+        self.assertEqual(latest["versionId"], str(release.pk))
+        self.assertEqual(latest["identity"], linked.json()["items"][0]["identity"])
+        for state in ("cancelled", "withdrawn"):
+            update(state=state)
+            self.assertEqual(self.client.get(index).json()["items"][0]["state"], state)
+            self.assertEqual(self.client.get(self.url).status_code, 410)
+            self.assertEqual(self.client.get("/v1/schedules").json()["items"], [])
+        update(state="active")
+        self.assertEqual(self.client.get(self.url).status_code, 200)

@@ -91,6 +91,13 @@ class Revision(models.Model):
 class Publication(models.Model):
     """One stable public address, independent of session and draft primary keys."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # Only an explicit publisher decision links a publication to the catalog.
+    stage_key = models.UUIDField(null=True, unique=True, editable=False)
+    series_key = models.UUIDField(null=True, editable=False)
+    circuit_key = models.UUIDField(null=True, editable=False)
+    season = models.CharField(max_length=80, default="", editable=False)
+    state = models.CharField(max_length=12, default="active", editable=False,
+                             choices=[(x, x) for x in ("active", "cancelled", "withdrawn")])
     draft = models.OneToOneField(Draft, on_delete=models.PROTECT)
     revision = models.OneToOneField(Revision, on_delete=models.PROTECT)
     payload = models.JSONField()

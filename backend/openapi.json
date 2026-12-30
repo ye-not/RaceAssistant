@@ -3,7 +3,7 @@
   "info": {
     "title": "Race Assistant · Local catalog and schedules",
     "version": "0.2.0",
-    "description": "Draft C02 for synthetic examples. Catalog and schedule list use v1. Schedule updates use v2 with portable IDs and comparison."
+    "description": "Draft C02 for synthetic examples. Catalog and legacy schedule list use v1. The v2 index supports conditional discovery. Schedule updates use v2 with portable IDs and comparison."
   },
   "paths": {
     "/v1/links": {
@@ -251,6 +251,47 @@
         }
       }
     },
+    "/v2/schedules": {
+      "get": {
+        "operationId": "discoverSchedules",
+        "summary": "Latest identified publications, including cancellation and withdrawal markers",
+        "parameters": [{"in": "header", "name": "If-None-Match", "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "Complete public index without schedule rows. Null identity allows existing bindings only.",
+            "headers": {"ETag": {"schema": {"type": "string"}}},
+            "content": {"application/json": {"schema": {
+              "type": "object", "required": ["schemaVersion", "items"], "additionalProperties": false,
+              "properties": {
+                "schemaVersion": {"const": 2},
+                "items": {"type": "array", "items": {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["id", "versionId", "version", "state", "identity"],
+                  "properties": {
+                    "id": {"type": "string", "format": "uuid"},
+                    "versionId": {"type": "string", "format": "uuid"},
+                    "version": {"type": "integer", "minimum": 1},
+                    "state": {"enum": ["active", "cancelled", "withdrawn"]},
+                    "identity": {
+                      "type": ["object", "null"], "additionalProperties": false,
+                      "required": ["seriesID", "season", "stageID", "circuitID"],
+                      "properties": {
+                        "seriesID": {"type": "string", "pattern": "^series:[0-9a-f-]{36}$"},
+                        "season": {"type": "string", "minLength": 1, "maxLength": 80},
+                        "stageID": {"type": "string", "pattern": "^stage:[0-9a-f-]{36}$"},
+                        "circuitID": {"type": "string", "pattern": "^circuit:[0-9a-f-]{36}$"}
+                      }
+                    }
+                  }
+                }}
+              }
+            }}}
+          },
+          "304": {"description": "Index unchanged", "headers": {"ETag": {"schema": {"type": "string"}}}},
+          "405": {"description": "GET and HEAD only"}
+        }
+      }
+    },
     "/v2/schedules/{id}": {
       "get": {
         "operationId": "getScheduleUpdate",
@@ -265,6 +306,7 @@
           }},
           "400": {"description": "Invalid or repeated since"},
           "404": {"description": "No identified publication for this schedule"},
+          "410": {"description": "Publication cancelled or withdrawn, no schedule rows"},
           "409": {"description": "Unknown or unrelated since. Request full state without since"},
           "405": {"description": "GET and HEAD only"}
         }
@@ -275,7 +317,7 @@
         "operationId": "publishedSchedules",
         "responses": {
           "200": {
-            "description": "Latest explicitly published snapshots in UUID order",
+            "description": "Active explicitly published snapshots in UUID order",
             "content": {"application/json": {
               "schema": {
                 "type": "object", "required": ["schemaVersion", "items"], "additionalProperties": false,
