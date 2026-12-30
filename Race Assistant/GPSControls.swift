@@ -16,6 +16,9 @@ struct GPSControls: View {
             } else if gps.recording {
                 Text("Трек записывается для другого выезда")
             } else {
+                if active?.localTrackID != nil {
+                    Text("Частичный трек сохранён. Продолжение начнёт новый участок без пробега за перерыв.")
+                }
                 Toggle("Записать GPS для одного выезда", isOn: Binding(
                     get: { gps.armed(stage) },
                     set: { gps.arm(stage, enabled: $0) }
@@ -28,7 +31,7 @@ struct GPSControls: View {
         } header: {
             Text("GPS · по желанию")
         } footer: {
-            Text("Трек остаётся на iPhone. Держите приложение открытым. В фоне запись приостанавливается. Круги отмечайте вручную. Решение о выезде принимает Race Control.")
+            Text("Запись продолжается в фоне и при блокировке. После перезапуска включите её снова. Трек входит в вашу резервную копию. Круги отмечайте вручную. Решение о выезде принимает Race Control.")
         }
     }
 }
@@ -39,6 +42,7 @@ struct DeploymentTotals {
     var meters = 0.0
     var measured = 0
     var missingTracks = 0
+    var interrupted = 0
 
     init(_ periods: [SafetyCarPeriod], vault: TrackVault = .local) {
         for period in periods where !period.isActive {
@@ -51,6 +55,7 @@ struct DeploymentTotals {
                 measured += 1
             } else if let id = period.localTrackID {
                 if let track = try? vault.read(id) {
+                    if track.hasGaps { interrupted += 1 }
                     meters += track.meters
                     measured += 1
                 } else { missingTracks += 1 }
@@ -73,6 +78,7 @@ struct DeploymentSummary: View {
             Text("Ручная поправка заменяет пробег GPS. Пропуски сигнала не учитываются.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        if total.interrupted > 0 { Text("Треков с пропусками: \(total.interrupted)") }
         if total.missingTracks > 0 {
             Text("Недоступных треков на этом устройстве: \(total.missingTracks)").font(.caption)
         }

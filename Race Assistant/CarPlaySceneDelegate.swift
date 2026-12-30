@@ -525,7 +525,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             if action == .start, let started = periods(stage).first(where: { $0.isActive }) {
                 DeploymentGPS.shared.begin(started)
             } else if action == .cancel || action == .finish {
-                if let old, DeploymentGPS.shared.owns(old) { DeploymentGPS.shared.stop() }
+                if let old, DeploymentGPS.shared.owns(old) { DeploymentGPS.shared.stop(discardPending: action == .cancel) }
                 if action == .cancel, let trackID { try TrackVault.local.remove(trackID) }
             }
         } catch {

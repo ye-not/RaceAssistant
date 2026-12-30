@@ -11,6 +11,7 @@ final class DeploymentGPS: NSObject, CLLocationManagerDelegate {
     private var armedStage: PersistentIdentifier?
     private var period: SafetyCarPeriod?
     private var track = MotionTrack(source: .device)
+    private var saved = 0
     private var acceptingSince = Date.distantFuture
     private(set) var message: String?
     private(set) var recording = false
@@ -29,7 +30,7 @@ final class DeploymentGPS: NSObject, CLLocationManagerDelegate {
 
     func status(_ item: SafetyCarPeriod, now: Date) -> String {
         guard owns(item) else { return String(localized: "Ручной режим") }
-        if paused { return String(localized: "GPS на паузе") }
+        if paused { return String(localized: "Откройте приложение для запуска GPS") }
         guard let last = track.points.last?.fix, last.time >= acceptingSince,
               now.timeIntervalSince(last.time) <= 5, message == nil else {
             return String(localized: "Ожидание GPS")
@@ -82,6 +83,8 @@ final class DeploymentGPS: NSObject, CLLocationManagerDelegate {
             } else {
                 track = MotionTrack(source: .device)
             }
+            saved = track.points.count
+            paused = true
             period = item
             recording = true
             message = nil
@@ -89,25 +92,38 @@ final class DeploymentGPS: NSObject, CLLocationManagerDelegate {
         } catch { message = String(localized: "Не удалось открыть трек. Ручной учёт сохранён.") }
     }
 
-    func pause() {
-        guard recording else { return }
-        paused = true
-        acceptingSince = .distantFuture
-        track.gap()
-        manager?.stopUpdatingLocation()
+    func flush() {
+        guard recording, saved < track.points.count, let period, period.modelContext != nil, !period.isDeleted, let key = period.localTrackID else { return }
+        do {
+            try TrackVault.local.checkpoint(track, id: key)
+            saved = track.points.count
+        } catch {
+            reset()
+            message = String(localized: "Запись GPS остановлена. Последние точки не сохранены.")
+        }
     }
 
     func resume() {
         guard recording else { return }
-        guard period?.isActive == true, AppStores.current.demo == nil else { stop(); return }
-        guard UIApplication.shared.applicationState != .background else { pause(); return }
+        guard period?.modelContext != nil, period?.isDeleted == false, period?.isActive == true, AppStores.current.demo == nil else { stop(); return }
+        guard paused, UIApplication.shared.applicationState != .background, let manager else { return }
+        manager.allowsBackgroundLocationUpdates = true
+        manager.showsBackgroundLocationIndicator = true
+        manager.pausesLocationUpdatesAutomatically = false
         acceptingSince = .now
         paused = false
-        manager?.startUpdatingLocation()
+        manager.startUpdatingLocation()
     }
 
-    func stop() {
+    func stop(discardPending: Bool = false) {
+        if !discardPending { flush() }
+        if recording || manager != nil { reset() }
+    }
+
+    private func reset() {
         manager?.stopUpdatingLocation()
+        manager?.allowsBackgroundLocationUpdates = false
+        saved = 0
         manager?.delegate = nil
         manager = nil
         recording = false
@@ -119,13 +135,14 @@ final class DeploymentGPS: NSObject, CLLocationManagerDelegate {
     }
 
     func stopIfFinished() {
-        if recording && (period?.isActive != true || period?.modelContext == nil || period?.isDeleted == true) {
+        if recording && (period?.modelContext == nil || period?.isDeleted == true || period?.isActive != true) {
             stop()
         }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         Task { @MainActor in
+            guard self.manager === manager else { return }
             for value in locations { self.accept(value) }
         }
     }
@@ -140,7 +157,15 @@ final class DeploymentGPS: NSObject, CLLocationManagerDelegate {
         let fix = MotionFix(latitude: value.coordinate.latitude, longitude: value.coordinate.longitude,
                             time: value.timestamp, accuracy: value.horizontalAccuracy,
                             speed: value.speed < 0 ? nil : value.speed)
-        guard track.add(fix, now: .now) else { return }
+        guard track.receive(fix, now: .now) else {
+            if track.points.last.map({ fix.time > $0.fix.time && fix.time <= Date.now }) == true {
+                message = String(localized: "Ожидание достоверной позиции")
+                flush()
+            }
+            return
+        }
+        message = nil
+        guard track.shouldCheckpoint(after: saved) else { return }
         let key = period.localTrackID ?? UUID()
         do {
             try TrackVault.local.checkpoint(track, id: key)
@@ -153,15 +178,22 @@ final class DeploymentGPS: NSObject, CLLocationManagerDelegate {
                     throw error
                 }
             }
-            message = nil
+            saved = track.points.count
         } catch {
-            stop()
+            reset()
             message = String(localized: "Запись GPS остановлена. Проверьте свободное место.")
         }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor in
+            guard self.manager === manager, self.recording else { return }
+            if (error as? CLError)?.code == .denied {
+                self.stop()
+                self.message = String(localized: "Доступ к GPS прекращён")
+                return
+            }
+            self.flush()
             guard self.recording else { return }
             self.track.gap()
             self.message = String(localized: "Нет сигнала GPS")

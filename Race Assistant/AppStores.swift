@@ -126,9 +126,15 @@ final class AppStores: ObservableObject {
             unpublished = root.appendingPathComponent(id.uuidString)
             try backup.populate(candidate.mainContext)
             // Do not append to a track also referenced by the previous store.
-            for period in try candidate.mainContext.fetch(FetchDescriptor<SafetyCarPeriod>()) where period.isActive {
+            for period in try candidate.mainContext.fetch(FetchDescriptor<SafetyCarPeriod>()) {
                 guard let original = period.localTrackID else { continue }
-                if vault.exists(original) {
+                if backup.tracks != nil {
+                    let key = UUID()
+                    guard !vault.exists(key) else { throw BackupError.damaged }
+                    copies.append(key)
+                    try vault.install(backup.archivedTrack(original), as: key)
+                    period.localTrackID = key
+                } else if try vault.available(original) {
                     let key = UUID()
                     copies.append(key)
                     try vault.duplicate(original, as: key)

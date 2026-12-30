@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Запись маршрута и пробега во время начатого вами выезда Safety Car. Трек хранится только на этом устройстве.</string>
+	<string>Запись маршрута и пробега во время начатого вами выезда Safety Car. Запись продолжается в фоне и при блокировке экрана до остановки GPS или завершения выезда.</string>
 	<key>RAMetricaKey</key>
 	<string>$(RA_METRICA_KEY)</string>
 	<key>RAContentBase</key>
@@ -37,6 +37,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
+		<string>location</string>
 	</array>
 </dict>
 </plist>

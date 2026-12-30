@@ -163,7 +163,7 @@ struct ContentView: View {
         DeploymentGPS.shared.resume()
         Task { _ = await StewardReminderManager.synchronize(modelContext) }
       } else if phase == .background {
-        DeploymentGPS.shared.pause()
+        DeploymentGPS.shared.flush()
       }
     }
     .onChange(of: stages.count) { _, _ in

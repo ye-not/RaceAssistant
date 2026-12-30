@@ -48,6 +48,7 @@ struct BackupView: View {
     @State private var importing = false
     @State private var confirm = false
     @State private var input: Data?
+    @State private var skipped = 0
     @State private var summary = ""
     @State private var status = ""
 
@@ -57,12 +58,21 @@ struct BackupView: View {
                 Section {
                     Button("Сохранить в Файлы") {
                         do {
-                            file = BackupFile(try PortableBackup.capture(context, defaults: .standard).verifiedFile())
-                            exporting = true
+                            let backup = try PortableBackup.capture(context, defaults: .standard, allowMissing: true)
+                            file = BackupFile(try backup.verifiedFile())
+                            skipped = backup.unavailableTrackCount ?? 0
+                            exporting = skipped == 0
                         } catch { status = "Не удалось создать копию. " + error.localizedDescription }
                     }
+                    .disabled(DeploymentGPS.shared.recording)
+                    .confirmationDialog("Нет файлов треков: \(skipped). Сохранить выезды без этих треков?", isPresented: Binding(
+                        get: { skipped > 0 }, set: { if !$0 { skipped = 0 } }
+                    ), titleVisibility: .visible) {
+                        Button("Сохранить доступные данные") { exporting = true }
+                        Button("Отмена", role: .cancel) { file = nil }
+                    }
                 } footer: {
-                    Text("Копия содержит конфиденциальные данные, включая заметки и рабочие записи. Файл не зашифрован. Любой, у кого есть файл, сможет их прочитать. Выберите защищённое место вне папки приложения. Разрешения iOS и привязка часов не переносятся. Координаты в файл не входят. Для восстановления трека нужен его исходный файл на этом iPhone. Удаление приложения удалит треки.")
+                    Text("Копия содержит конфиденциальные данные, включая заметки и рабочие записи. Файл не зашифрован. Любой, у кого есть файл, сможет их прочитать. Выберите защищённое место вне папки приложения. Разрешения iOS и привязка часов не переносятся. В файл входят GPS-треки с координатами и временем. Остановите запись перед копированием. Удаление локальных треков не изменяет ранее сохранённые копии.")
                 }
                 Section {
                     Button("Выбрать копию для восстановления") { importing = true }
@@ -113,6 +123,11 @@ struct BackupView: View {
                     let bytes = try Data(contentsOf: url)
                     let copy = try PortableBackup.decode(bytes)
                     summary = "Этапов: \(copy.counts["Stage"] ?? 0). Событий: \(copy.counts["ScheduleEvent"] ?? 0). Личных записей: \(copy.counts["PersonalPlan"] ?? 0)."
+                    if copy.tracks == nil {
+                        summary += String(localized: " Старый формат без GPS-точек. Доступны только сохранившиеся локальные треки.")
+                    } else if let skipped = copy.unavailableTrackCount, skipped > 0 {
+                        summary += String(localized: " Отсутствовало треков при создании копии: \(skipped).")
+                    }
                     input = bytes
                     confirm = true
                 } catch { status = "Копия не открыта. " + error.localizedDescription }

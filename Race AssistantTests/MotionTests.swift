@@ -76,7 +76,7 @@ struct MotionTests {
 
 
 extension MotionTests {
-    @Test func backupAndTotalsWithoutExportingCoordinates() throws {
+    @Test func portableTracksAndTotalsOnCleanInstall() throws {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
         let store = try ModelContainer(for: AppModelContainer.schema, configurations: [config])
         let context = store.mainContext
@@ -108,16 +108,62 @@ extension MotionTests {
         let stats = DeploymentTotals([gps,other], vault: vault)
         #expect(abs(stats.meters - 320) < 0.001 && stats.seconds == 40)
         #expect(gps.distanceKilometers == 3.2)
-        var copy = try PortableBackup.capture(context, defaults: .standard)
+        var copy = try PortableBackup.capture(context, defaults: .standard, vault: vault)
         let bytes = try copy.verifiedFile()
-        #expect(bytes.starts(with: Data("RaceAssistant/6\n".utf8)))
+        #expect(bytes.starts(with: Data("RaceAssistant/7\n".utf8)))
         #expect(copy.columns.keys.filter { $0.hasPrefix("SafetyCarPeriod.") }.count == 10)
         let target = try ModelContainer(for: AppModelContainer.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
         try PortableBackup.decode(bytes).populate(target.mainContext)
         let restored = try target.mainContext.fetch(FetchDescriptor<SafetyCarPeriod>())
         #expect(restored.count == 2 && restored.allSatisfy { $0.scheduleEvent?.title == "Race" })
         #expect(DeploymentTotals(restored, vault: vault).meters == stats.meters)
+        let clean = root.appending(path: "Clean")
+        let destination = TrackVault(root: clean.appending(path: "LocalTracks"))
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let stores = AppStores(root: clean, defaults: defaults, original: { target })
         try vault.remove(key)
+        #expect(throws: Error.self) { try PortableBackup.capture(context, defaults: .standard, vault: vault) }
+        let partial = try PortableBackup.capture(context, defaults: .standard, vault: vault, allowMissing: true)
+        #expect(partial.unavailableTrackCount == 1)
+        _ = try partial.verifiedFile()
+        var invalid = copy
+        invalid.tracks = [:]
+        #expect(throws: Error.self) { try stores.replace(with: invalid.encoded()) }
+        invalid.tracks = [key.uuidString: Data([1])]
+        #expect(throws: Error.self) { try stores.replace(with: invalid.encoded()) }
+        #expect(throws: Error.self) { try stores.replace(with: bytes) { throw BackupError.damaged } }
+        #expect(try stores.live.get() === target)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: destination.root.path).isEmpty)
+        try stores.replace(with: bytes)
+        let reopened = AppStores(root: clean, defaults: defaults, original: { target })
+        let rows = try reopened.live.get().mainContext.fetch(FetchDescriptor<SafetyCarPeriod>())
+        let newID = try #require(rows.first { $0.notes == "A" }?.localTrackID)
+        #expect(newID != key && rows.count == 2 && rows.allSatisfy { $0.scheduleEvent?.title == "Race" })
+        #expect(try destination.read(newID).points == track.points)
+        let totals = DeploymentTotals(rows, vault: destination)
+        #expect(totals.meters == stats.meters && totals.seconds == 40 && totals.measured == 2)
+        copy.tracks = nil
+        let sixBody = try PropertyListEncoder().encode(copy)
+        let six = Data("RaceAssistant/6\n".utf8) + Data(SHA256.hash(data: sixBody)) + sixBody
+        let sixStore = try ModelContainer(for: AppModelContainer.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        try PortableBackup.decode(six).populate(sixStore.mainContext)
+        let sixRows = try sixStore.mainContext.fetch(FetchDescriptor<SafetyCarPeriod>())
+        #expect(sixRows.contains { $0.localTrackID == key })
+        #expect(DeploymentTotals(sixRows, vault: vault).meters == 220)
+        try reopened.replace(with: six)
+        let missingContext = try reopened.live.get().mainContext
+        let absent = try missingContext.fetch(FetchDescriptor<SafetyCarPeriod>())
+        #expect(absent.allSatisfy { $0.localTrackID == nil })
+        _ = try PortableBackup.capture(missingContext, defaults: defaults, vault: destination).verifiedFile()
+        try destination.install(track, as: key)
+        try reopened.replace(with: six)
+        let linked = try reopened.live.get().mainContext.fetch(FetchDescriptor<SafetyCarPeriod>())
+        let cloned = try #require(linked.first { $0.notes == "A" }?.localTrackID)
+        #expect(cloned != key)
+        try destination.remove(cloned)
+        #expect(try destination.read(key).points == track.points)
         let local = DeploymentTotals(restored, vault: vault)
         #expect(local.meters == 220 && local.missingTracks == 1 && local.seconds == 40)
         copy.columns.removeValue(forKey: "SafetyCarPeriod.localTrackID")
@@ -181,7 +227,7 @@ extension MotionTests {
         let period = SafetyCarPeriod(startedAt: epoch, lapCount: 3)
         period.localTrackID = key
         context.insert(period)
-        let file = try PortableBackup.capture(context, defaults: defaults).verifiedFile()
+        let file = try PortableBackup.capture(context, defaults: defaults, vault: vault).verifiedFile()
         period.complete(at: epoch.addingTimeInterval(130))
         try context.save()
         try stores.replace(with: file)
@@ -198,5 +244,46 @@ extension MotionTests {
         #expect(try vault.read(fork).points.count == 126)
         try vault.removeAll()
         #expect(!vault.exists(key) && !vault.exists(fork))
+    }
+}
+
+extension MotionTests {
+    @Test func unreliableIntervalDoesNotContributeDistance() {
+        var track = MotionTrack(source: .device)
+        for fix in [point(0, 0), point(10, 1), point(20, 2, accuracy: 80), point(30, 3), point(40, 4)] {
+            _ = track.receive(fix, now: fix.time)
+        }
+        #expect(track.hasGaps && track.points.count == 4 && abs(track.meters - 20) < 0.001)
+        _ = track.receive(point(10, 1), now: epoch.addingTimeInterval(4))
+        #expect(track.speed(at: epoch.addingTimeInterval(4)) == 10)
+    }
+
+    @Test func interruptedCheckpointAndRestart() throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let vault = TrackVault(root: root)
+        let id = UUID()
+        var track = MotionTrack(source: .device)
+        var saved = 0
+        var writes = 0
+        for i in 0...122 {
+            let fix = point(Double(i*10), i)
+            track.add(fix, now: fix.time)
+            if track.shouldCheckpoint(after: saved) {
+                try vault.checkpoint(track, id: id)
+                saved = track.points.count
+                writes += 1
+            }
+        }
+        #expect(saved == 120 && writes == 25)
+        var recovered = try vault.read(id)
+        #expect(recovered.points.count == 120)
+        let first = point(1430, 123)
+        recovered.add(first, now: first.time)
+        #expect(recovered.hasGaps && recovered.shouldCheckpoint(after: saved))
+        try vault.checkpoint(recovered, id: id)
+        let again = try vault.read(id)
+        #expect(again.hasGaps && abs(again.meters - 1190) < 0.001)
+        #expect(again.speed(at: first.time) == nil)
     }
 }

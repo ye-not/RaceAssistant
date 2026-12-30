@@ -25,7 +25,7 @@ struct MotionFix: Codable, Equatable {
 
 struct MotionTrack: Codable {
     enum Source: String, Codable { case device, simulator }
-    struct Point: Codable {
+    struct Point: Codable, Equatable {
         let fix: MotionFix
         let segmentStart: Bool
     }
@@ -58,6 +58,23 @@ struct MotionTrack: Codable {
         return true
     }
 
+    // A rejected current measurement breaks continuity. A delayed duplicate does not.
+    mutating func receive(_ fix: MotionFix, now: Date) -> Bool {
+        if add(fix, now: now) { return true }
+        if let prior = points.last?.fix, fix.time > prior.time, fix.time <= now { gap() }
+        return false
+    }
+
+    var hasGaps: Bool { points.dropFirst().contains { $0.segmentStart } }
+
+    // Persist the first fix and every full block before advancing to the next file.
+    func shouldCheckpoint(after saved: Int) -> Bool {
+        guard points.count > saved else { return false }
+        return saved == 0 || points.count.isMultiple(of: TrackVault.block)
+            || points.count - saved >= 5 || points.last?.segmentStart == true
+            || points[points.count-1].fix.time.timeIntervalSince(points[saved-1].fix.time) >= 5
+    }
+
     func speed(at now: Date) -> Double? {
         guard !interrupted, let last = points.last?.fix,
               (0...5).contains(now.timeIntervalSince(last.time)) else { return nil }
@@ -66,13 +83,13 @@ struct MotionTrack: Codable {
 
 }
 
-/// A portable backup can carry a reference, never a path or coordinates.
+/// Local paths are derived only from UUIDs, never imported from a backup.
 struct TrackVault {
     let root: URL
     static let local = Self(root: URL.applicationSupportDirectory.appending(path: "LocalTracks"))
     private func url(_ id: UUID) -> URL { root.appending(path: id.uuidString) }
 
-    private static let block = 120
+    static let block = 120
     private struct Block: Codable {
         let id: UUID
         let number: Int
@@ -116,11 +133,42 @@ struct TrackVault {
         let part = Block(id: id, number: number, meters: track.meters,
                          points: Array(track.points[(number * Self.block)...]))
         try PropertyListEncoder().encode(part).write(to: folder.appending(path: "\(number).points"),
-                                                     options: [.atomic, .completeFileProtection])
+                                                     options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     func duplicate(_ id: UUID, as newID: UUID) throws {
         let saved = try read(id)
+        try install(saved, as: newID)
+    }
+
+    struct Archive: Codable {
+        let id: UUID
+        let points: [MotionTrack.Point]
+        let meters: Double
+
+        init(id: UUID, track: MotionTrack) throws {
+            guard track.source == .device else { throw BackupError.damaged }
+            self.id = id
+            points = track.points
+            meters = track.meters
+        }
+
+        func validated(for expected: UUID) throws -> MotionTrack {
+            guard id == expected, !points.isEmpty else { throw BackupError.damaged }
+            var replay = MotionTrack(source: .device)
+            for point in points {
+                if point.segmentStart { replay.gap() }
+                guard replay.add(point.fix, now: point.fix.time),
+                      replay.points.last?.segmentStart == point.segmentStart else { throw BackupError.damaged }
+            }
+            guard abs(replay.meters - meters) < 0.01 else { throw BackupError.damaged }
+            replay.gap()
+            return replay
+        }
+    }
+
+    func install(_ saved: MotionTrack, as newID: UUID) throws {
+        guard saved.source == .device, !exists(newID) else { throw BackupError.damaged }
         var clone = MotionTrack(source: .device)
         for (index, point) in saved.points.enumerated() {
             if point.segmentStart { clone.gap() }
@@ -130,8 +178,17 @@ struct TrackVault {
             }
         }
         let check = try read(newID)
-        guard saved.points.count == check.points.count, abs(saved.meters - check.meters) < 0.01
+        guard saved.points == check.points, abs(saved.meters - check.meters) < 0.01
         else { throw BackupError.damaged }
+    }
+
+    func available(_ id: UUID) throws -> Bool {
+        do {
+            let values = try url(id).resourceValues(forKeys: [.isDirectoryKey])
+            guard values.isDirectory == true else { throw BackupError.damaged }
+            return true
+        } catch CocoaError.fileReadNoSuchFile { return false }
+          catch CocoaError.fileNoSuchFile { return false }
     }
 
     func exists(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: url(id).path) }

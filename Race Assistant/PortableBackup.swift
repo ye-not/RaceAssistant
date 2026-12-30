@@ -10,7 +10,7 @@ enum BackupError: LocalizedError {
         case .version: "Эта версия резервной копии не поддерживается."
         case .missing: "Хранилище не найдено. Не удаляйте приложение."
         case .limit: "Размер или число записей превышают лимит переноса."
-        case .active: "Остановите GPS, завершите тестовый день и отключите CarPlay перед восстановлением."
+        case .active: "Остановите GPS, завершите тестовый день и отключите CarPlay перед переносом данных."
         }
     }
 }
@@ -54,7 +54,10 @@ struct PortableBackup: Codable {
     private static let third = Data("RaceAssistant/3\n".utf8)
     private static let fourth = Data("RaceAssistant/4\n".utf8)
     private static let fifth = Data("RaceAssistant/5\n".utf8)
-    private static let magic = Data("RaceAssistant/6\n".utf8)
+    private static let sixth = Data("RaceAssistant/6\n".utf8)
+    private static let magic = Data("RaceAssistant/7\n".utf8)
+    var unavailableTrackCount: Int?
+    var tracks: [String: Data]?
     var preferences: BackupPreferences
     var counts: [String: Int] = [:]
     var columns: [String: Data] = [:]
@@ -69,7 +72,8 @@ struct PortableBackup: Codable {
     static func decode(_ data: Data) throws -> Self {
         guard data.count <= limit else { throw BackupError.limit }
         let v1 = data.starts(with: legacy)
-        let v6 = data.starts(with: magic)
+        let v7 = data.starts(with: magic)
+        let v6 = v7 || data.starts(with: sixth)
         let v5 = v6 || data.starts(with: fifth)
         let v4 = v5 || data.starts(with: fourth)
         let v3 = v4 || data.starts(with: third)
@@ -78,6 +82,7 @@ struct PortableBackup: Codable {
         let body = bytes.dropFirst(32)
         guard Data(SHA256.hash(data: body)) == bytes.prefix(32),
               let copy = try? PropertyListDecoder().decode(Self.self, from: body),
+              v7 ? copy.tracks != nil : (copy.tracks?.isEmpty ?? true),
               !v6 || ["localTrackID", "correctedMeters"].allSatisfy({ copy.columns["SafetyCarPeriod." + $0] != nil }),
               !v5 || ["Stage", "Championship", "Circuit"].allSatisfy({ copy.columns[$0 + ".contentID"] != nil }),
               copy.preferences.officialLinks.map({ (try? LinkFeed.decode($0)) != nil }) ?? true,
@@ -89,7 +94,14 @@ struct PortableBackup: Codable {
               copy.counts.values.reduce(0,+) <= 150_000,
               (0...5).contains(copy.preferences.seed), (0...16).contains(copy.preferences.catalog)
         else { throw BackupError.damaged }
-        return copy
+        var result = copy
+        if !v7 { result.tracks = nil }
+        return result
+    }
+
+    func archivedTrack(_ id: UUID) throws -> MotionTrack {
+        guard let data = tracks?[id.uuidString] else { throw BackupError.damaged }
+        return try PropertyListDecoder().decode(TrackVault.Archive.self, from: data).validated(for: id)
     }
 
     @MainActor func verifiedFile() throws -> Data {
@@ -99,14 +111,47 @@ struct PortableBackup: Codable {
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         let scratch = try ModelContainer(for: schema, configurations: [config])
         try decoded.populate(scratch.mainContext)
+        for (key, _) in decoded.tracks ?? [:] {
+            guard let id = UUID(uuidString: key) else { throw BackupError.damaged }
+            _ = try decoded.archivedTrack(id)
+        }
         return data
     }
 
-    @MainActor static func capture(_ context: ModelContext, defaults: UserDefaults) throws -> Self {
+    @MainActor static func capture(_ context: ModelContext, defaults: UserDefaults, vault suppliedVault: TrackVault? = nil, allowMissing: Bool = false) throws -> Self {
+        let vault = suppliedVault ?? TrackVault.local
+        guard !DeploymentGPS.shared.recording else { throw BackupError.active }
         try context.save()
         let graph = BackupGraph(context, source: nil, preferences: BackupPreferences(defaults))
         try graph.transfer()
-        return graph.copy
+        var backup = graph.copy
+        var entries = [String: Data]()
+        var missing = Set<UUID>()
+        var remaining = limit
+        for period in try context.fetch(FetchDescriptor<SafetyCarPeriod>()) {
+            guard let id = period.localTrackID else { continue }
+            guard try vault.available(id) else {
+                guard allowMissing else { throw BackupError.missing }
+                missing.insert(id)
+                continue
+            }
+            let archive = try TrackVault.Archive(id: id, track: vault.read(id))
+            let data = try PropertyListEncoder().encode(archive)
+            guard data.count <= remaining else { throw BackupError.limit }
+            remaining -= data.count
+            entries[id.uuidString] = data
+        }
+        if !missing.isEmpty {
+            let field = "SafetyCarPeriod.localTrackID"
+            guard let column = backup.columns[field] else { throw BackupError.damaged }
+            let ids = try PropertyListDecoder().decode([UUID?].self, from: column)
+            backup.columns[field] = try PropertyListEncoder().encode(ids.map { id in
+                id.flatMap { missing.contains($0) ? nil : $0 }
+            })
+            backup.unavailableTrackCount = missing.count
+        }
+        backup.tracks = entries
+        return backup
     }
 
     @MainActor func populate(_ context: ModelContext) throws {
@@ -116,6 +161,10 @@ struct PortableBackup: Codable {
         try graph.transfer()
         try context.save()
         try graph.verify()
+        if let tracks {
+            let ids = try context.fetch(FetchDescriptor<SafetyCarPeriod>()).compactMap { $0.localTrackID?.uuidString }
+            guard Set(ids) == Set(tracks.keys) else { throw BackupError.damaged }
+        }
     }
 }
 
