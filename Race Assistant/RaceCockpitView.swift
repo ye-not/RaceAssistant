@@ -179,9 +179,6 @@ private struct CockpitDisplay: View {
                     VStack(alignment: .trailing, spacing: 5) {
                         Text(duration(lab.active?.seconds(lab.now) ?? 0))
                             .font(.system(size: unit * 1.65, weight: .bold, design: .monospaced))
-                        if lab.crew == .SC {
-                            Text(lab.gps.reading.map { "\(Int($0)) км/ч" } ?? "— км/ч").fontWeight(.bold)
-                        }
                         Text(lab.gps.reading.map { lab.gps.status + ($0 > 0 ? " · движение" : " · стоянка") } ?? lab.gps.status)
                             .foregroundStyle(lab.gps.reading == nil ? Color.orange : Color.secondary)
                         if lab.crew != .MC {
@@ -327,18 +324,22 @@ private struct CockpitControls: View {
     }
 
     @ViewBuilder private var sources: some View {
-        Section("Синтетическое движение · \(Int(lab.gps.speed)) км/ч") {
+        Section("Синтетическое движение") {
             Slider(value: Binding(get: { lab.gps.speed }, set: { lab.speed($0) }), in: 0...300, step: 1)
             HStack {
                 Button("Стоп") { lab.speed(0) }
                 Spacer()
-                Button("90 км/ч") { lab.speed(90) }
+                Button("Движение") { lab.speed(90) }
                 Spacer()
                 Button("+ 30 с") { lab.advance(30) }
             }.buttonStyle(.borderless)
             Picker("Источник", selection: Binding(get: { lab.gps.source }, set: { lab.signal($0) })) {
                 ForEach(SyntheticGPS.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
+            HStack {
+                Button("Скачок координат") { lab.anomaly(jump: true) }
+                Button("Низкая точность") { lab.anomaly(jump: false) }
+            }.buttonStyle(.borderless).disabled(lab.active == nil)
             Text("\(lab.gps.status) · \(Int(lab.gps.meters)) м")
             if lab.crew != .MC {
                 Button("Имитировать круг") { lab.lap(1) }.disabled(lab.active == nil)

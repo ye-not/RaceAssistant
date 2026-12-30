@@ -33,6 +33,9 @@ struct SafetyCarPanelView: View {
         NavigationStack {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 List {
+                    if AppStores.current.demo == nil {
+                        GPSControls(stage: stage, active: activePeriod)
+                    }
                     Section("Гонка") {
                         Picker("Гонка", selection: $selectedEvent) {
                             Text("Выберите гонку").tag(nil as ScheduleEvent?)
@@ -44,6 +47,9 @@ struct SafetyCarPanelView: View {
                     Section {
                         if let period = activePeriod {
                             VStack(spacing: 14) {
+                                if let start = period.startedAt, start <= Date.now {
+                                    Text(start, style: .timer).monospacedDigit()
+                                }
                                 Text("SAFETY CAR АКТИВЕН").font(.headline).foregroundStyle(.orange)
                                 if let event = period.scheduleEvent {
                                     Text(SchedulePresentation.raceLabel(event)).font(.subheadline)
@@ -59,8 +65,8 @@ struct SafetyCarPanelView: View {
                                     }.buttonStyle(.borderedProminent)
                                 }
                                 Button("ЗАВЕРШИТЬ SC", role: .destructive) {
-                                    period.isRunning = false
-                                    if save() { periodToEdit = period }
+                                    period.complete(at: .now)
+                                    if save() { DeploymentGPS.shared.stopIfFinished(); periodToEdit = period }
                                 }.buttonStyle(.bordered)
                             }.frame(maxWidth: .infinity).padding(.vertical, 10)
                         } else {
@@ -87,8 +93,13 @@ struct SafetyCarPanelView: View {
                                     .buttonStyle(.plain)
                             }.onDelete { offsets in
                                 let snapshot = selectedPeriods
-                                for index in offsets { modelContext.delete(snapshot[index]) }
-                                _ = save()
+                                let removed = offsets.map { snapshot[$0] }.filter { !$0.isActive }
+                                let ids = removed.compactMap(\.localTrackID)
+                                for period in removed { modelContext.delete(period) }
+                                if save() {
+                                    do { for id in ids { try TrackVault.local.remove(id) } }
+                                    catch { errorMessage = error.localizedDescription }
+                                }
                             }
                         }
                     }
@@ -141,7 +152,7 @@ struct SafetyCarPanelView: View {
         let period = SafetyCarPeriod(startedAt: .now, scheduleEvent: selectedEvent)
         period.isRunning = true
         modelContext.insert(period)
-        _ = save()
+        if save() { DeploymentGPS.shared.begin(period) }
     }
     private func changeLaps(_ period: SafetyCarPeriod, by delta: Int) {
         period.lapCount = max(0, period.lapCount + delta)

@@ -304,6 +304,7 @@ struct RaceControlView: View {
     private func persist(_ stage: Stage) {
         do {
             try modelContext.save()
+            DeploymentGPS.shared.stopIfFinished()
             Task {
                 await NotificationManager.shared.rescheduleNotifications(for: stage)
                 PhoneWatchConnectivityManager.shared.send(stage: stage)

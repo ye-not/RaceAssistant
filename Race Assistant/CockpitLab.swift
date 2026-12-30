@@ -8,7 +8,32 @@ struct SyntheticGPS {
     private(set) var source = Source.live
     private(set) var speed = 0.0
     private var sample = 0.0
-    private(set) var meters = 0.0
+    private(set) var track = MotionTrack(source: .simulator)
+    private var instant = Date(timeIntervalSince1970: 0)
+    private var position = 0.0
+    private var needsAnchor = true
+    var meters: Double { (track.meters * 1000).rounded() / 1000 }
+
+    private func fix(_ displacement: Double, accuracy: Double = 0.2) -> MotionFix {
+        MotionFix(latitude: 0, longitude: (position + displacement) * 180 / (.pi * 6_371_000),
+                  time: instant, accuracy: accuracy, speed: sample / 3.6)
+    }
+
+    mutating func anomaly(jump: Bool) {
+        anchor()
+        instant.addTimeInterval(1)
+        let bad = fix(jump ? 20_000 : 1, accuracy: jump ? 1 : 100)
+        _ = track.add(bad, now: instant)
+    }
+
+    private mutating func anchor() {
+        guard needsAnchor else { return }
+        track.gap()
+        instant.addTimeInterval(0.01)
+        let first = fix(0)
+        _ = track.add(first, now: instant)
+        needsAnchor = false
+    }
     private(set) var age = 0.0
     var stale: Bool { source == .frozen && age >= 5 }
     var reading: Double? { source == .lost || stale ? nil : sample }
@@ -29,7 +54,22 @@ struct SyntheticGPS {
     mutating func advance(_ seconds: Double) {
         guard seconds.isFinite, seconds > 0 else { return }
         let valid = source == .live ? seconds : min(seconds, max(0, 5 - age))
-        if source != .lost { meters += sample / 3.6 * valid }
+        if source != .lost && valid > 0 {
+            anchor()
+            var remaining = min(valid, 86_400)
+            while remaining > 0 {
+                let step = min(remaining, 1)
+                instant.addTimeInterval(step)
+                position += sample / 3.6 * step
+                let point = fix(0)
+                _ = track.add(point, now: instant)
+                remaining -= step
+            }
+        }
+        if source == .lost || valid < seconds || seconds > 86_400 {
+            needsAnchor = true
+            track.gap()
+        }
         if source != .live { age += seconds }
     }
 }
@@ -113,6 +153,11 @@ final class CockpitLab {
     }
 
     func speed(_ value: Double) { if !closed { gps.setSpeed(value) } }
+    func anomaly(jump: Bool) {
+        guard active != nil, !closed else { return }
+        gps.anomaly(jump: jump)
+        message = jump ? "Скачок отброшен" : "Неточная точка отброшена"
+    }
     func signal(_ value: SyntheticGPS.Source) { if !closed { gps.select(value) } }
     func tick(_ elapsed: Double) {
         if playing { advance(elapsed * Double(rate)) }

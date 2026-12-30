@@ -3,6 +3,19 @@ import SwiftData
 
 @Model
 final class SafetyCarPeriod {
+    var localTrackID: UUID?
+    var correctedMeters: Double?
+
+    var elapsedSeconds: TimeInterval? {
+        guard let startedAt, let endedAt, endedAt >= startedAt else { return nil }
+        return endedAt.timeIntervalSince(startedAt)
+    }
+
+    func complete(at time: Date) {
+        isRunning = false
+        if let startedAt, time >= startedAt { endedAt = time }
+    }
+
     var startedAt: Date?
     var endedAt: Date?
     // nil preserves the active state of pre-0.1.2 records during migration.

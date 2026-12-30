@@ -493,7 +493,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             scSignature = signature
         }
         if let item = scItems["state"] {
-            update(item, text: active.map { "SC АКТИВЕН · \($0.lapCount) кругов" } ?? "SC не активен",
+            let velocity = active.flatMap { DeploymentGPS.shared.speed($0, now: .now) }
+            let suffix = velocity.map { " · " + String(localized: "\(Int(($0 * 3.6).rounded())) км/ч") } ?? ""
+            update(item, text: active.map { "SC АКТИВЕН · \($0.lapCount) кругов" + suffix } ?? "SC не активен",
                    detail: race.map { SchedulePresentation.raceLabel($0) } ?? "Сейчас нет текущей гонки. Историю можно внести на iPhone.")
         }
     }
@@ -516,7 +518,16 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
               let stage = workingStage, SchedulePresentation.isSafetyCar(stage.myRole),
               let race = stage.scheduleEvents.first(where: { $0.notificationID == raceID }) else { refresh(); return }
         do {
-            try CockpitSC.apply(action, race: race, in: stage, periodID: periodID, now: .now, context: context)
+            let old = periods(stage).first { $0.persistentModelID == periodID }
+            let trackID = old?.localTrackID
+            guard try CockpitSC.apply(action, race: race, in: stage, periodID: periodID, now: .now, context: context)
+            else { refresh(); return }
+            if action == .start, let started = periods(stage).first(where: { $0.isActive }) {
+                DeploymentGPS.shared.begin(started)
+            } else if action == .cancel || action == .finish {
+                if let old, DeploymentGPS.shared.owns(old) { DeploymentGPS.shared.stop() }
+                if action == .cancel, let trackID { try TrackVault.local.remove(trackID) }
+            }
         } catch {
             let alert = CPAlertTemplate(titleVariants: ["Не удалось сохранить SC", error.localizedDescription], actions: [
                 CPAlertAction(title: "OK", style: .default) { [weak self] _ in self?.interfaceController?.dismissTemplate(animated: true, completion: nil) }

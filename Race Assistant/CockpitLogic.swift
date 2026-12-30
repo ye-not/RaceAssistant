@@ -58,7 +58,7 @@ enum CockpitSC {
             switch action {
             case .plus: active.lapCount += 1
             case .minus: active.lapCount = max(0, active.lapCount - 1)
-            case .finish: active.isRunning = false
+            case .finish: active.complete(at: now)
             case .cancel: context.delete(active)
             case .start: return false
             }

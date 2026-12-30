@@ -10,7 +10,7 @@ enum BackupError: LocalizedError {
         case .version: "Эта версия резервной копии не поддерживается."
         case .missing: "Хранилище не найдено. Не удаляйте приложение."
         case .limit: "Размер или число записей превышают лимит переноса."
-        case .active: "Завершите тестовый день и отключите CarPlay перед восстановлением."
+        case .active: "Остановите GPS, завершите тестовый день и отключите CarPlay перед восстановлением."
         }
     }
 }
@@ -53,7 +53,8 @@ struct PortableBackup: Codable {
     private static let previous = Data("RaceAssistant/2\n".utf8)
     private static let third = Data("RaceAssistant/3\n".utf8)
     private static let fourth = Data("RaceAssistant/4\n".utf8)
-    private static let magic = Data("RaceAssistant/5\n".utf8)
+    private static let fifth = Data("RaceAssistant/5\n".utf8)
+    private static let magic = Data("RaceAssistant/6\n".utf8)
     var preferences: BackupPreferences
     var counts: [String: Int] = [:]
     var columns: [String: Data] = [:]
@@ -68,7 +69,8 @@ struct PortableBackup: Codable {
     static func decode(_ data: Data) throws -> Self {
         guard data.count <= limit else { throw BackupError.limit }
         let v1 = data.starts(with: legacy)
-        let v5 = data.starts(with: magic)
+        let v6 = data.starts(with: magic)
+        let v5 = v6 || data.starts(with: fifth)
         let v4 = v5 || data.starts(with: fourth)
         let v3 = v4 || data.starts(with: third)
         guard v1 || v3 || data.starts(with: previous) else { throw BackupError.version }
@@ -76,6 +78,7 @@ struct PortableBackup: Codable {
         let body = bytes.dropFirst(32)
         guard Data(SHA256.hash(data: body)) == bytes.prefix(32),
               let copy = try? PropertyListDecoder().decode(Self.self, from: body),
+              !v6 || ["localTrackID", "correctedMeters"].allSatisfy({ copy.columns["SafetyCarPeriod." + $0] != nil }),
               !v5 || ["Stage", "Championship", "Circuit"].allSatisfy({ copy.columns[$0 + ".contentID"] != nil }),
               copy.preferences.officialLinks.map({ (try? LinkFeed.decode($0)) != nil }) ?? true,
               copy.preferences.updates.map({ UpdateInbox.validCache($0) }) ?? true,
@@ -367,6 +370,14 @@ private final class BackupGraph {
         try link(eventClassRows, "raceClass", \.raceClass, raceClassRows)
 
         register(safetyCarPeriodRows)
+        if source == nil || source?.columns["SafetyCarPeriod.localTrackID"] != nil {
+            try field(safetyCarPeriodRows, "localTrackID", \.localTrackID)
+            try field(safetyCarPeriodRows, "correctedMeters", \.correctedMeters)
+            let ids = safetyCarPeriodRows.compactMap(\.localTrackID)
+            guard Set(ids).count == ids.count,
+                  safetyCarPeriodRows.compactMap(\.correctedMeters).allSatisfy({ $0.isFinite && $0 >= 0 })
+            else { throw BackupError.damaged }
+        }
         try field(safetyCarPeriodRows, "startedAt", \.startedAt)
         try field(safetyCarPeriodRows, "endedAt", \.endedAt)
         try field(safetyCarPeriodRows, "isRunning", \.isRunning)

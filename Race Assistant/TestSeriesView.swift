@@ -92,6 +92,11 @@ struct TestSeriesView: View {
                 await run?.stop()
                 AppStores.current.demo = nil
                 TestSeries.clearOrphanedAlerts()
+                guard !DeploymentGPS.shared.recording else {
+                    warning = String(localized: "Сначала остановите запись GPS рабочего выезда.")
+                    return
+                }
+                DeploymentGPS.shared.stop()
                 AppStores.current.demo = next.container
                 run = next
                 message = ""

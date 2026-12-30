@@ -54,7 +54,7 @@ extension CockpitLab {
         case .drive(let value, let seconds):
             speed(Double(value))
             advance(Double(seconds))
-            return "\(value) км/ч · \(seconds) с"
+            return (value == 0 ? "Стоянка" : "Движение") + " · \(seconds) с"
         case .lap: lap(1); return "Круг +1"
         case .finish: finish(); speed(0); return "Возвращение"
         case .gps(let source): signal(source); return source.rawValue

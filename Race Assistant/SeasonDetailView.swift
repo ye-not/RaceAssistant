@@ -79,12 +79,18 @@ struct SeasonDetailView: View {
                 }
             }
         }
-        .alert("Удалить этап вместе с личными заметками и ссылками?", isPresented: Binding(
+        .alert("Удалить этап вместе с заметками, ссылками и GPS-треками?", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }
         ), presenting: removing) { stage in
-            Button("Удалить", role: .destructive) { deleteStage(stage) }
+            if !stage.scheduleEvents.flatMap(\.safetyCarPeriods).contains(where: \.isActive) {
+                Button("Удалить", role: .destructive) { deleteStage(stage) }
+            }
             Button("Отмена", role: .cancel) {}
-        } message: { Text($0.name) }
+        } message: { stage in
+            if stage.scheduleEvents.flatMap(\.safetyCarPeriods).contains(where: \.isActive) {
+                Text("Сначала завершите выезд SC.")
+            } else { Text(stage.name) }
+        }
         .navigationTitle("Сезон \(String(season.year))")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -104,10 +110,14 @@ struct SeasonDetailView: View {
     }
 
     private func deleteStage(_ stage: Stage) {
+        let periods = stage.scheduleEvents.flatMap(\.safetyCarPeriods)
+        guard !periods.contains(where: \.isActive) else { return }
+        let ids = periods.compactMap(\.localTrackID)
         modelContext.delete(stage)
 
         do {
             try modelContext.save()
+            for id in ids { try TrackVault.local.remove(id) }
         } catch {
             print("Ошибка удаления этапа: \(error)")
         }

@@ -159,7 +159,12 @@ struct ContentView: View {
       StewardNotificationDestination(request: request)
     }
     .onChange(of: scenePhase) { _, phase in
-      if phase == .active { Task { _ = await StewardReminderManager.synchronize(modelContext) } }
+      if phase == .active {
+        DeploymentGPS.shared.resume()
+        Task { _ = await StewardReminderManager.synchronize(modelContext) }
+      } else if phase == .background {
+        DeploymentGPS.shared.pause()
+      }
     }
     .onChange(of: stages.count) { _, _ in
       Task { _ = await StewardReminderManager.synchronize(modelContext) }

@@ -104,12 +104,17 @@ final class AppStores: ObservableObject {
     // Only the marker is replaced. A crash before it commits leaves the old
     // store selected. A crash after it commits replays the settings at launch.
     func replace(with file: Data?, beforeCommit: () throws -> Void = {}) throws {
-        guard demo == nil, !CarPlayDiagnostics.shared.connected else { throw BackupError.active }
+        guard !DeploymentGPS.shared.recording, demo == nil, !CarPlayDiagnostics.shared.connected else { throw BackupError.active }
         if case .success(let current) = live { try current.mainContext.save() }
         else if file != nil { throw BackupError.missing }
         var unpublished: URL?
+        var copies = [UUID]()
+        let vault = TrackVault(root: root.appending(path: "LocalTracks"))
         defer {
-            if let unpublished { try? FileManager.default.removeItem(at: unpublished) }
+            if let unpublished {
+                for key in copies { try? vault.remove(key) }
+                try? FileManager.default.removeItem(at: unpublished)
+            }
         }
         let previous = Store(id: state?.active.id, preferences: BackupPreferences(defaults))
         let candidate: ModelContainer
@@ -120,6 +125,19 @@ final class AppStores: ObservableObject {
             candidate = try open(id, create: true)
             unpublished = root.appendingPathComponent(id.uuidString)
             try backup.populate(candidate.mainContext)
+            // Do not append to a track also referenced by the previous store.
+            for period in try candidate.mainContext.fetch(FetchDescriptor<SafetyCarPeriod>()) where period.isActive {
+                guard let original = period.localTrackID else { continue }
+                if vault.exists(original) {
+                    let key = UUID()
+                    copies.append(key)
+                    try vault.duplicate(original, as: key)
+                    period.localTrackID = key
+                } else {
+                    period.localTrackID = nil
+                }
+            }
+            try candidate.mainContext.save()
             active = Store(id: id, preferences: backup.preferences)
         } else {
             guard let prior = state?.previous else { throw BackupError.missing }
@@ -130,6 +148,7 @@ final class AppStores: ObservableObject {
         try beforeCommit()
         try PropertyListEncoder().encode(next).write(to: marker, options: .atomic)
         unpublished = nil
+        if self === Self.current { DeploymentGPS.shared.stop() }
         activate(next, candidate)
     }
 }

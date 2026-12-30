@@ -112,11 +112,14 @@ struct ChampionshipManagementView: View {
                 pending = indices.map { visible[$0] }
             }
         }
-        .alert("Удалить чемпионат, сезоны, этапы и личные заметки со ссылками?", isPresented: Binding(
+        .alert("Удалить чемпионат, сезоны, этапы, личные заметки, ссылки и GPS-треки?", isPresented: Binding(
             get: { !pending.isEmpty }, set: { if !$0 { pending = [] } }
         ), presenting: pending) { removing in
             Button("Отмена", role: .cancel) {}
             Button("Удалить", role: .destructive) {
+                let periods = removing.flatMap(\.seasons).flatMap(\.stages).flatMap(\.scheduleEvents).flatMap(\.safetyCarPeriods)
+                guard !periods.contains(where: \.isActive) else { return }
+                let ids = periods.compactMap(\.localTrackID)
                 for championship in removing {
                     for event in championship.seasons.flatMap(\.stages).flatMap(\.scheduleEvents) {
                         NotificationManager.shared.removeNotifications(for: event)
@@ -125,10 +128,15 @@ struct ChampionshipManagementView: View {
                 }
                 do {
                     try context.save()
+                    for id in ids { try TrackVault.local.remove(id) }
                     PhoneWatchConnectivityManager.shared.sendPreferredStage()
                 } catch { context.rollback() }
             }
-        } message: { Text($0.map(\.name).joined(separator: ", ")) }
+        } message: { removing in
+            if removing.flatMap(\.seasons).flatMap(\.stages).flatMap(\.scheduleEvents).flatMap(\.safetyCarPeriods).contains(where: \.isActive) {
+                Text("Сначала завершите выезд SC.")
+            } else { Text(removing.map(\.name).joined(separator: ", ")) }
+        }
         .searchable(text: $search, prompt: "Найти чемпионат")
         .navigationTitle("Чемпионаты")
         .toolbar { Button { adding = true } label: { Image(systemName: "plus") } }

@@ -43,6 +43,7 @@ struct BackupView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var file: BackupFile?
+    @State private var eraseTracks = false
     @State private var exporting = false
     @State private var importing = false
     @State private var confirm = false
@@ -61,7 +62,7 @@ struct BackupView: View {
                         } catch { status = "Не удалось создать копию. " + error.localizedDescription }
                     }
                 } footer: {
-                    Text("Копия содержит конфиденциальные данные, включая заметки и рабочие записи. Файл не зашифрован. Любой, у кого есть файл, сможет их прочитать. Выберите защищённое место вне папки приложения. Разрешения iOS и привязка часов не переносятся.")
+                    Text("Копия содержит конфиденциальные данные, включая заметки и рабочие записи. Файл не зашифрован. Любой, у кого есть файл, сможет их прочитать. Выберите защищённое место вне папки приложения. Разрешения iOS и привязка часов не переносятся. Координаты в файл не входят. Для восстановления трека нужен его исходный файл на этом iPhone. Удаление приложения удалит треки.")
                 }
                 Section {
                     Button("Выбрать копию для восстановления") { importing = true }
@@ -74,6 +75,22 @@ struct BackupView: View {
                     }
                 } footer: {
                     Text("Используйте только собственные файлы .rabackup. Перед заменой сохраните актуальную копию. Отключите CarPlay.")
+                }
+                Section("Данные GPS на iPhone") {
+                    Button("Удалить все локальные треки", role: .destructive) { eraseTracks = true }
+                        .disabled(DeploymentGPS.shared.recording || AppStores.current.demo != nil)
+                        .confirmationDialog("Удалить все GPS-треки, включая файлы прошлых баз? Выезды и ручные поправки останутся.", isPresented: $eraseTracks, titleVisibility: .visible) {
+                            Button("Удалить все треки", role: .destructive) {
+                                guard !DeploymentGPS.shared.recording, AppStores.current.demo == nil else { return }
+                                do {
+                                    let rows = try context.fetch(FetchDescriptor<SafetyCarPeriod>())
+                                    try TrackVault.local.removeAll()
+                                    for item in rows { item.localTrackID = nil }
+                                    try context.save()
+                                    status = String(localized: "Локальные треки удалены")
+                                } catch { status = String(localized: "Не удалось завершить очистку GPS") }
+                            }
+                        }
                 }
                 if !status.isEmpty { Text(status) }
             }

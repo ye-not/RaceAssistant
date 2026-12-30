@@ -10,6 +10,10 @@ struct EditSafetyCarPeriodView: View {
     @State private var lapCount: Int
     @State private var notes: String
     @State private var startedAt: Date
+    @State private var endedAt: Date
+    @State private var hasEnd: Bool
+    @State private var corrected: Double?
+    @State private var confirmRemoval = false
     @State private var updateDistance = false
     @State private var errorMessage: String?
 
@@ -25,7 +29,11 @@ struct EditSafetyCarPeriodView: View {
         _selectedEvent = State(initialValue: event)
         _lapCount = State(initialValue: period?.lapCount ?? 0)
         _notes = State(initialValue: period?.notes ?? "")
-        _startedAt = State(initialValue: period?.startedAt ?? Self.defaultStart(event))
+        let start = period?.startedAt ?? Self.defaultStart(event)
+        _startedAt = State(initialValue: start)
+        _endedAt = State(initialValue: period?.endedAt ?? start)
+        _hasEnd = State(initialValue: period?.endedAt != nil)
+        _corrected = State(initialValue: period?.correctedMeters)
     }
 
     private static func defaultStart(_ event: ScheduleEvent?) -> Date {
@@ -69,6 +77,29 @@ struct EditSafetyCarPeriodView: View {
                 Section("Начало SC") {
                     DatePicker("Начало", selection: $startedAt, displayedComponents: [.date, .hourAndMinute])
                 }
+                if period?.isActive != true {
+                    Section("Фактические данные") {
+                        Toggle("Известно время окончания", isOn: $hasEnd)
+                        if hasEnd {
+                            DatePicker("Окончание", selection: $endedAt, in: startedAt..., displayedComponents: [.date, .hourAndMinute])
+                        }
+                        TextField("Пробег вручную, м", value: $corrected, format: .number)
+                            .keyboardType(.decimalPad)
+                        Text("Оставьте поле пустым для расчёта по GPS. Учёт по кругам ведётся отдельно.").font(.caption)
+                    }
+                    if let period, let id = period.localTrackID {
+                        Section("Локальный трек") {
+                            if let track = try? TrackVault.local.read(id) {
+                                Text("Точек: \(track.points.count) · \(Int(track.meters.rounded())) м")
+                                Text("Участков: \(track.points.filter(\.segmentStart).count)")
+                            } else { Text("На этом iPhone файл недоступен") }
+                            Button("Удалить GPS-трек", role: .destructive) { confirmRemoval = true }
+                                .confirmationDialog("Удалить трек без возможности восстановления? Выезд и круги останутся.", isPresented: $confirmRemoval, titleVisibility: .visible) {
+                                    Button("Удалить трек", role: .destructive) { erase(id, from: period) }
+                                }
+                        }
+                    }
+                }
                 Section("Причина / заметки") {
                     TextEditor(text: $notes).frame(minHeight: 100)
                 }
@@ -80,7 +111,7 @@ struct EditSafetyCarPeriodView: View {
                     Button("Отмена") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Сохранить") { save() }.disabled(selectedEvent == nil)
+                    Button("Сохранить") { save() }.disabled(selectedEvent == nil || (hasEnd && endedAt < startedAt) || (corrected ?? 0) < 0)
                 }
             }
             .alert("Не удалось сохранить", isPresented: Binding(
@@ -91,8 +122,21 @@ struct EditSafetyCarPeriodView: View {
         }
     }
 
+    private func erase(_ id: UUID, from period: SafetyCarPeriod) {
+        guard !period.isActive, period.localTrackID == id else { return }
+        do {
+            try TrackVault.local.remove(id)
+            period.localTrackID = nil
+            try modelContext.save()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
     private func save() {
-        guard let selectedEvent else { return }
+        guard let selectedEvent, !hasEnd || endedAt >= startedAt,
+              corrected.map({ $0.isFinite && $0 >= 0 }) ?? true else {
+            errorMessage = String(localized: "Проверьте время и пробег.")
+            return
+        }
         let target = period ?? SafetyCarPeriod()
         if period == nil { modelContext.insert(target) }
         if period == nil || target.scheduleEvent !== selectedEvent || updateDistance {
@@ -103,8 +147,11 @@ struct EditSafetyCarPeriodView: View {
         target.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         target.startedAt = startedAt
         // Manual entry is a completed record, never a live deployment.
-        // Historical endedAt remains untouched for compatibility with the existing store.
-        if period == nil { target.isRunning = false }
+        if period == nil || !target.isActive {
+            target.isRunning = false
+            target.endedAt = hasEnd ? endedAt : nil
+            target.correctedMeters = corrected
+        }
         do { try modelContext.save(); dismiss() }
         catch { modelContext.rollback(); errorMessage = error.localizedDescription }
     }

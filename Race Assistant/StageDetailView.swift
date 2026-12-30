@@ -941,7 +941,7 @@ struct StageDetailView: View {
                 }
                 .tint(.red)
             }
-            if !isProtectedRace(event) {
+            if !isProtectedRace(event) && !event.safetyCarPeriods.contains(where: \.isActive) {
                 Button(role: .destructive) {
                     deleteEvent(event)
                 } label: {
@@ -1480,12 +1480,14 @@ struct StageDetailView: View {
     private func deleteEvent(
         _ event: ScheduleEvent
     ) {
-        guard !isProtectedRace(event) else { return }
+        guard !isProtectedRace(event), !event.safetyCarPeriods.contains(where: \.isActive) else { return }
+        let trackIDs = event.safetyCarPeriods.compactMap(\.localTrackID)
         NotificationManager.shared.removeNotifications(for: event)
         modelContext.delete(event)
 
         do {
             try modelContext.save()
+            for id in trackIDs { try TrackVault.local.remove(id) }
             PhoneWatchConnectivityManager.shared.send(stage: stage)
         } catch {
             print("Ошибка удаления события: \(error)")

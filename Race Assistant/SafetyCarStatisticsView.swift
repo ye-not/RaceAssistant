@@ -18,6 +18,14 @@ struct SafetyCarRecordRow: View {
                 Text("\(String(format: "%.3f", km)) км · \(period.configurationNameSnapshot ?? "")")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let seconds = period.elapsedSeconds {
+                Text(Duration.seconds(seconds).formatted(.time(pattern: .hourMinuteSecond))).font(.caption)
+            }
+            if let meters = period.correctedMeters {
+                Text("Вручную · \(meters.formatted()) м").font(.caption)
+            } else if period.localTrackID != nil {
+                Label("GPS", systemImage: "location").font(.caption)
+            }
             if !period.notes.isEmpty { Text(period.notes).font(.caption) }
         }.foregroundStyle(.primary)
     }
@@ -55,7 +63,8 @@ struct SafetyCarStatisticsView: View {
             Section(event == nil ? "Итого за этап" : "Итого за гонку") {
                 LabeledContent("Выездов", value: "\(periods.count)")
                 LabeledContent("Кругов под SC", value: "\(periods.reduce(0) { $0 + $1.lapCount })")
-                LabeledContent("Дистанция SC", value: SafetyCarDistance.text(periods))
+                LabeledContent("По кругам", value: SafetyCarDistance.text(periods))
+                DeploymentSummary(periods: periods)
             }
             ForEach(classGroups, id: \.self) { group in
                 let groupRaces = races.filter { classTitle($0) == group }
@@ -78,7 +87,7 @@ struct SafetyCarStatisticsView: View {
                             Button { periodToEdit = period } label: { SafetyCarRecordRow(period: period) }
                                 .buttonStyle(.plain)
                                 .swipeActions {
-                                    Button("Удалить", role: .destructive) { delete(period) }
+                                    if !period.isActive { Button("Удалить", role: .destructive) { delete(period) } }
                                 }
                         }
                     }
@@ -98,8 +107,9 @@ struct SafetyCarStatisticsView: View {
         )) { Button("OK") { errorMessage = nil } } message: { Text(errorMessage ?? "") }
     }
     private func delete(_ period: SafetyCarPeriod) {
+        let id = period.localTrackID
         modelContext.delete(period)
-        do { try modelContext.save() }
+        do { try modelContext.save(); if let id { try TrackVault.local.remove(id) } }
         catch { modelContext.rollback(); errorMessage = error.localizedDescription }
     }
 }
@@ -116,7 +126,8 @@ struct SafetyCarSeasonStatisticsView: View {
             Section("\(season.championship?.name ?? "") · \(season.displayName)") {
                 LabeledContent("Выездов", value: "\(items.count)")
                 LabeledContent("Кругов под SC", value: "\(items.reduce(0) { $0 + $1.lapCount })")
-                LabeledContent("Дистанция SC", value: SafetyCarDistance.text(items))
+                LabeledContent("По кругам", value: SafetyCarDistance.text(items))
+                DeploymentSummary(periods: items)
             }
             Section("По классам") {
                 ForEach(classes, id: \.self) { name in
