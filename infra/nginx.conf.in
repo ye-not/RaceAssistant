@@ -22,6 +22,33 @@ http {
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-SSL "";
     proxy_set_header X-Forwarded-Protocol "";
+    # Isolated API entry. No editor or static locations on this socket.
+    server {
+        listen 9443 ssl default_server;
+        ssl_reject_handshake on;
+        return 444;
+    }
+    server {
+        listen 9443 ssl;
+        server_name api.@DOMAIN@;
+        if ($ssl_server_name != api.@DOMAIN@) { return 421; }
+        if ($host != api.@DOMAIN@) { return 421; }
+        if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+        client_max_body_size 1k;
+        location / {
+            if ($request_uri !~ "^/(v1/(links|updates|schedules|catalog)|v2/schedules|(?:v1/catalog|v2/schedules)/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:[?].*)?$") { return 404; }
+            limit_req zone=api burst=30 nodelay;
+            proxy_pass_request_headers off;
+            proxy_pass_request_body off;
+            proxy_set_header Content-Length "";
+            proxy_set_header Host api.@DOMAIN@;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_set_header If-None-Match $http_if_none_match;
+            proxy_hide_header Set-Cookie;
+            proxy_pass http://app:8000;
+        }
+    }
     server {
         listen 127.0.0.1:8080;
         location = /health { return 200 "ok"; }

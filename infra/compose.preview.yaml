@@ -1,0 +1,11 @@
+# Used ONLY with compose run --no-deps, which ignores service ports.
+services:
+  proxy:
+    restart: "no"
+    volumes:
+      - type: bind
+        source: ${PREVIEW_CONFIG:?}
+        target: /etc/nginx/nginx.conf
+        read_only: true
+        bind:
+          create_host_path: false
