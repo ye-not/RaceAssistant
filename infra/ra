@@ -1,0 +1,174 @@
+#!/bin/bash
+set -Eeuo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+export STATE=${STATE:-/srv/ra}
+[[ $STATE =~ ^/srv/[a-z0-9-]+$ ]]
+project=${STATE##*/}
+exec 9>"/run/$project.lock"
+flock -w 60 9 || exit 75
+action=${1:?operation}
+revision=$(git rev-parse HEAD)
+archive() { /opt/ra-tools/bin/python infra/archive.py "$@"; }
+dc() { docker compose --env-file /dev/null -p "$project" -f infra/compose.yaml "$@"; }
+db() { dc exec -T -u postgres db "$@"; }
+manage() { dc run --rm --no-deps -T app python manage.py "$@"; }
+log() { echo "$(date -u +%FT%TZ) $project $action $*" >&2; }
+resume=0
+deploying=0
+pending=
+finish() {
+    rc=$?
+    trap - EXIT
+    set +e
+    if [[ -n $pending ]]; then unlink "$pending"; fi
+    if ((deploying)); then dc stop proxy app; fi
+    if ((resume)); then dc up -d --wait app proxy || rc=1; fi
+    log "exit=$rc"
+    exit "$rc"
+}
+trap finish EXIT
+log start
+configure() {
+    DOMAIN=$(cat "$STATE/conf/domain")
+    export DOMAIN
+    [[ $DOMAIN =~ ^[a-z0-9.-]+$ ]]
+    sed "s/@DOMAIN@/$DOMAIN/g" infra/nginx.conf.in > "$STATE/nginx.conf"
+    chmod 644 "$STATE/nginx.conf"
+}
+prepare() {
+    install -d -m700 "$STATE"/{pg,tls,backups}
+    install -d -m755 "$STATE"/static
+    chown -R 65534:65534 "$STATE"/{static,media,conf/app-key}
+    chown 999:999 "$STATE/conf/db-key"
+    chmod 400 "$STATE"/conf/*key
+    chown 101:101 "$STATE/tls"
+    configure
+}
+check() {
+    dc ps
+    for service in db app proxy; do
+        [[ $(docker inspect -f '{{.State.Health.Status}}' "$(dc ps -q "$service")") == healthy ]]
+    done
+    curl -fsS --max-time 10 --resolve "api.$DOMAIN:443:$probe" "https://api.$DOMAIN/v1/catalog" |
+        python3 -c 'import json,sys; sys.exit(json.load(sys.stdin)["schemaVersion"] != 1)'
+    curl -fsS --max-time 10 --resolve "editor.$DOMAIN:443:$probe" "https://editor.$DOMAIN/editor/login/" |
+        grep 'csrfmiddlewaretoken' >/dev/null
+}
+start() {
+    touch "$STATE/incomplete"
+    deploying=1
+    dc up -d --wait db
+    manage check --deploy --fail-level WARNING
+    manage migrate --noinput
+    manage migrate --check
+    manage collectstatic --clear --noinput
+    dc up -d --wait app
+    dc up -d --force-recreate --no-deps --wait proxy
+    check
+    echo "$revision" > "$STATE/running"
+    unlink "$STATE/incomplete"
+    deploying=0
+}
+backup() {
+    [[ $(cat "$STATE/running") == "$revision" ]]
+    local name="ra-$(date -u +%Y%m%dT%H%M%SZ)-$revision.age"
+    local file="$STATE/backups/$name"
+    local sum
+    resume=1
+    dc stop proxy app
+    pending="$STATE/pending.dump"
+    db pg_dump -Fc -d ra_backend >"$STATE/pending.dump"
+    db pg_restore -f /dev/null <"$STATE/pending.dump"
+    sum=$(archive pack "$STATE" "$file" "$revision" <"$STATE/pending.dump")
+    unlink "$STATE/pending.dump"
+    pending=
+    log "$name sha256=$sum"
+    printf '%s  %s\n' "$sum" "$name" >"$file.sha256"
+    ssh-keygen -Y sign -f "/etc/$project/sign" -n ra-backup "$file.sha256"
+    if [[ $action == backup ]]; then
+        dc up -d --wait app proxy
+        resume=0
+    fi
+    local remote=${REMOTE:?dedicated SSH alias required}
+    [[ $remote =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+    local ssh=(timeout 30m ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 "$remote")
+    "${ssh[@]}" "set -eu; umask 077; cd backups; set -C; cat > $name.part; echo '$sum  $name.part' | sha256sum -c -; mv -n $name.part $name; echo '$sum  $name' | sha256sum -c -" <"$file"
+    for suffix in sha256 sha256.sig; do
+        "${ssh[@]}" "set -euC; umask 077; cd backups; cat > $name.$suffix" <"$file.$suffix"
+    done
+    touch "$STATE/last-ok"
+    local days=${KEEP_DAYS:-7}
+    [[ $days =~ ^[1-9][0-9]*$ ]]
+    find "$STATE/backups" -type f -name 'ra-*.age*' -mtime "+$days" -delete
+}
+probe=${BIND:-127.0.0.1}
+[[ $probe != 0.0.0.0 ]] || probe=127.0.0.1
+case "$action" in
+    init)
+        mkdir -m700 "$STATE"
+        mkdir "$STATE"/{conf,media}
+        echo "${2:?domain}" > "$STATE/conf/domain"
+        echo "${3:?age recipient}" > "$STATE/conf/recipient"
+        openssl rand -hex 48 > "$STATE/conf/app-key"
+        openssl rand -hex 32 > "$STATE/conf/db-key"
+        prepare
+        exit ;;
+    restore)
+        [[ -z $(git status --porcelain --untracked-files=all) ]]
+        file=${2:?archive}
+        manifest=$(cat "$file.sha256")
+        ssh-keygen -Y verify -f "/etc/$project/trusted" -I ra -n ra-backup \
+            -s "$file.sha256.sig" <<<"$manifest"
+        sum=${manifest%% *}
+        [[ $sum =~ ^[0-9a-f]{64}$ && $manifest == "$sum  ${file##*/}" ]]
+        archive unpack "$STATE" "$file" "$revision" "${3:?identity}" "$sum"
+        pending="$STATE/db.dump"
+        prepare
+        dc up -d --wait db
+        db pg_restore -1 --no-owner --no-acl --role=nobody -d ra_backend <"$STATE/db.dump"
+        unlink "$STATE/db.dump"
+        pending=
+        echo "$revision" > "$STATE/running"
+        unlink "$STATE/incomplete"
+        exit ;;
+esac
+export DOMAIN
+DOMAIN=$(cat "$STATE/conf/domain")
+if [[ $action != stop && $action != check && $action != monitor ]]; then
+    [[ ! -e "$STATE/incomplete" ]] || { log "incomplete deployment: restore separately"; exit 1; }
+    [[ -z $(git status --porcelain --untracked-files=all) ]]
+fi
+case "$action" in
+    start)
+        [[ ! -e "$STATE/running" || $(cat "$STATE/running") == "$revision" ]]
+        configure
+        dc build app
+        start
+        ;;
+    backup) backup ;;
+    update)
+        next=${2:?absolute path to clean new checkout}
+        [[ $next == /* && -x "$next/infra/ra" ]]
+        [[ -z $(git -C "$next" status --porcelain --untracked-files=all) ]]
+        backup
+        touch "$STATE/incomplete"
+        resume=0
+        cd "$next"
+        revision=$(git rev-parse HEAD)
+        configure
+        dc build app
+        start
+        ;;
+    check) check ;;
+    monitor)
+        check
+        df -P "$STATE" | awk 'NR==2 {exit ($5+0 >= 80)}'
+        awk '/MemTotal:/ {t=$2} /MemAvailable:/ {a=$2} END {exit (a < t/10)}' /proc/meminfo
+        [[ -n $(find "$STATE/last-ok" -mmin -1560 -print) ]]
+        errors=$(dc logs --since 10m app 2>&1)
+        if grep -Eq 'ERROR|CRITICAL' <<<"$errors"; then log application-error; exit 1; fi ;;
+    admin) dc exec app python manage.py createsuperuser ;;
+    stop) dc stop proxy app db ;;
+    *) exit 2 ;;
+esac
