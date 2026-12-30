@@ -19,7 +19,9 @@ enum DefaultReferenceData {
         )
 
         do {
+            let imported = modelContext.insertedModelsArray.filter { $0 is Circuit }
             try modelContext.save()
+            ScheduleIndex.rememberSeed(imported, defaults: .standard)
 
             print(
                 "Default reference data checked"

@@ -75,14 +75,28 @@ struct StageScheduleFilesView: View {
                     Label("Сервер не настроен. Доступны локальные данные", systemImage: "internaldrive")
                         .font(.footnote).foregroundStyle(.secondary)
                 } else if stage.officialSnapshot == nil {
-                    TextField("UUID расписания", text: $scheduleKey)
-                        .autocorrectionDisabled().textInputAutocapitalization(.never).disabled(loading)
-                        .onChange(of: scheduleKey) { preview = nil; previewStatus = nil }
-                    Button("Проверить публикацию") {
-                        preview = nil
-                        previewStatus = nil
-                        Task { await checkServer() }
-                    }.disabled(loading || UUID(uuidString: scheduleKey) == nil)
+                    Button("Найти опубликованные расписания") {
+                        if let base = ContentAPI.endpoint("") {
+                            Task { await sync.discover(modelContext, base: base) }
+                        }
+                    }.disabled(sync.discovering)
+                    if let message = sync.discoveryMessage { Text(message).font(.footnote) }
+                    if let suggested = sync.suggestions[stage.persistentModelID] {
+                        Button("Сравнить с найденной публикацией") {
+                            scheduleKey = suggested.uuidString
+                            Task { await checkServer() }
+                        }.disabled(loading)
+                    }
+                    DisclosureGroup("Диагностика подключения") {
+                        TextField("UUID расписания", text: $scheduleKey)
+                            .autocorrectionDisabled().textInputAutocapitalization(.never).disabled(loading)
+                            .onChange(of: scheduleKey) { preview = nil; previewStatus = nil }
+                        Button("Проверить публикацию") {
+                            preview = nil
+                            previewStatus = nil
+                            Task { await checkServer() }
+                        }.disabled(loading || UUID(uuidString: scheduleKey) == nil)
+                    }
 
                 } else {
                     Button("Обновить расписание") {

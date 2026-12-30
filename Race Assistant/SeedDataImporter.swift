@@ -42,7 +42,9 @@ enum SeedDataImporter {
                 try importSeed(seed, modelContext: modelContext)
             }
 
+            let imported = modelContext.insertedModelsArray
             try modelContext.save()
+            ScheduleIndex.rememberSeed(imported, defaults: defaults)
 
             defaults.set(
                 seed.schemaVersion,

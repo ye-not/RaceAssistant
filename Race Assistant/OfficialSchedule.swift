@@ -38,7 +38,7 @@ struct OfficialSchedule: Codable, Equatable {
     let series, stage, day, zone: String
     let rows: [Row]
 
-    enum Failure: Error { case invalid, conflict, stale, unavailable }
+    enum Failure: Error { case invalid, conflict, stale, unavailable, withdrawn, cancelled }
 
     struct Delta: Codable {
         let added, changed, cancelled: [UUID]
@@ -112,14 +112,19 @@ struct OfficialSchedule: Codable, Equatable {
         if let since = previous?.versionId { url.append(queryItems: [URLQueryItem(name: "since", value: since.uuidString)]) }
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         let (data, response) = try await session.data(for: request)
+        if (response as? HTTPURLResponse)?.statusCode == 410,
+           let code = (try? JSONDecoder().decode([String:String].self, from: data))?["error"] {
+            if code == "withdrawn" { throw Failure.withdrawn }
+            if code == "cancelled" { throw Failure.cancelled }
+        }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure.unavailable }
         return try decode(data, id: id, previous: previous)
     }
 
-    // Only an explicitly selected stage is eligible. No matching on mutable text.
+    // Manual selection or a validated stable identity. No matching on mutable text.
     @MainActor @discardableResult
-    func apply(to target: Stage, context: ModelContext, beforeSave: () throws -> Void = {}) throws -> Bool {
-        guard !context.hasChanges, target.modelContext === context else { throw Failure.conflict }
+    func apply(to target: Stage, context: ModelContext, inserting: Bool = false, beforeSave: () throws -> Void = {}) throws -> Bool {
+        guard (inserting || !context.hasChanges), target.modelContext === context else { throw Failure.conflict }
         let starts = try validated()
         let old = try target.officialSnapshot.map { try JSONDecoder().decode(Self.self, from: $0) }
         let previous = try old?.validated() ?? [:]
