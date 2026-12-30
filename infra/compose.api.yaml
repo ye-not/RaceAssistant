@@ -1,0 +1,12 @@
+# Merge ONLY with the private base, with BIND=127.0.0.1.
+services:
+  proxy:
+    ports:
+      - "${PUBLIC_IPV4:?}:443:9443"
+    volumes:
+      - type: bind
+        source: ${API_CONFIG:?}
+        target: /etc/nginx/nginx.conf
+        read_only: true
+        bind:
+          create_host_path: false
