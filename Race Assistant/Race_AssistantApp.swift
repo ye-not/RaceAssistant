@@ -181,6 +181,7 @@ struct Race_AssistantApp: App {
                                 catch { print("Календарь тестов не сохранён") }
                             }
                         }
+                        RemovalJournal.retry(context)
                         try? ContentIndex.bind(context)
                         await stores.rebuildRemindersIfNeeded(context)
                         _ = await StewardReminderManager.synchronize(context)

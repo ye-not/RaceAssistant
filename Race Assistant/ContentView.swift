@@ -72,8 +72,8 @@ struct ContentView: View {
         List {
           NavigationLink("Все серии · поиск") { ChampionshipCatalogView() }
           NavigationLink("Все автодромы") { CircuitListView() }
-          if let base = ContentAPI.endpoint(""), AppStores.current.demo == nil {
-            ScheduleIndexStatus(base: base)
+          if AppStores.current.demo == nil {
+            ScheduleIndexStatus(base: ContentAPI.endpoint(""))
           }
           Section("Гоночные серии") {
             ForEach(championships.prefix(4)) { series in

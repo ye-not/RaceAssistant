@@ -17,7 +17,7 @@ struct ScheduleIndex: Decodable {
     }
 
     struct Item: Decodable {
-        enum State: String, Decodable { case active, withdrawn, cancelled }
+        enum State: String, Codable { case active, withdrawn, cancelled }
         let id, versionId: UUID
         let version: Int
         let state: State
@@ -53,6 +53,13 @@ struct ScheduleIndex: Decodable {
             .compactMap { token($0.persistentModelID) }
         guard !ids.isEmpty else { return }
         defaults.set(Array(evidence(defaults).union(ids)), forKey: "schedule.seed.ids")
+        var dates = defaults.dictionary(forKey: "schedule.seed.dates") ?? [:]
+        for case let stage as Stage in objects {
+            if let key = token(stage.persistentModelID) {
+                dates[key] = [stage.startDate, stage.endDate]
+            }
+        }
+        defaults.set(dates, forKey: "schedule.seed.dates")
     }
 
     static func evidence(_ defaults: UserDefaults) -> Set<String> {
@@ -73,7 +80,7 @@ struct ScheduleIndex: Decodable {
     }
 
     @MainActor
-    static func resolve(_ identity: Identity, context: ModelContext, index: ScheduleIndex? = nil) throws -> Target {
+    static func resolve(_ identity: Identity, context: ModelContext, index: ScheduleIndex? = nil, restoring: Bool = false) throws -> Target {
         func unique<T>(_ rows: [T]) throws -> T {
             guard rows.count == 1, let row = rows.first else { throw OfficialSchedule.Failure.conflict }
             return row
@@ -95,7 +102,7 @@ struct ScheduleIndex: Decodable {
                 return other.stageID == stage.contentID && other.seriesID == identity.seriesID
                     && other.circuitID == identity.circuitID && other.season == identity.season
             }
-            guard imported || corroborated else { throw OfficialSchedule.Failure.conflict }
+            guard restoring || imported || corroborated else { throw OfficialSchedule.Failure.conflict }
             // An unkeyed legacy event could be this publication. Never duplicate it.
             guard !season.stages.contains(where: { $0.contentID == nil && ($0.circuit == nil || $0.circuit === circuit) })
             else { throw OfficialSchedule.Failure.conflict }

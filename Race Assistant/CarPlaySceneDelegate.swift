@@ -182,7 +182,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             overview.trailingNavigationBarButtons = buttons
         }
         let heading = stage.map { stage in
-            [stage.name,
+            [stage.publicationTitle,
              stage.circuit.map { $0.shortName.isEmpty ? $0.name : $0.shortName } ?? "",
              stage.myRole.map(SchedulePresentation.roleName) ?? ""]
                 .filter { !$0.isEmpty }.joined(separator: " · ")
@@ -280,7 +280,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     static func scheduleSignature(_ stage: Stage) -> String {
         let entries = stage.scheduleEvents.sorted { $0.notificationID.uuidString < $1.notificationID.uuidString }
             .map { "\($0.notificationID)|\($0.plannedStart.timeIntervalSince1970)|\($0.plannedDuration)|\($0.title)|\($0.status)|\(SchedulePresentation.classes($0))" }
-        return "\(stage.persistentModelID)|\(stage.name)|\(stage.participationRawValue)|\(stage.myRole?.name ?? "")|\(entries.joined(separator: ";"))"
+        return "\(stage.persistentModelID)|\(stage.publicationTitle)|\(stage.participationRawValue)|\(stage.myRole?.name ?? "")|\(entries.joined(separator: ";"))"
     }
 
     private func configureScheduleDays(_ stage: Stage?) {
@@ -380,7 +380,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             }
             page.append(next)
         }
-        template.updateSections([CPListSection(items: page, header: "\(stage.name) · \(seriesTitle(stage))", sectionIndexTitle: nil)])
+        template.updateSections([CPListSection(items: page, header: "\(stage.publicationTitle) · \(seriesTitle(stage))", sectionIndexTitle: nil)])
     }
 
     private func openCircuitScheme() {
@@ -526,7 +526,12 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 DeploymentGPS.shared.begin(started)
             } else if action == .cancel || action == .finish {
                 if let old, DeploymentGPS.shared.owns(old) { DeploymentGPS.shared.stop(discardPending: action == .cancel) }
-                if action == .cancel, let trackID { try TrackVault.local.remove(trackID) }
+                if action == .cancel, trackID != nil, !RemovalJournal.retry(context) {
+                    let alert = CPAlertTemplate(titleVariants: [RemovalJournal.pendingMessage], actions: [
+                        CPAlertAction(title: "OK", style: .default) { [weak self] _ in self?.interfaceController?.dismissTemplate(animated: true, completion: nil) }
+                    ])
+                    interfaceController?.presentTemplate(alert, animated: true, completion: nil)
+                }
             }
         } catch {
             let alert = CPAlertTemplate(titleVariants: ["Не удалось сохранить SC", error.localizedDescription], actions: [

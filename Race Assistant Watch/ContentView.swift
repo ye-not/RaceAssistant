@@ -272,7 +272,7 @@ struct ContentView: View {
                     )
 
                 Text(
-                    schedule.stageName
+                    schedule.publicationWarning.map { $0 + " · " + schedule.stageName } ?? schedule.stageName
                 )
                 .fontWeight(
                     .semibold

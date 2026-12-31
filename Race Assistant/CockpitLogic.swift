@@ -59,7 +59,9 @@ enum CockpitSC {
             case .plus: active.lapCount += 1
             case .minus: active.lapCount = max(0, active.lapCount - 1)
             case .finish: active.complete(at: now)
-            case .cancel: context.delete(active)
+            case .cancel:
+                if let id = active.localTrackID { RemovalJournal.enqueue([id], in: context) }
+                context.delete(active)
             case .start: return false
             }
         }

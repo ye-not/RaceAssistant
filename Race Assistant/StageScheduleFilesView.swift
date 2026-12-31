@@ -29,19 +29,15 @@ struct StageScheduleFilesView: View {
         }
     }
 
-    private func applyPreview(_ value: OfficialSchedule) {
+    private func applyPreview(_ value: OfficialSchedule) async {
+        guard let base = ContentAPI.endpoint(""), !loading else { return }
+        loading = true
+        defer { loading = false }
         do {
-            guard stage.officialSnapshot == nil else {
-                preview = nil
-                previewStatus = String(localized: "Расписание уже изменилось. Проверьте обновления ещё раз.")
-                return
-            }
-            try value.apply(to: stage, context: modelContext)
-            preview = nil
-            previewStatus = nil
-            PhoneWatchConnectivityManager.shared.sendPreferredStage()
-            Task { await sync.reconcile(stage, version: value) }
+            preview = try await sync.confirm(value, stage: stage, context: modelContext, base: base)
+            previewStatus = preview == nil ? nil : String(localized: "Редакция изменилась. Проверьте её и подтвердите заново.")
         } catch {
+            preview = nil
             previewStatus = ScheduleSync.message(error)
         }
     }
@@ -71,6 +67,7 @@ struct StageScheduleFilesView: View {
     var body: some View {
         List {
             Section("Официальное расписание") {
+                if let warning = stage.publicationWarning { Text(warning).foregroundStyle(.orange) }
                 if ContentAPI.endpoint("") == nil {
                     Label("Сервер не настроен. Доступны локальные данные", systemImage: "internaldrive")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -131,7 +128,10 @@ struct StageScheduleFilesView: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    Button("Применить версию \(value.version) к этапу «\(stage.name)»") { applyPreview(value) }
+                    if !ScheduleSync.safeDates(stage, value) {
+                        Text("Даты различаются. При подтверждении сохранятся ваши даты этапа. Сессии получат даты публикации.")
+                    }
+                    Button("Применить версию \(value.version) к этапу «\(stage.name)»") { Task { await applyPreview(value) } }.disabled(loading)
                 }
             }
             Section {
@@ -210,7 +210,8 @@ struct ScheduleStatusLink: View {
     @ObservedObject var sync = ScheduleSync.shared
     var body: some View {
         NavigationLink { StageScheduleFilesView(stage: stage) } label: {
-            if sync.busy.contains(stage.persistentModelID) {
+            if let warning = stage.publicationWarning { Label(warning, systemImage: "exclamationmark.triangle") }
+            else if sync.busy.contains(stage.persistentModelID) {
                 ProgressView("Проверяем расписание…")
             } else if let status = sync.status[stage.persistentModelID] {
                 Label(status, systemImage: "arrow.triangle.2.circlepath")

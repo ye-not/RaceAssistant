@@ -128,7 +128,7 @@ final class WatchNotificationManager:
         var createdCount = 0
 
         for event in schedule.events {
-            guard schedule.includes(event) else { continue }
+            guard schedule.includes(event), schedule.allowsReminder(event) else { continue }
 
             guard event.start > now
             else {

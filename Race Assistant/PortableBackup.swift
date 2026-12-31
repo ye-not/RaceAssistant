@@ -56,6 +56,7 @@ struct PortableBackup: Codable {
     private static let fifth = Data("RaceAssistant/5\n".utf8)
     private static let sixth = Data("RaceAssistant/6\n".utf8)
     private static let magic = Data("RaceAssistant/7\n".utf8)
+    var exclusions: [LocalRemoval.Exclusion]?
     var unavailableTrackCount: Int?
     var tracks: [String: Data]?
     var preferences: BackupPreferences
@@ -150,6 +151,7 @@ struct PortableBackup: Codable {
             })
             backup.unavailableTrackCount = missing.count
         }
+        backup.exclusions = try RemovalJournal.exclusions(context).compactMap(\.exclusion)
         backup.tracks = entries
         return backup
     }
@@ -159,6 +161,10 @@ struct PortableBackup: Codable {
         defer { context.autosaveEnabled = true }
         let graph = BackupGraph(context, source: self, preferences: preferences)
         try graph.transfer()
+        if let exclusions, !exclusions.isEmpty {
+            guard exclusions.count <= 100_000, Set(exclusions.map(\.id)).count == exclusions.count else { throw BackupError.damaged }
+            for entry in exclusions { context.insert(LocalRemoval(exclusion: entry)) }
+        }
         try context.save()
         try graph.verify()
         if let tracks {

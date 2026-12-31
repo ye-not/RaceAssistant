@@ -93,6 +93,7 @@ struct SearchableOptionsView: View {
 }
 
 struct ChampionshipManagementView: View {
+    @State private var deletionStatus: String?
     @State private var pending: [Championship] = []
     @Environment(\.modelContext) private var context
     @Query(sort: \Championship.name) private var championships: [Championship]
@@ -105,6 +106,7 @@ struct ChampionshipManagementView: View {
 
     var body: some View {
         List {
+            if let deletionStatus { Text(deletionStatus) }
             ForEach(visible) { championship in
                 NavigationLink { ChampionshipDetailView(championship: championship) } label: { Text(championship.name) }
             }
@@ -119,18 +121,10 @@ struct ChampionshipManagementView: View {
             Button("Удалить", role: .destructive) {
                 let periods = removing.flatMap(\.seasons).flatMap(\.stages).flatMap(\.scheduleEvents).flatMap(\.safetyCarPeriods)
                 guard !periods.contains(where: \.isActive) else { return }
-                let ids = periods.compactMap(\.localTrackID)
-                for championship in removing {
-                    for event in championship.seasons.flatMap(\.stages).flatMap(\.scheduleEvents) {
-                        NotificationManager.shared.removeNotifications(for: event)
-                    }
-                    context.delete(championship)
-                }
                 do {
-                    try context.save()
-                    for id in ids { try TrackVault.local.remove(id) }
-                    PhoneWatchConnectivityManager.shared.sendPreferredStage()
-                } catch { context.rollback() }
+                    let stages = removing.flatMap(\.seasons).flatMap(\.stages)
+                    deletionStatus = try RemovalJournal.delete(stages, championships: removing, in: context) ? nil : RemovalJournal.pendingMessage
+                } catch { deletionStatus = String(localized: "Чемпионат не удалён. Проверьте сохранение данных.") }
             }
         } message: { removing in
             if removing.flatMap(\.seasons).flatMap(\.stages).flatMap(\.scheduleEvents).flatMap(\.safetyCarPeriods).contains(where: \.isActive) {

@@ -87,18 +87,31 @@ struct BackupView: View {
                     Text("Используйте только собственные файлы .rabackup. Перед заменой сохраните актуальную копию. Отключите CarPlay.")
                 }
                 Section("Данные GPS на iPhone") {
-                    Button("Удалить все локальные треки", role: .destructive) { eraseTracks = true }
+                    Button("Очистить локальные треки", role: .destructive) { eraseTracks = true }
                         .disabled(DeploymentGPS.shared.recording || AppStores.current.demo != nil)
-                        .confirmationDialog("Удалить все GPS-треки, включая файлы прошлых баз? Выезды и ручные поправки останутся.", isPresented: $eraseTracks, titleVisibility: .visible) {
-                            Button("Удалить все треки", role: .destructive) {
+                        .confirmationDialog("Удалить треки завершённых выездов и файлы без связей? Действующие выезды и предыдущая база защищены. Выезды и ручные поправки останутся.", isPresented: $eraseTracks, titleVisibility: .visible) {
+                            Button("Удалить треки", role: .destructive) {
                                 guard !DeploymentGPS.shared.recording, AppStores.current.demo == nil else { return }
                                 do {
                                     let rows = try context.fetch(FetchDescriptor<SafetyCarPeriod>())
-                                    try TrackVault.local.removeAll()
-                                    for item in rows { item.localTrackID = nil }
+                                    let ended = rows.filter { !$0.isActive }
+                                    let vault = TrackVault.local
+                                    var candidates = Set(ended.compactMap(\.localTrackID))
+                                    if FileManager.default.fileExists(atPath: vault.root.path) {
+                                        let folders = try FileManager.default.contentsOfDirectory(atPath: vault.root.path)
+                                        let linked = Set(rows.compactMap(\.localTrackID))
+                                        let prior = try AppStores.current.priorTracks()
+                                        let orphans = Set(folders.compactMap(UUID.init(uuidString:))).subtracting(linked).subtracting(prior)
+                                        candidates.formUnion(orphans)
+                                    }
+                                    RemovalJournal.enqueue(Array(candidates), in: context)
+                                    for item in ended { item.localTrackID = nil }
                                     try context.save()
-                                    status = String(localized: "Локальные треки удалены")
-                                } catch { status = String(localized: "Не удалось завершить очистку GPS") }
+                                    status = RemovalJournal.retry(context) ? String(localized: "Очистка завершена") : RemovalJournal.pendingMessage
+                                } catch {
+                                    context.rollback()
+                                    status = String(localized: "Не удалось сохранить изменения. Треки сохранены.")
+                                }
                             }
                         }
                 }

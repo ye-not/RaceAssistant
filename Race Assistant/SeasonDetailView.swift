@@ -14,9 +14,11 @@ struct SeasonDetailView: View {
         season.stages.filter(scope.includes).sorted { $0.startDate < $1.startDate }
     }
 
+    @State private var deletionStatus: String?
     @State private var removing: Stage?
     var body: some View {
         List {
+            if let deletionStatus { Text(deletionStatus) }
             EventFilter(scope: $scope)
             if season.stages.contains(where: { SchedulePresentation.isSafetyCar($0.myRole) || !$0.scheduleEvents.flatMap(\.safetyCarPeriods).isEmpty }) {
             Section {
@@ -110,16 +112,8 @@ struct SeasonDetailView: View {
     }
 
     private func deleteStage(_ stage: Stage) {
-        let periods = stage.scheduleEvents.flatMap(\.safetyCarPeriods)
-        guard !periods.contains(where: \.isActive) else { return }
-        let ids = periods.compactMap(\.localTrackID)
-        modelContext.delete(stage)
-
         do {
-            try modelContext.save()
-            for id in ids { try TrackVault.local.remove(id) }
-        } catch {
-            print("Ошибка удаления этапа: \(error)")
-        }
+            deletionStatus = try RemovalJournal.delete([stage], in: modelContext) ? nil : RemovalJournal.pendingMessage
+        } catch { deletionStatus = String(localized: "Этап не удалён. Проверьте сохранение данных.") }
     }
 }

@@ -29,6 +29,7 @@ struct WatchScheduleItem: Codable, Identifiable {
     // that was sent by the previous iPhone build.
     let isRace: Bool?
     var groupTitle: String? = nil
+    var official: Bool? = nil
 
     let remind10Minutes: Bool
     let remind5Minutes: Bool
@@ -42,6 +43,17 @@ struct WatchScheduleData: Codable {
     let circuitName: String
     let myRole: String
     let events: [WatchScheduleItem]
+    var publicationState: String? = nil
+    var publicationWarning: String? {
+        switch publicationState {
+        case "cancelled": String(localized: "Мероприятие отменено")
+        case "withdrawn": String(localized: "Публикация отозвана")
+        default: nil
+        }
+    }
+    func allowsReminder(_ event: WatchScheduleItem) -> Bool {
+        event.official != true || publicationState == nil || publicationState == "active"
+    }
     var testing: Bool? = nil
     var preliminary: Bool? = nil
     var displayZoneID: String? = nil
@@ -134,7 +146,7 @@ struct WatchReminder: Codable, Hashable {
 extension WatchScheduleData {
     func reminders(after now: Date) -> Set<WatchReminder> {
         var result = Set<WatchReminder>()
-        for item in events {
+        for item in events where allowsReminder(item) {
             for (offset, enabled) in [(10, item.remind10Minutes), (5, item.remind5Minutes), (1, item.remind1Minute)] where enabled {
                 let key = WatchReminder(event: item.id, start: item.start, minutes: offset)
                 if key.fireSecond > now.timeIntervalSince1970 { result.insert(key) }

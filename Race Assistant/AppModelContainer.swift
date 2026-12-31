@@ -5,6 +5,7 @@ import SwiftData
 enum AppModelContainer {
     static var schema: Schema {
         Schema([
+            LocalRemoval.self,
             PersonalPlan.self,
             Championship.self,
             Season.self,

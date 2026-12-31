@@ -378,6 +378,7 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
                         event.isRace,
 
                     groupTitle: SchedulePresentation.groupTitle(event),
+                    official: event.officialSessionID != nil,
 
                     // Флаги теперь формируются
                     // из настроек всего этапа.
@@ -441,6 +442,7 @@ final class PhoneWatchConnectivityManager: NSObject, ObservableObject {
             )
 
         schedule.participationRawValue = stage.participation.rawValue
+        schedule.publicationState = stage.publicationState.rawValue
         schedule.testing = stage.isTesting
         schedule.preliminary = stage.scheduleUpdatedAt == nil && stage.testInfo?.preliminary == true
         schedule.displayZoneID = RaceZone.zone(stage).identifier

@@ -111,7 +111,7 @@ struct OfficialSchedule: Codable, Equatable {
         var url = endpoint.appendingPathComponent("v2/schedules").appendingPathComponent(id.uuidString.lowercased())
         if let since = previous?.versionId { url.append(queryItems: [URLQueryItem(name: "since", value: since.uuidString)]) }
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await ScheduleTransport.load(request, session: session, limit: 4_000_000)
         if (response as? HTTPURLResponse)?.statusCode == 410,
            let code = (try? JSONDecoder().decode([String:String].self, from: data))?["error"] {
             if code == "withdrawn" { throw Failure.withdrawn }
@@ -123,7 +123,7 @@ struct OfficialSchedule: Codable, Equatable {
 
     // Manual selection or a validated stable identity. No matching on mutable text.
     @MainActor @discardableResult
-    func apply(to target: Stage, context: ModelContext, inserting: Bool = false, beforeSave: () throws -> Void = {}) throws -> Bool {
+    func apply(to target: Stage, context: ModelContext, inserting: Bool = false, keepDates: Bool = false, beforeSave: () throws -> Void = {}) throws -> Bool {
         guard (inserting || !context.hasChanges), target.modelContext === context else { throw Failure.conflict }
         let starts = try validated()
         let old = try target.officialSnapshot.map { try JSONDecoder().decode(Self.self, from: $0) }
@@ -164,7 +164,7 @@ struct OfficialSchedule: Codable, Equatable {
             }
         }
         do {
-            var receipt = try ScheduleReceipt.prepare(self, old: old, stage: target, previous: previous)
+            var receipt = try ScheduleReceipt.prepare(self, old: old, stage: target, previous: previous, keepDates: keepDates)
             for row in rows {
                 guard let start = starts[row.id] else { throw Failure.invalid }
                 if let event = known[row.id] {
@@ -300,5 +300,43 @@ extension OfficialSchedule {
             }
         }
         return lines
+    }
+}
+
+enum ScheduleTransport {
+    static func allowed(_ url: URL) -> Bool {
+        guard url.user == nil, url.password == nil, url.fragment == nil,
+              let host = url.host, !host.isEmpty else { return false }
+        #if DEBUG && targetEnvironment(simulator)
+        if url.scheme == "http" && host == "127.0.0.1" { return true }
+        #endif
+        guard let base = ContentAPI.endpoint(""), url.scheme == "https",
+              base.scheme == "https", host == base.host, url.port == base.port else { return false }
+        let prefix = base.appending(path: "v2/schedules").path
+        return url.path == prefix || (url.deletingLastPathComponent().path == prefix &&
+            UUID(uuidString: url.lastPathComponent) != nil)
+    }
+
+    static func load(_ request: URLRequest, session: URLSession, limit: Int) async throws -> (Data, URLResponse) {
+        guard let url = request.url, allowed(url) else { throw URLError(.unsupportedURL) }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = session.configuration.protocolClasses
+        config.httpShouldSetCookies = false
+        config.urlCredentialStorage = nil
+        config.timeoutIntervalForResource = 15
+        let client = URLSession(configuration: config)
+        defer { client.invalidateAndCancel() }
+        let (stream, response) = try await client.bytes(for: request, delegate: NoUpdateRedirect())
+        guard response.url == url, let http = response as? HTTPURLResponse,
+              !(300...399).contains(http.statusCode) || http.statusCode == 304 else {
+            throw URLError(.badServerResponse)
+        }
+        guard response.expectedContentLength <= limit else { throw URLError(.dataLengthExceedsMaximum) }
+        var data = Data()
+        for try await byte in stream {
+            guard data.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
+            data.append(byte)
+        }
+        return (data, response)
     }
 }

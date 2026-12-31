@@ -125,10 +125,11 @@ struct EditSafetyCarPeriodView: View {
     private func erase(_ id: UUID, from period: SafetyCarPeriod) {
         guard !period.isActive, period.localTrackID == id else { return }
         do {
-            try TrackVault.local.remove(id)
+            RemovalJournal.enqueue([id], in: modelContext)
             period.localTrackID = nil
             try modelContext.save()
-        } catch { errorMessage = error.localizedDescription }
+            if !RemovalJournal.retry(modelContext) { errorMessage = RemovalJournal.pendingMessage }
+        } catch { modelContext.rollback(); errorMessage = error.localizedDescription }
     }
 
     private func save() {

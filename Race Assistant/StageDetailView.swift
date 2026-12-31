@@ -1482,14 +1482,17 @@ struct StageDetailView: View {
     ) {
         guard !isProtectedRace(event), !event.safetyCarPeriods.contains(where: \.isActive) else { return }
         let trackIDs = event.safetyCarPeriods.compactMap(\.localTrackID)
-        NotificationManager.shared.removeNotifications(for: event)
+        let notification = event.notificationID
+        RemovalJournal.enqueue(trackIDs, in: modelContext)
         modelContext.delete(event)
 
         do {
             try modelContext.save()
-            for id in trackIDs { try TrackVault.local.remove(id) }
+            NotificationManager.shared.removeNotifications(id: notification)
+            if !RemovalJournal.retry(modelContext) { print(RemovalJournal.pendingMessage) }
             PhoneWatchConnectivityManager.shared.send(stage: stage)
         } catch {
+            modelContext.rollback()
             print("Ошибка удаления события: \(error)")
         }
     }
@@ -1551,6 +1554,9 @@ struct StageAlertStatus: View {
     }
 
     var body: some View {
+        if let warning = stage.publicationWarning {
+            Text("\(warning). Официальные уведомления приостановлены.").foregroundStyle(.orange)
+        }
         LabeledContent("Уведомления iPhone", value: permission)
             .foregroundStyle(authorization == .denied ? Color.orange : Color.primary)
             .task(id: phase) {

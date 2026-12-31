@@ -184,14 +184,14 @@ final class NotificationManager: NSObject {
         }
         let stageID = stage.persistentModelID
         for request in requests {
-            if queuedStages[stageID] != nil {
+            if queuedStages[stageID] != nil || stage.isDeleted || stage.modelContext == nil || event.modelContext == nil || event.isDeleted || (event.officialSessionID != nil && stage.publicationState != .active) {
                 center.removePendingNotificationRequests(withIdentifiers: requests.map(\.identifier))
                 return
             }
             do {
                 guard let fire = (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate(), fire > Date() else { continue }
                 try await center.add(request)
-                if queuedStages[stageID] != nil {
+                if queuedStages[stageID] != nil || stage.isDeleted || stage.modelContext == nil || event.modelContext == nil || event.isDeleted || (event.officialSessionID != nil && stage.publicationState != .active) {
                     center.removePendingNotificationRequests(withIdentifiers: requests.map(\.identifier))
                     return
                 }
@@ -265,6 +265,7 @@ final class NotificationManager: NSObject {
 
     @MainActor
     private func rebuildNotifications(for stage: Stage) async {
+        guard stage.modelContext != nil, !stage.isDeleted else { return }
 
         // Сначала полностью очищаем
         // старые уведомления этапа.
@@ -318,7 +319,7 @@ final class NotificationManager: NSObject {
                 }
 
         for event in futureEvents {
-            guard stage.scheduleEvents.contains(where: { $0 === event }) else { continue }
+            guard stage.modelContext != nil, !stage.isDeleted, stage.scheduleEvents.contains(where: { $0 === event }) else { continue }
             await scheduleNotifications(
                 for: event
             )
@@ -332,6 +333,7 @@ final class NotificationManager: NSObject {
     @MainActor
     func futureOffsets(for event: ScheduleEvent, now: Date) -> [Int] {
         guard let stage = event.stage, event.status == "scheduled",
+              event.officialSessionID == nil || stage.publicationState == .active,
               !stage.scheduleEvents.contains(where: { $0.isRace && $0.status == "red_flag" })
         else { return [] }
         let start = spectatorStartEnabled(for: event, stage: stage) ? [0] : []
@@ -343,6 +345,7 @@ final class NotificationManager: NSObject {
 
     @MainActor
     func shouldNotify(for event: ScheduleEvent, stage: Stage) -> Bool {
+        if event.officialSessionID != nil && stage.publicationState != .active { return false }
         switch stage.notificationMode {
         case .none: return false
         case .all: return true
@@ -361,7 +364,8 @@ final class NotificationManager: NSObject {
 
     @MainActor
     func spectatorStartEnabled(for event: ScheduleEvent, stage: Stage?) -> Bool {
-        guard let stage, spectatorStartEnabledForStage(stage), event.status == "scheduled" else { return false }
+        guard let stage, spectatorStartEnabledForStage(stage), event.status == "scheduled",
+              event.officialSessionID == nil || stage.publicationState == .active else { return false }
         let title = event.title.lowercased()
         guard event.isRace || title.contains("квалификац") || title.contains("qualif") else { return false }
 

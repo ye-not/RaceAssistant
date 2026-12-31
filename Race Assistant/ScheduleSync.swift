@@ -36,6 +36,7 @@ struct ScheduleReceipt: Codable {
         let before, after: Value?
         var restored = false
     }
+    var state: ScheduleIndex.Item.State?
     var received: Date
     var changes: [Change]
     var cancelled: [UUID: OfficialSchedule.Row]
@@ -56,7 +57,7 @@ struct ScheduleReceipt: Codable {
 
     @MainActor
     static func prepare(_ next: OfficialSchedule, old: OfficialSchedule?, stage: Stage,
-                        previous: [UUID: Date]) throws -> Self {
+                        previous: [UUID: Date], keepDates: Bool = false) throws -> Self {
         var result = read(stage.officialSnapshot) ?? Self(received: .now, changes: [], cancelled: [:], cancelledStart: [:])
         let prior = Dictionary(uniqueKeysWithValues: (old?.rows ?? []).map { ($0.id, $0) })
         let current = Dictionary(uniqueKeysWithValues: next.rows.map { ($0.id, $0) })
@@ -76,6 +77,7 @@ struct ScheduleReceipt: Codable {
                 }
             }
         }
+        result.state = nil
         result.changes = changes
         result.received = .now
         // v2 describes one day, never infer an entire multi-day weekend.
@@ -88,7 +90,7 @@ struct ScheduleReceipt: Codable {
         if old?.zone != next.zone || stage.scheduleTimeZoneIdentifier == nil {
             stage.scheduleTimeZoneIdentifier = next.zone
         }
-        if old?.day == next.day { return result }
+        if keepDates || old?.day == next.day { return result }
         if let date = format.date(from: next.day), format.string(from: date) == next.day {
             let from = format.string(from: stage.startDate)
             let to = format.string(from: stage.endDate)
@@ -112,10 +114,11 @@ final class ScheduleSync: ObservableObject {
 
     func reconcile(_ stage: Stage, version: OfficialSchedule) async {
         let marker = "schedule.reminders." + version.id.uuidString
-        guard defaults.string(forKey: marker) != version.versionId.uuidString else { return }
+        let token = version.versionId.uuidString + stage.publicationState.rawValue
+        guard defaults.string(forKey: marker) != token else { return }
         let snapshot = stage.officialSnapshot
         if await NotificationManager.shared.restoreFallback(for: stage), snapshot == stage.officialSnapshot {
-            defaults.set(version.versionId.uuidString, forKey: marker)
+            defaults.set(token, forKey: marker)
         }
     }
     private let defaults: UserDefaults
@@ -141,6 +144,15 @@ final class ScheduleSync: ObservableObject {
 
     func activate(_ context: ModelContext) async {
         guard AppStores.current.demo == nil, !discovering else { return }
+        RemovalJournal.retry(context)
+        let bound = FetchDescriptor<Stage>(predicate: #Predicate { $0.officialSnapshot != nil })
+        for stage in (try? context.fetch(bound)) ?? [] {
+            guard live(context), !Task.isCancelled else { return }
+            if let data = stage.officialSnapshot, let version = try? JSONDecoder().decode(OfficialSchedule.self, from: data) {
+                if let warning = stage.publicationWarning { status[stage.persistentModelID] = warning }
+                await reconcile(stage, version: version)
+            }
+        }
         if let base = ContentAPI.endpoint(""), await discover(context, base: base, manual: false) { return }
         await legacyRefresh(context)
     }
@@ -176,24 +188,22 @@ final class ScheduleSync: ObservableObject {
                 attempted[key] = nil
                 return
             }
-            let changed = try next.apply(to: stage, context: context)
-            defaults.set(Date(), forKey: "schedule.checked." + next.versionId.uuidString)
-            status[key] = changed ? String(localized: "Расписание обновлено") : String(localized: "Расписание актуально")
-            if changed {
-                PhoneWatchConnectivityManager.shared.sendPreferredStage()
-                await reconcile(stage, version: next)
-            }
+            try await commit(next, to: stage, context: context)
         } catch is CancellationError {
             attempted[key] = nil
         } catch let error as URLError where error.code == .cancelled {
             attempted[key] = nil
         } catch {
-            status[key] = Self.message(error)
+            if live(context), stage.modelContext === context, stage.officialSnapshot == data,
+               let failure = error as? OfficialSchedule.Failure, failure == .cancelled || failure == .withdrawn {
+                do { try await transition(stage, to: failure == .cancelled ? .cancelled : .withdrawn, context: context) }
+                catch { status[key] = Self.message(error) }
+            } else { status[key] = Self.message(error) }
         }
     }
 
     @discardableResult
-    func discover(_ context: ModelContext, base: URL, manual: Bool = true, session: URLSession = .shared) async -> Bool {
+    func discover(_ context: ModelContext, base: URL, manual: Bool = true, session: URLSession = .shared, restoring: UUID? = nil) async -> Bool {
         guard !discovering, live(context) else { return true }
         if !manual, checkedContext === context, let date = checkedIndex, cache?.0 == base,
            (0..<300).contains(Date().timeIntervalSince(date)) { return true }
@@ -203,7 +213,7 @@ final class ScheduleSync: ObservableObject {
             var request = URLRequest(url: base.appending(path: "v2/schedules"),
                                      cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
             if let cache, cache.0 == base { request.setValue(cache.1, forHTTPHeaderField: "If-None-Match") }
-            let (bytes, response) = try await session.data(for: request)
+            let (bytes, response) = try await ScheduleTransport.load(request, session: session, limit: 2_000_000)
             guard let http = response as? HTTPURLResponse else { throw OfficialSchedule.Failure.unavailable }
             if http.statusCode == 404 {
                 discoveryMessage = String(localized: "Сервер поддерживает только обновление связанных расписаний")
@@ -223,10 +233,14 @@ final class ScheduleSync: ObservableObject {
             suggestions.removeAll()
             var skipped = 0
             var failure: String?
-            for item in index.items {
+            if let restoring, !index.items.contains(where: { $0.id == restoring && $0.state == .active && $0.identity != nil }) {
+                discoveryMessage = String(localized: "Восстановление недоступно. Нужна активная публикация с подтверждёнными ключами.")
+                return true
+            }
+            for item in index.items where restoring == nil || restoring == item.id {
                 try Task.checkCancellation()
                 guard live(context) else { return true }
-                do { try await connect(item, index: index, context: context, base: base, session: session) }
+                do { try await connect(item, restoring: restoring != nil, index: index, context: context, base: base, session: session) }
                 catch OfficialSchedule.Failure.conflict { skipped += 1 }
                 catch { failure = Self.message(error) }
             }
@@ -241,7 +255,7 @@ final class ScheduleSync: ObservableObject {
         return true
     }
 
-    private func connect(_ item: ScheduleIndex.Item, index: ScheduleIndex, context: ModelContext, base: URL, session: URLSession) async throws {
+    private func connect(_ item: ScheduleIndex.Item, restoring: Bool, index: ScheduleIndex, context: ModelContext, base: URL, session: URLSession) async throws {
         func binding() throws -> Stage? {
             let query = FetchDescriptor<Stage>(predicate: #Predicate { $0.officialSnapshot != nil })
             let matches = try context.fetch(query).filter {
@@ -250,8 +264,20 @@ final class ScheduleSync: ObservableObject {
             guard matches.count <= 1 else { throw OfficialSchedule.Failure.conflict }
             return matches.first
         }
+        func excluded() throws -> Bool {
+            try RemovalJournal.exclusions(context).contains {
+                $0.publicationID == item.id || ($0.stageKey != nil && $0.stageKey == item.identity?.stageID)
+            }
+        }
+        guard try excluded() == restoring else { return }
         let bound = try binding()
         let identity = item.identity
+        // A withdrawal with no local stage needs neither reference data nor user action.
+        if bound == nil, item.state == .withdrawn {
+            guard let stageID = identity?.stageID else { return }
+            let query = FetchDescriptor<Stage>(predicate: #Predicate { $0.contentID == stageID })
+            guard try context.fetchCount(query) > 0 else { return }
+        }
         // An existing receipt is stronger evidence than a legacy catalog link.
         func verifyOwner() throws {
             guard let bound, let identity else { return }
@@ -262,7 +288,7 @@ final class ScheduleSync: ObservableObject {
                 $0 !== bound && $0.contentID == identity.stageID
             }) else { throw OfficialSchedule.Failure.conflict }
         }
-        let target = try (bound == nil ? identity : nil).map { try ScheduleIndex.resolve($0, context: context, index: index) }
+        let target = try (bound == nil ? identity : nil).map { try ScheduleIndex.resolve($0, context: context, index: index, restoring: restoring) }
         let current = bound ?? target?.stage
         if let current {
             let key = current.persistentModelID
@@ -273,6 +299,7 @@ final class ScheduleSync: ObservableObject {
                 return
             }
             if item.state != .active {
+                if bound != nil { try await transition(current, to: item.state, context: context) }
                 status[key] = item.state == .withdrawn ? String(localized: "Публикация отозвана. Данные сохранены") :
                     String(localized: "Мероприятие отменено. Данные сохранены")
                 return
@@ -286,6 +313,7 @@ final class ScheduleSync: ObservableObject {
             if let data = current.officialSnapshot {
                 let previous = try JSONDecoder().decode(OfficialSchedule.self, from: data)
                 if previous.versionId == item.versionId && previous.version == item.version {
+                    try await transition(current, to: .active, context: context)
                     status[key] = String(localized: "Расписание актуально")
                     defaults.set(Date(), forKey: "schedule.checked." + previous.versionId.uuidString)
                     if ScheduleReceipt.read(data) != nil { await reconcile(current, version: previous) }
@@ -306,10 +334,10 @@ final class ScheduleSync: ObservableObject {
         let next = try await OfficialSchedule.fetch(from: base, id: item.id, previous: old, session: session)
         try Task.checkCancellation()
         guard live(context), !context.hasChanges, next.versionId == item.versionId,
-              next.version == item.version, try binding() === bound else { throw OfficialSchedule.Failure.conflict }
+              next.version == item.version, try binding() === bound, try excluded() == restoring else { throw OfficialSchedule.Failure.conflict }
         try verifyOwner()
         if bound == nil, let identity {
-            let checked = try ScheduleIndex.resolve(identity, context: context, index: index)
+            let checked = try ScheduleIndex.resolve(identity, context: context, index: index, restoring: restoring)
             guard checked.stage === target?.stage, checked.season === target?.season, checked.circuit === target?.circuit
             else { throw OfficialSchedule.Failure.conflict }
         }
@@ -319,6 +347,11 @@ final class ScheduleSync: ObservableObject {
                   !editors.values.contains(current.persistentModelID),
                   old != nil || (current.scheduleEvents.isEmpty && current.scheduleUpdatedAt == nil)
             else { throw OfficialSchedule.Failure.conflict }
+            if old == nil && !Self.safeDates(current, next) {
+                suggestions[current.persistentModelID] = item.id
+                status[current.persistentModelID] = String(localized: "Даты различаются. Подтвердите расписание")
+                throw OfficialSchedule.Failure.conflict
+            }
             stage = current
         } else {
             guard let target, let identity else { throw OfficialSchedule.Failure.conflict }
@@ -331,17 +364,78 @@ final class ScheduleSync: ObservableObject {
             stage.contentID = identity.stageID
             context.insert(stage)
         }
+        try await commit(next, to: stage, context: context, inserting: current == nil)
+    }
+
+    static func safeDates(_ stage: Stage, _ next: OfficialSchedule) -> Bool {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = Calendar(identifier: .gregorian)
+        f.dateFormat = "yyyy-MM-dd"
+        let from = f.string(from: stage.startDate), to = f.string(from: stage.endDate)
+        if from <= next.day && next.day <= to { return true }
+        guard let key = ScheduleIndex.token(stage.persistentModelID),
+              let original = UserDefaults.standard.dictionary(forKey: "schedule.seed.dates")?[key] as? [Date],
+              original == [stage.startDate, stage.endDate], stage.raceWeekend == nil, from == to else { return false }
+        return true
+    }
+
+    func transition(_ stage: Stage, to state: ScheduleIndex.Item.State, context: ModelContext) async throws {
+        guard live(context), stage.modelContext === context, !stage.isDeleted, !context.hasChanges,
+              let data = stage.officialSnapshot else { throw OfficialSchedule.Failure.conflict }
+        let version = try JSONDecoder().decode(OfficialSchedule.self, from: data)
+        if stage.publicationState != state {
+            var receipt = ScheduleReceipt.read(data) ?? ScheduleReceipt(received: stage.scheduleUpdatedAt ?? .now,
+                changes: [], cancelled: [:], cancelledStart: [:])
+            receipt.state = state
+            stage.officialSnapshot = try receipt.encode(with: version)
+            do { try context.save() } catch { context.rollback(); throw error }
+            defaults.removeObject(forKey: "schedule.reminders." + version.id.uuidString)
+            if self === Self.shared { PhoneWatchConnectivityManager.shared.sendPreferredStage() }
+        }
+        status[stage.persistentModelID] = stage.publicationWarning
+        await reconcile(stage, version: version)
+    }
+
+    func commit(_ next: OfficialSchedule, to stage: Stage, context: ModelContext, inserting: Bool = false,
+                keepDates: Bool = false) async throws {
+        let key = stage.persistentModelID
+        let old = try stage.officialSnapshot.map { try JSONDecoder().decode(OfficialSchedule.self, from: $0) }
+        let changed: Bool
         do {
-            try next.apply(to: stage, context: context, inserting: current == nil) {
-                if let old, identity != nil, stage.contentID == identity?.stageID, stage.name == old.stage { stage.name = next.stage }
+            guard live(context), !editors.values.contains(key), !stage.isDeleted else { throw OfficialSchedule.Failure.conflict }
+            changed = try next.apply(to: stage, context: context, inserting: inserting, keepDates: keepDates) {
+                for record in try RemovalJournal.exclusions(context) where record.publicationID == next.id {
+                    context.delete(record)
+                }
+                if let old, stage.name == old.stage { stage.name = next.stage }
             }
         } catch {
-            if current == nil { context.rollback() }
+            if inserting { context.rollback() }
             throw error
         }
-        status[stage.persistentModelID] = String(localized: "Расписание обновлено")
-        PhoneWatchConnectivityManager.shared.sendPreferredStage()
-        await reconcile(stage, version: next)
+        if !changed { try await transition(stage, to: .active, context: context) }
+        defaults.set(Date(), forKey: "schedule.checked." + next.versionId.uuidString)
+        status[stage.persistentModelID] = changed ? String(localized: "Расписание обновлено") : String(localized: "Расписание актуально")
+        if changed {
+            if self === Self.shared { PhoneWatchConnectivityManager.shared.sendPreferredStage() }
+            await reconcile(stage, version: next)
+        }
+    }
+
+    func confirm(_ preview: OfficialSchedule, stage: Stage, context: ModelContext, base: URL,
+                 session: URLSession = .shared) async throws -> OfficialSchedule? {
+        let key = stage.persistentModelID
+        guard !busy.contains(key), !editors.values.contains(key), stage.officialSnapshot == nil else { throw OfficialSchedule.Failure.conflict }
+        busy.insert(key)
+        defer { busy.remove(key) }
+        let latest = try await OfficialSchedule.fetch(from: base, id: preview.id, session: session)
+        try Task.checkCancellation()
+        guard live(context), stage.modelContext === context, !stage.isDeleted, stage.officialSnapshot == nil,
+              !editors.values.contains(key) else { throw OfficialSchedule.Failure.conflict }
+        guard latest == preview else { return latest }
+        try await commit(latest, to: stage, context: context, keepDates: !Self.safeDates(stage, latest))
+        return nil
     }
 
     static func message(_ error: Error) -> String {
@@ -376,17 +470,42 @@ extension View {
 struct ScheduleIndexStatus: View {
     @Environment(\.modelContext) private var context
     @ObservedObject private var sync = ScheduleSync.shared
-    let base: URL
+    @Query private var removals: [LocalRemoval]
+    let base: URL?
 
     var body: some View {
         Section {
-            Button {
-                Task { await sync.discover(context, base: base) }
-            } label: {
-                Label("Проверить расписания", systemImage: "arrow.triangle.2.circlepath")
-            }.disabled(sync.discovering)
+            if let base {
+                Button {
+                    Task { await sync.discover(context, base: base) }
+                } label: {
+                    Label("Проверить расписания", systemImage: "arrow.triangle.2.circlepath")
+                }.disabled(sync.discovering)
+            }
+            ForEach(removals.filter { $0.publicationID != nil }) { entry in
+                if let id = entry.publicationID {
+                    Button("Восстановить этап «\(entry.title)»") {
+                        if let base { Task { await sync.discover(context, base: base, restoring: id) } }
+                    }.disabled(sync.discovering || base == nil)
+                }
+            }
+            if base == nil && removals.contains(where: { $0.publicationID != nil }) {
+                Text("Для восстановления этапа нужен доступ к серверу расписаний.")
+            }
             if sync.discovering { ProgressView("Проверяем расписания…") }
             else if let message = sync.discoveryMessage { Text(message).font(.footnote) }
         }
     }
+}
+
+extension Stage {
+    var publicationState: ScheduleIndex.Item.State { ScheduleReceipt.read(officialSnapshot)?.state ?? .active }
+    var publicationWarning: String? {
+        switch publicationState {
+        case .active: nil
+        case .cancelled: String(localized: "Мероприятие отменено")
+        case .withdrawn: String(localized: "Публикация отозвана")
+        }
+    }
+    var publicationTitle: String { publicationWarning.map { $0 + " · " + name } ?? name }
 }

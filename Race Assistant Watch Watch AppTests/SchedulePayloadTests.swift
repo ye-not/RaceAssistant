@@ -228,3 +228,19 @@ extension SchedulePayloadTests {
         #expect(duplicate == nil)
     }
 }
+
+extension SchedulePayloadTests {
+    @Test func publicationWarningAndReminders() throws {
+        var schedule = try JSONDecoder().decode(WatchScheduleData.self, from: legacy)
+        var event = try #require(schedule.events.first)
+        event.official = true
+        for state in ["withdrawn", "cancelled"] {
+            schedule.publicationState = state
+            let restored = try JSONDecoder().decode(WatchScheduleData.self, from: JSONEncoder().encode(schedule))
+            #expect(restored.publicationWarning != nil && !restored.allowsReminder(event))
+            #expect(restored.allowsReminder(schedule.events[0]))
+        }
+        schedule.publicationState = "active"
+        #expect(schedule.allowsReminder(event) && schedule.publicationWarning == nil)
+    }
+}

@@ -65,6 +65,8 @@ struct DiscoveryTests {
         let (store, season, circuit) = try fixture()
         let context = store.mainContext
         let sync = ScheduleSync()
+        let previousDates = UserDefaults.standard.dictionary(forKey: "schedule.seed.dates")
+        defer { UserDefaults.standard.set(previousDates, forKey: "schedule.seed.dates") }
         let previousEvidence = UserDefaults.standard.stringArray(forKey: "schedule.seed.ids")
         defer { UserDefaults.standard.set(previousEvidence, forKey: "schedule.seed.ids") }
         #expect(throws: Error.self) { try ScheduleIndex.resolve(identity, context: context) }
@@ -97,9 +99,15 @@ struct DiscoveryTests {
         second.mainContext.insert(existing)
         try second.mainContext.save()
         await sync.discover(second.mainContext, base: url)
-        #expect(existing.officialSnapshot != nil && other.stages.count == 1 && existing.name == "Custom")
+        #expect(existing.officialSnapshot == nil && other.stages.count == 1 && existing.name == "Custom")
+        let userDate = existing.startDate
+        #expect(sync.suggestions[existing.persistentModelID] != nil)
         let bytes = try #require(Data(base64Encoded: ProcessInfo.processInfo.environment["RA_DISCOVERY_FIRST"] ?? ""))
         let old = try JSONDecoder().decode(OfficialSchedule.self, from: bytes)
+        let revised = try #require(try await sync.confirm(old, stage: existing, context: second.mainContext, base: url))
+        #expect(revised.version > old.version && existing.officialSnapshot == nil)
+        let accepted = try await sync.confirm(revised, stage: existing, context: second.mainContext, base: url)
+        #expect(accepted == nil && existing.startDate == userDate && existing.name == "Custom")
         let (third, before, venue) = try fixture()
         let previous = Stage(name: old.stage, startDate: .now, endDate: .now, season: before, circuit: venue)
         previous.contentID = identity.stageID
@@ -113,6 +121,15 @@ struct DiscoveryTests {
         third.mainContext.insert(history)
         try third.mainContext.save()
         await sync.discover(third.mainContext, base: url)
+        let (manual, fourth, lane) = try fixture()
+        let mapped = Stage(name: old.stage, startDate: .now, endDate: .now, season: fourth, circuit: lane)
+        manual.mainContext.insert(mapped)
+        try manual.mainContext.save()
+        try old.apply(to: mapped, context: manual.mainContext)
+        await sync.refresh(mapped, context: manual.mainContext, manual: true, base: url)
+        #expect(mapped.name == previous.name && mapped.startDate == previous.startDate)
+        #expect(mapped.scheduleEvents.first?.plannedDuration == original.plannedDuration)
+        #expect(ScheduleReceipt.read(mapped.officialSnapshot)?.changes.count == ScheduleReceipt.read(previous.officialSnapshot)?.changes.count)
         #expect(previous.name == "Moved" && previous.personalNote == "Private")
         #expect(previous.scheduleEvents.count == 1 && previous.scheduleEvents.first === original)
         #expect(original.safetyCarPeriods.first === history && original.actualStart != original.plannedStart)
@@ -126,13 +143,23 @@ struct DiscoveryTests {
             let prior = OfficialSchedule(schemaVersion: 2, version: 1, id: item.id, versionId: item.versionId,
                 series: old.series, stage: old.stage, day: old.day, zone: old.zone, rows: old.rows)
             try prior.apply(to: legacy, context: third.mainContext)
-            let saved = legacy.officialSnapshot
+            let saved = legacy.scheduleEvents.first
             await sync.discover(third.mainContext, base: url)
-            #expect(legacy.officialSnapshot == saved && legacy.personalNote == "Keep")
+            #expect(legacy.scheduleEvents.first === saved && legacy.publicationState == item.state && legacy.personalNote == "Keep")
             let reason: OfficialSchedule.Failure = item.state == .withdrawn ? .withdrawn : .cancelled
             #expect(sync.status[legacy.persistentModelID] == ScheduleSync.message(reason))
         }
         #expect(index.items.count == 3)
+        _ = try RemovalJournal.delete([existing], in: second.mainContext)
+        await sync.discover(second.mainContext, base: url)
+        #expect(try second.mainContext.fetchCount(FetchDescriptor<Stage>()) == 0)
+        let bytesAfterDeletion = try PortableBackup.capture(second.mainContext, defaults: .standard).verifiedFile()
+        let clean = try ModelContainer(for: AppModelContainer.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        try PortableBackup.decode(bytesAfterDeletion).populate(clean.mainContext)
+        #expect(try RemovalJournal.exclusions(clean.mainContext).first?.publicationID == old.id)
+        await sync.discover(clean.mainContext, base: url, restoring: old.id)
+        #expect(try clean.mainContext.fetchCount(FetchDescriptor<Stage>()) == 1)
+        #expect(try RemovalJournal.exclusions(clean.mainContext).isEmpty)
         #expect(event.actualStart != nil && event.safetyCarPeriods.first === sc && stage.followsStage)
     }
 }

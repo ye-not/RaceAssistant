@@ -95,11 +95,9 @@ struct SafetyCarPanelView: View {
                                 let snapshot = selectedPeriods
                                 let removed = offsets.map { snapshot[$0] }.filter { !$0.isActive }
                                 let ids = removed.compactMap(\.localTrackID)
+                                RemovalJournal.enqueue(ids, in: modelContext)
                                 for period in removed { modelContext.delete(period) }
-                                if save() {
-                                    do { for id in ids { try TrackVault.local.remove(id) } }
-                                    catch { errorMessage = error.localizedDescription }
-                                }
+                                if save(), !RemovalJournal.retry(modelContext) { errorMessage = RemovalJournal.pendingMessage }
                             }
                         }
                     }

@@ -71,6 +71,12 @@ final class AppStores: ObservableObject {
         return store
     }
 
+    func priorTracks() throws -> Set<UUID> {
+        guard let state else { return [] }
+        let prior = try open(state.previous.id)
+        return Set(try prior.mainContext.fetch(FetchDescriptor<SafetyCarPeriod>()).compactMap(\.localTrackID))
+    }
+
     private func activate(_ next: State, _ container: ModelContainer) {
         if defaults.string(forKey: "restore.token") != next.token.uuidString {
             next.active.preferences.apply(defaults)

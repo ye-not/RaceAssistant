@@ -108,8 +108,9 @@ struct SafetyCarStatisticsView: View {
     }
     private func delete(_ period: SafetyCarPeriod) {
         let id = period.localTrackID
+        if let id { RemovalJournal.enqueue([id], in: modelContext) }
         modelContext.delete(period)
-        do { try modelContext.save(); if let id { try TrackVault.local.remove(id) } }
+        do { try modelContext.save(); if !RemovalJournal.retry(modelContext) { errorMessage = RemovalJournal.pendingMessage } }
         catch { modelContext.rollback(); errorMessage = error.localizedDescription }
     }
 }
