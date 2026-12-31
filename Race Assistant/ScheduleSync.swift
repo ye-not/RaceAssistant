@@ -501,6 +501,10 @@ final class ScheduleSync: ObservableObject {
 
     static func message(_ error: Error) -> String {
         switch error {
+        case URLError.secureConnectionFailed, URLError.serverCertificateUntrusted, URLError.serverCertificateHasBadDate,
+             URLError.serverCertificateHasUnknownRoot, URLError.serverCertificateNotYetValid:
+            String(localized: "Не удалось установить защищённое соединение. Данные сохранены")
+        case URLError.networkConnectionLost: String(localized: "Соединение прервано. Данные сохранены")
         case OfficialSchedule.Failure.suspended: String(localized: "Статус расписания уточняется. Официальные напоминания приостановлены")
         case OfficialSchedule.Failure.withdrawn: String(localized: "Публикация отозвана. Данные сохранены")
         case OfficialSchedule.Failure.cancelled: String(localized: "Мероприятие отменено. Данные сохранены")
@@ -552,6 +556,9 @@ struct ScheduleIndexStatus: View {
             }
             if base == nil && removals.contains(where: { $0.publicationID != nil || $0.stageKey != nil }) {
                 Text("Для восстановления этапа нужен доступ к серверу расписаний.")
+            }
+            if base != nil && OfficialContent.shared.refreshFailed {
+                Text("Не удалось обновить официальные ссылки. Данные сохранены.").font(.footnote)
             }
             if sync.discovering { ProgressView("Проверяем расписания…") }
             else if let message = sync.discoveryMessage { Text(message).font(.footnote) }

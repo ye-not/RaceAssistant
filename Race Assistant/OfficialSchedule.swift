@@ -119,6 +119,7 @@ struct OfficialSchedule: Codable, Equatable {
             if code == "cancelled" { throw Failure.cancelled }
             throw Failure.suspended
         }
+        if (response as? HTTPURLResponse)?.statusCode == 409 { throw Failure.conflict }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure.unavailable }
         return try decode(data, id: id, previous: previous)
     }
@@ -321,14 +322,12 @@ enum ScheduleTransport {
 
     static func load(_ request: URLRequest, session: URLSession, limit: Int) async throws -> (Data, URLResponse) {
         guard let url = request.url, allowed(url) else { throw URLError(.unsupportedURL) }
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = session.configuration.protocolClasses
-        config.httpShouldSetCookies = false
-        config.urlCredentialStorage = nil
-        config.timeoutIntervalForResource = 15
-        let client = URLSession(configuration: config)
-        defer { client.invalidateAndCancel() }
+        let custom = session !== URLSession.shared
+        let client = custom ? ContentAPI.makeSession(protocols: session.configuration.protocolClasses) : ContentAPI.session
+        defer { if custom { client.invalidateAndCancel() } }
         let (stream, response) = try await client.bytes(for: request, delegate: NoUpdateRedirect())
+        var complete = false
+        defer { if !complete { stream.task.cancel() } }
         guard response.url == url, let http = response as? HTTPURLResponse,
               !(300...399).contains(http.statusCode) || http.statusCode == 304 else {
             throw URLError(.badServerResponse)
@@ -340,6 +339,7 @@ enum ScheduleTransport {
                 guard data.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
                 data.append(byte)
             }
+            complete = true
             return (data, response)
         } catch where http.statusCode == 410 {
             // The status is authoritative even when the reason cannot be read.

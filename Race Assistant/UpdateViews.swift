@@ -17,7 +17,10 @@ private struct UpdateImage: View {
             do {
                 let data: Data
                 if let saved = try? Data(contentsOf: file) { data = saved }
-                else { data = try await UpdateInbox.download(url, limit: 2_000_000) }
+                else {
+                    guard ContentAPI.endpoint("") != nil else { return }
+                    data = try await UpdateInbox.download(url, limit: 2_000_000)
+                }
                 guard let src = CGImageSourceCreateWithData(data as CFData, nil),
                       let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, [
                         kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -85,6 +88,9 @@ struct UpdateCenter: View {
         TimelineView(.everyMinute) { _ in
             let items = inbox.items(reader, at: .now, banners: false)
             List {
+                if inbox.refreshFailed {
+                    Text("Не удалось обновить сообщения. Проверьте подключение.").font(.footnote)
+                }
                 ForEach(items) { item in
                     NavigationLink { UpdateDetail(inbox: inbox, item: item, reader: reader) } label: {
                         VStack(alignment: .leading, spacing: 6) {
@@ -101,7 +107,7 @@ struct UpdateCenter: View {
                         if !inbox.read(item) { Button("Прочитано") { inbox.mark([item]) }.tint(.indigo) }
                     }
                 }
-            }.overlay { if items.isEmpty { ContentUnavailableView("Нет сообщений", systemImage: "tray") } }
+            }.overlay { if items.isEmpty && !inbox.refreshFailed { ContentUnavailableView("Нет сообщений", systemImage: "tray") } }
                 .toolbar { Button("Прочитать все") { inbox.mark(items) }.disabled(items.allSatisfy(inbox.read)) }
                 .refreshable { await inbox.refresh() }
         }.navigationTitle("Сообщения")

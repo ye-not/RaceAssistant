@@ -3,17 +3,48 @@ import SwiftData
 import SwiftUI
 
 enum ContentAPI {
-    static func endpoint(_ path: String) -> URL? {
+    // Reuse TLS connections across the three feeds. No cookies, credentials or disk cache.
+    nonisolated static let session = makeSession()
+
+    nonisolated static func makeSession(protocols: [AnyClass]? = nil) -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        if let protocols { config.protocolClasses = protocols }
+        config.httpShouldSetCookies = false
+        config.urlCredentialStorage = nil
+        config.urlCache = nil
+        config.timeoutIntervalForRequest = 12
+        config.timeoutIntervalForResource = 15
+        return URLSession(configuration: config)
+    }
+
+    static func resolve(mode: String?, testBase: String?, local: String?, host: String? = nil) -> URL? {
         #if DEBUG && targetEnvironment(simulator)
-        if let raw = ProcessInfo.processInfo.environment["RA_LOCAL_CONTENT"],
-           let base = URL(string: raw), base.scheme == "http", base.host == "127.0.0.1",
-           base.user == nil, base.password == nil {
-            return base.appending(path: path)
+        if let local {
+            guard let url = URL(string: local), url.scheme == "http", url.host == "127.0.0.1",
+                  url.user == nil, url.password == nil, url.fragment == nil, url.query == nil,
+                  (1...65535).contains(url.port ?? 80) else { return nil }
+            return url
         }
+        if mode == "testing", let testBase, let url = RaceUpdate.https(testBase),
+           url.query == nil, url.fragment == nil, url.host?.lowercased() != host?.lowercased() { return url }
         #endif
-        guard let raw = Bundle.main.object(forInfoDictionaryKey: "RAContentBase") as? String,
-              let base = RaceUpdate.https(raw), base.query == nil, base.fragment == nil else { return nil }
-        return base.appending(path: path)
+        guard mode == "production", let host, host.hasPrefix("api."),
+              let base = RaceUpdate.https("https://" + host), base.host == host,
+              base.port == nil, base.path.isEmpty, base.query == nil, base.fragment == nil else { return nil }
+        return base
+    }
+
+    static func endpoint(_ path: String) -> URL? {
+        var mode = Bundle.main.object(forInfoDictionaryKey: "RAContentMode") as? String
+        var local: String?
+        var testBase: String?
+        #if DEBUG && targetEnvironment(simulator)
+        local = ProcessInfo.processInfo.environment["RA_LOCAL_CONTENT"]
+        testBase = Bundle.main.object(forInfoDictionaryKey: "RAContentBase") as? String
+        if ProcessInfo.processInfo.environment["RA_TEST_PRODUCTION"] == "1" { mode = "production" }
+        #endif
+        let host = Bundle.main.object(forInfoDictionaryKey: "RAProductionHost") as? String
+        return resolve(mode: mode, testBase: testBase, local: local, host: host)?.appending(path: path)
     }
 }
 
@@ -145,6 +176,7 @@ struct LinkFeed: Decodable {
     private let defaults: UserDefaults
     private var rows: [String: LinkFeed.Row] = [:]
     private var loading = false
+    private(set) var refreshFailed = false
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         reload()
@@ -165,7 +197,11 @@ struct LinkFeed: Decodable {
         guard !loading, let url = ContentAPI.endpoint("v1/links") else { return }
         loading = true
         defer { loading = false }
-        if let data = try? await UpdateInbox.download(url, limit: 2_000_000) { apply(data) }
+        do {
+            let data = try await UpdateInbox.download(url, limit: 2_000_000)
+            try Task.checkCancellation()
+            refreshFailed = !apply(data)
+        } catch { if !Task.isCancelled { refreshFailed = true } }
     }
     func pair(_ id: String?, legacy: LinkPair? = nil) -> LinkPair {
         if let id, let row = rows[id] { return LinkPair(timing: row.timing, stream: row.stream) }

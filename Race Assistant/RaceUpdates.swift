@@ -128,6 +128,7 @@ final class NoUpdateRedirect: NSObject, URLSessionTaskDelegate {
     private let key: String
     private var loading = false
     private let endpoint: URL?
+    private(set) var refreshFailed = false
 
     static var usingFixture: Bool {
         #if DEBUG && targetEnvironment(simulator)
@@ -139,7 +140,7 @@ final class NoUpdateRedirect: NSObject, URLSessionTaskDelegate {
 
     init(defaults: UserDefaults = .standard, sample: Bool = false) {
         self.defaults = defaults
-        endpoint = sample ? nil : (ContentAPI.endpoint("v1/updates") ?? (Bundle.main.object(forInfoDictionaryKey: "RAUpdatesURL") as? String).flatMap(RaceUpdate.https))
+        endpoint = sample ? nil : ContentAPI.endpoint("v1/updates")
         key = sample ? "updates.test.v1" : "updates.v1"
         #if DEBUG && targetEnvironment(simulator)
         if sample && ProcessInfo.processInfo.environment["RA_UI_FRESH_UPDATES"] == "1" {
@@ -158,15 +159,16 @@ final class NoUpdateRedirect: NSObject, URLSessionTaskDelegate {
     private func persist() {
         if let data = try? JSONEncoder().encode(cache) { defaults.set(data, forKey: key) }
     }
-    func replace(_ feed: UpdateFeed, now: Date = .now) {
+    @discardableResult func replace(_ feed: UpdateFeed, now: Date = .now) -> Bool {
         guard !feed.messages.contains(where: { item in
             cache.messages.contains { $0.id == item.id && $0.revision > item.revision }
-        }) else { return }
+        }) else { return false }
         cache.messages = feed.messages.filter { $0.enabled && $0.expiresAt.addingTimeInterval(30*86400) > now }
         let ids = Set(cache.messages.map(\.id))
         cache.read = cache.read.filter { ids.contains($0.key) }
         cache.hidden = cache.hidden.filter { ids.contains($0.key) }
         persist()
+        return true
     }
     func read(_ item: RaceUpdate) -> Bool { cache.read[item.id] == item.revision }
     func mark(_ items: [RaceUpdate]) {
@@ -193,23 +195,25 @@ final class NoUpdateRedirect: NSObject, URLSessionTaskDelegate {
         guard let endpoint else { return }
         loading = true
         defer { loading = false }
-        if let data = try? await Self.download(endpoint, limit: 512_000),
-           let feed = try? UpdateFeed.decode(data) { replace(feed) }
+        do {
+            let data = try await Self.download(endpoint, limit: 512_000)
+            try Task.checkCancellation()
+            let feed = try UpdateFeed.decode(data)
+            refreshFailed = !replace(feed)
+        } catch { if !Task.isCancelled { refreshFailed = true } }
     }
     nonisolated static func download(_ url: URL, limit: Int) async throws -> Data {
-        let config = URLSessionConfiguration.ephemeral
-        config.httpShouldSetCookies = false
-        config.timeoutIntervalForResource = 15
-        let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
-        let (bytes, response) = try await session.bytes(from: url, delegate: NoUpdateRedirect())
-        guard (response as? HTTPURLResponse)?.statusCode == 200,
+        let (bytes, response) = try await ContentAPI.session.bytes(from: url, delegate: NoUpdateRedirect())
+        var complete = false
+        defer { if !complete { bytes.task.cancel() } }
+        guard response.url == url, (response as? HTTPURLResponse)?.statusCode == 200,
               response.expectedContentLength <= limit else { throw URLError(.badServerResponse) }
         var data = Data()
         for try await byte in bytes {
             guard data.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
             data.append(byte)
         }
+        complete = true
         return data
     }
 }

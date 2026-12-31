@@ -8,8 +8,10 @@
 	<string>$(RA_METRICA_KEY)</string>
 	<key>RAContentBase</key>
 	<string>$(RA_CONTENT_BASE)</string>
-	<key>RAUpdatesURL</key>
-	<string>$(RA_UPDATES_URL)</string>
+	<key>RAProductionHost</key>
+	<string>$(RA_PRODUCTION_HOST)</string>
+	<key>RAContentMode</key>
+	<string>$(RA_CONTENT_MODE)</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>yandexmaps</string>
