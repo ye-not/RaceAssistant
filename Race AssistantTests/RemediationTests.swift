@@ -178,3 +178,134 @@ extension RemediationTests {
         #expect(try context.fetchCount(FetchDescriptor<Stage>()) == 0)
     }
 }
+
+final class SyncResponseStub: URLProtocol, @unchecked Sendable {
+    static let id = UUID(uuidString: "00000000-0000-0000-0000-000000000101")!
+    static let version = UUID(uuidString: "00000000-0000-0000-0000-000000000102")!
+    static let key = "stage:00000000-0000-0000-0000-000000000065"
+    static func session() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [SyncResponseStub.self]
+        return URLSession(configuration: config)
+    }
+    static func base(_ mode: String) -> URL { URL(string: "http://127.0.0.1:18524/" + mode)! }
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "127.0.0.1" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        let url = request.url!
+        let mode = url.pathComponents[1]
+        if mode == "slowIndex" {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.6) { self.respond(url, mode: mode) }
+        } else { respond(url, mode: mode) }
+    }
+    private func respond(_ url: URL, mode: String) {
+        var status = 200
+        let body: String
+        if url.lastPathComponent == "schedules" {
+            body = """
+            {"schemaVersion":2,"items":[{"id":"\(Self.id)","versionId":"\(Self.version)","version":2,"state":"active",
+            "identity":{"seriesID":"series:70194439-d40c-4e1a-bbfa-a083f465a865","season":"2027",
+            "stageID":"\(Self.key)","circuitID":"circuit:37b35f0b-ec54-4cb3-aa20-fd02576db602"}}]}
+            """
+        } else if mode == "active" {
+            body = """
+            {"schemaVersion":2,"id":"\(Self.id)","versionId":"\(Self.version)","version":2,"series":"Series","stage":"Round","day":"2030-01-03","zone":"UTC",
+            "rows":[{"id":"\(Self.version)","title":"Race","start":"09:00:00","end":"09:15:00","next_day":false,"minutes":15,"kind":"race","roles":[],"classes":[],"venue":"","isPublic":true}],
+            "changed":true,"changes":{"added":["\(Self.version)"],"changed":[],"cancelled":[]}}
+            """
+        } else {
+            status = 410
+            body = mode == "suspended" ? "" : #"{"error":"\#(mode)","status":410}"#
+        }
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: mode == "largeGone" ? ["Content-Length":"4000001"] : nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+extension RemediationTests {
+    @Test func goneAcrossSyncPaths() async throws {
+        let session = SyncResponseStub.session()
+        defer { session.invalidateAndCancel() }
+        for state in [ScheduleIndex.Item.State.withdrawn, .cancelled, .suspended] {
+            let base = SyncResponseStub.base(state.rawValue)
+            for path in 0...2 {
+                let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let file = folder.appending(path: "gone.store")
+                let db = try store(file)
+                let context = db.mainContext
+                let stage = Stage(name: "Round", startDate: .now, endDate: .now, notificationMode: .all, stageRemind5Minutes: true)
+                stage.personalNote = "Keep"
+                context.insert(stage)
+                try context.save()
+                let sync = ScheduleSync()
+                let old = OfficialSchedule(schemaVersion: 2, version: 1, id: SyncResponseStub.id, versionId: UUID(),
+                    series: "Series", stage: "Round", day: "2030-01-03", zone: "UTC", rows: edition().rows)
+                do {
+                    _ = try await sync.confirm(old, stage: stage, context: context, base: base, session: session)
+                    Issue.record("Gone preview applied")
+                } catch is OfficialSchedule.Failure {}
+                #expect(stage.officialSnapshot == nil)
+                try old.apply(to: stage, context: context)
+                let race = try #require(stage.scheduleEvents.first)
+                context.insert(ScheduleEvent(title: "Private", plannedStart: race.plannedStart, plannedDuration: 5, stage: stage))
+                try context.save()
+                if path == 0 { await sync.discover(context, base: base, session: session) }
+                else { await sync.refresh(stage, context: context, manual: path == 1, base: base, session: session) }
+                let reopened = try store(file)
+                let saved = try #require(reopened.mainContext.fetch(FetchDescriptor<Stage>()).first)
+                #expect(saved.publicationState == state && saved.personalNote == "Keep" && saved.scheduleEvents.count == 2)
+                for event in saved.scheduleEvents {
+                    let offsets = NotificationManager.shared.futureOffsets(for: event, now: event.plannedStart.addingTimeInterval(-600))
+                    #expect(offsets == (event.officialSessionID == nil ? [5] : []))
+                }
+            }
+        }
+    }
+
+    @Test func concurrentGoneInvalidatesOlderIndex() async throws {
+        let db = try ModelContainer(for: AppModelContainer.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        let context = db.mainContext
+        let session = SyncResponseStub.session()
+        defer { session.invalidateAndCancel() }
+        let stage = Stage(name: "Round", startDate: .now, endDate: .now)
+        context.insert(stage)
+        try context.save()
+        let current = OfficialSchedule(schemaVersion: 2, version: 2, id: SyncResponseStub.id, versionId: SyncResponseStub.version,
+                                       series: "Series", stage: "Round", day: "2030-01-03", zone: "UTC", rows: edition().rows)
+        try current.apply(to: stage, context: context)
+        let sync = ScheduleSync()
+        let request = Task { await sync.discover(context, base: SyncResponseStub.base("slowIndex"), session: session) }
+        for _ in 0..<100 where !sync.discovering { await Task.yield() }
+        try #require(sync.discovering)
+        await sync.refresh(stage, context: context, manual: true, base: SyncResponseStub.base("largeGone"), session: session)
+        _ = await request.value
+        #expect(stage.publicationState == .suspended)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RA_TIMEOUT_TEST"] != nil))
+    func slowResourceTimesOut() async throws {
+        let start = Date()
+        do {
+            _ = try await OfficialSchedule.fetch(from: URL(string: "http://127.0.0.1:18526")!, id: UUID())
+            Issue.record("Expected resource timeout")
+        } catch let error as URLError {
+            #expect(error.code == .timedOut)
+            #expect((13...26).contains(Date().timeIntervalSince(start)))
+        }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RA_TIMEOUT_TEST"] != nil))
+    func stalledDetailTimesOut() async throws {
+        let start = Date()
+        do {
+            _ = try await OfficialSchedule.fetch(from: URL(string: "http://127.0.0.1:18525")!, id: UUID())
+            Issue.record("Expected timeout")
+        } catch let error as URLError {
+            #expect(error.code == .timedOut)
+            #expect((10...24).contains(Date().timeIntervalSince(start)))
+        }
+    }
+}

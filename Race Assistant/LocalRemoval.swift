@@ -17,6 +17,20 @@ final class LocalRemoval {
         title = exclusion.title
     }
 
+    struct CatalogExclusion: Codable {
+        let key, title: String
+    }
+
+    init(catalog: CatalogExclusion) {
+        stageKey = catalog.key
+        title = catalog.title
+    }
+
+    var catalogExclusion: CatalogExclusion? {
+        guard publicationID == nil, let stageKey else { return nil }
+        return CatalogExclusion(key: stageKey, title: title)
+    }
+
     struct Exclusion: Codable, Equatable {
         let id: UUID
         let key: String?
@@ -32,11 +46,17 @@ final class LocalRemoval {
 enum RemovalJournal {
     static func exclusions(_ context: ModelContext) throws -> [LocalRemoval] {
         guard context.container.schema.entitiesByName["LocalRemoval"] != nil else { return [] }
-        return try context.fetch(FetchDescriptor<LocalRemoval>()).filter { $0.publicationID != nil }
+        return try context.fetch(FetchDescriptor<LocalRemoval>()).filter { $0.publicationID != nil || $0.stageKey != nil }
     }
 
     static func exclude(_ stage: Stage, context: ModelContext) throws {
-        guard let data = stage.officialSnapshot else { return }
+        guard let data = stage.officialSnapshot else {
+            guard let key = stage.contentID, ScheduleIndex.Identity.key(key, "stage:"),
+                  ScheduleIndex.trusted(stage),
+                  !(try exclusions(context).contains { $0.stageKey == key }) else { return }
+            context.insert(LocalRemoval(catalog: .init(key: key, title: stage.name)))
+            return
+        }
         let receipt = try JSONDecoder().decode(OfficialSchedule.self, from: data)
         context.insert(LocalRemoval(exclusion: .init(id: receipt.id, key: stage.contentID, title: stage.name)))
     }
@@ -50,31 +70,56 @@ enum RemovalJournal {
     }
 
     @discardableResult
-    static func retry(_ context: ModelContext, vault supplied: TrackVault? = nil,
+    static func retry(_ context: ModelContext, vault supplied: TrackVault? = nil, stores manager: AppStores? = nil,
                       remove: ((UUID) throws -> Void)? = nil) -> Bool {
         guard context.container.schema.entitiesByName["LocalRemoval"] != nil else { return true }
         let vault = supplied ?? .local
         // A separate context sees committed intents and references only.
-        let disk = ModelContext(context.container)
-        disk.autosaveEnabled = false
+        let stores = manager ?? (supplied == nil ? AppStores.current : nil)
+        let active = ModelContext(context.container)
+        active.autosaveEnabled = false
         do {
-            let jobs = try disk.fetch(FetchDescriptor<LocalRemoval>()).filter { $0.trackID != nil }
-            guard !jobs.isEmpty else { return true }
-            var links = Set(try disk.fetch(FetchDescriptor<SafetyCarPeriod>()).compactMap(\.localTrackID))
-            if supplied == nil {
-                guard let live = try? AppStores.current.live.get(), live === context.container else { return false }
-                links.formUnion(try AppStores.current.priorTracks())
+            let query = FetchDescriptor<LocalRemoval>(predicate: #Predicate { $0.trackID != nil })
+            // ModelContext does not keep its container alive through save().
+            var retainedContainers = [ModelContainer]()
+            defer { withExtendedLifetime(retainedContainers) {} }
+            var contexts = [active]
+            if let stores {
+                guard try stores.live.get() === context.container else { return false }
+                if stores.checkedRetainedJobs, try active.fetchCount(query) == 0 { return true }
+                retainedContainers = try stores.retainedStores()
+                for retained in retainedContainers {
+                    let disk = ModelContext(retained)
+                    disk.autosaveEnabled = false
+                    contexts.append(disk)
+                }
+            }
+            let queues = try contexts.map { try $0.fetch(query) }
+            guard queues.contains(where: { !$0.isEmpty }) else {
+                stores?.markRetainedJobsChecked()
+                return true
+            }
+            var links = Set<UUID>()
+            for disk in contexts {
+                links.formUnion(try disk.fetch(FetchDescriptor<SafetyCarPeriod>()).compactMap(\.localTrackID))
+            }
+            // Also protect newly assigned links that have not yet been saved.
+            if context.hasChanges {
+                links.formUnion(try context.fetch(FetchDescriptor<SafetyCarPeriod>()).compactMap(\.localTrackID))
             }
             var done = true
-            for job in jobs {
-                guard let id = job.trackID else { continue }
-                guard !links.contains(id) else { done = false; continue }
-                do {
-                    if let remove { try remove(id) } else { try vault.remove(id) }
-                    disk.delete(job)
-                } catch { done = false }
+            for (disk, jobs) in zip(contexts, queues) {
+                for job in jobs {
+                    guard let id = job.trackID else { continue }
+                    guard !links.contains(id) else { done = false; continue }
+                    do {
+                        if let remove { try remove(id) } else { try vault.remove(id) }
+                        disk.delete(job)
+                    } catch { done = false }
+                }
+                if disk.hasChanges { try disk.save() }
             }
-            if disk.hasChanges { try disk.save() }
+            if done { stores?.markRetainedJobsChecked() }
             return done
         } catch { return false }
     }

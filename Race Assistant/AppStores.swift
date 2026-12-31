@@ -71,17 +71,43 @@ final class AppStores: ObservableObject {
         return store
     }
 
-    func priorTracks() throws -> Set<UUID> {
-        guard let state else { return [] }
-        let prior = try open(state.previous.id)
-        return Set(try prior.mainContext.fetch(FetchDescriptor<SafetyCarPeriod>()).compactMap(\.localTrackID))
+    // Restoring twice can leave older stores on disk outside the undo pair.
+    // Read every retained store before removing anything from the shared vault.
+    func retainedStores() throws -> [ModelContainer] {
+        var ids = Set<UUID>()
+        if let prior = state?.previous.id { ids.insert(prior) }
+        let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+        for folder in folders {
+            guard let id = UUID(uuidString: folder.lastPathComponent), id != state?.active.id else { continue }
+            let values = try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values.isSymbolicLink != true else { throw BackupError.damaged }
+            guard values.isDirectory == true else { continue }
+            if try FileManager.default.contentsOfDirectory(atPath: folder.path).contains("restored.store") {
+                ids.insert(id)
+            }
+        }
+        var result = try ids.map { try open($0) }
+        if state?.active.id != nil { result.append(try open(nil)) }
+        return result
     }
+
+    func priorTracks() throws -> Set<UUID> {
+        var links = Set<UUID>()
+        for store in try retainedStores() {
+            links.formUnion(try ModelContext(store).fetch(FetchDescriptor<SafetyCarPeriod>()).compactMap(\.localTrackID))
+        }
+        return links
+    }
+
+    private(set) var checkedRetainedJobs = false
+    func markRetainedJobsChecked() { checkedRetainedJobs = true }
 
     private func activate(_ next: State, _ container: ModelContainer) {
         if defaults.string(forKey: "restore.token") != next.token.uuidString {
             next.active.preferences.apply(defaults)
             defaults.set(next.token.uuidString, forKey: "restore.token")
         }
+        checkedRetainedJobs = false
         state = next
         live = .success(container)
     }

@@ -219,3 +219,51 @@ extension PortableBackupTests {
         }
     }
 }
+
+extension PortableBackupTests {
+    @Test func cleanupSurvivesTwoStoreSwitches() throws {
+        try isolated { root, defaults, replacement in
+            let schema = AppModelContainer.schema
+            let filename = ModelConfiguration(schema: schema).url.lastPathComponent
+            let transition = StoreTransition(source: root.appendingPathComponent(filename), defaults: defaults, domain: "test")
+            @MainActor func original() throws -> ModelContainer {
+                try transition.open { url in
+                    let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+                    return try ModelContainer(for: schema, configurations: [config])
+                }
+            }
+            let file = try PortableBackup.capture(replacement.mainContext, defaults: defaults).verifiedFile()
+            let stores = AppStores(root: root, defaults: defaults, original: original)
+            let originalStore = try stores.live.get()
+            defer { withExtendedLifetime(originalStore) {} }
+            let first = originalStore.mainContext
+            let orphan = UUID(), linked = UUID(), active = UUID()
+            RemovalJournal.enqueue([orphan, linked, active], in: first)
+            let copy = try PortableBackup.capture(first, defaults: defaults).verifiedFile()
+            try PortableBackup.decode(copy).populate(replacement.mainContext)
+            #expect(try replacement.mainContext.fetchCount(FetchDescriptor<LocalRemoval>()) == 0)
+            let period = SafetyCarPeriod(startedAt: .now)
+            period.localTrackID = linked
+            first.insert(period)
+            try first.save()
+            let vault = TrackVault(root: root.appending(path: "LocalTracks"))
+            var removed = Set<UUID>()
+            try stores.replace(with: file)
+            let second = try stores.live.get().mainContext
+            #expect(try second.fetchCount(FetchDescriptor<LocalRemoval>()) == 0)
+            let failed = RemovalJournal.retry(second, vault: vault, stores: stores) { _ in throw BackupError.missing }
+            #expect(!failed)
+            try stores.replace(with: file)
+            let restarted = AppStores(root: root, defaults: defaults, original: original)
+            let current = try restarted.live.get().mainContext
+            let live = SafetyCarPeriod(startedAt: .now)
+            live.localTrackID = active
+            current.insert(live)
+            try current.save()
+            let complete = RemovalJournal.retry(current, vault: vault, stores: restarted) { removed.insert($0) }
+            #expect(!complete && removed == [orphan])
+            let check = try original()
+            #expect(try check.mainContext.fetchCount(FetchDescriptor<LocalRemoval>()) == 2)
+        }
+    }
+}

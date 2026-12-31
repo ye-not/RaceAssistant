@@ -112,6 +112,20 @@ final class ScheduleSync: ObservableObject {
     private var attempted = [PersistentIdentifier: Date]()
     var editors = [UUID: PersistentIdentifier]()
 
+    private var previews = [UUID: (stage: PersistentIdentifier, publication: UUID)]()
+
+    func beginPreview(_ token: UUID, stage: Stage, publication: UUID) {
+        previews[token] = (stage.persistentModelID, publication)
+    }
+
+    func endPreview(_ token: UUID) {
+        if previews.removeValue(forKey: token) != nil { checkedIndex = nil }
+    }
+
+    private func previewing(_ stage: Stage?, publication: UUID) -> Bool {
+        previews.values.contains { $0.publication == publication || $0.stage == stage?.persistentModelID }
+    }
+
     func reconcile(_ stage: Stage, version: OfficialSchedule) async {
         let marker = "schedule.reminders." + version.id.uuidString
         let token = version.versionId.uuidString + stage.publicationState.rawValue
@@ -133,6 +147,8 @@ final class ScheduleSync: ObservableObject {
     @Published private(set) var discoveryMessage: String?
     @Published private(set) var discovering = false
     private var cache: (URL, String, ScheduleIndex)?
+    // A concurrent refresh may see 410 after the index request has started.
+    private var invalidatedDuringDiscovery = Set<UUID>()
     private var checkedIndex: Date?
     private weak var checkedContext: ModelContext?
     @Published private(set) var suggestions = [PersistentIdentifier: UUID]()
@@ -181,7 +197,7 @@ final class ScheduleSync: ObservableObject {
         defer { busy.remove(key) }
         do {
             let old = try JSONDecoder().decode(OfficialSchedule.self, from: data)
-            let next = try await OfficialSchedule.fetch(from: base, id: old.id, previous: old, session: session)
+            let next = try await detail(old.id, previous: old, bound: stage, snapshot: data, context: context, base: base, session: session)
             try Task.checkCancellation()
             guard live(context), stage.modelContext === context, stage.officialSnapshot == data, !stage.isDeleted else { return }
             guard !editors.values.contains(key) else {
@@ -194,21 +210,62 @@ final class ScheduleSync: ObservableObject {
         } catch let error as URLError where error.code == .cancelled {
             attempted[key] = nil
         } catch {
-            if live(context), stage.modelContext === context, stage.officialSnapshot == data,
-               let failure = error as? OfficialSchedule.Failure, failure == .cancelled || failure == .withdrawn {
-                do { try await transition(stage, to: failure == .cancelled ? .cancelled : .withdrawn, context: context) }
-                catch { status[key] = Self.message(error) }
-            } else { status[key] = Self.message(error) }
+            if live(context), stage.modelContext === context, !stage.isDeleted, stage.officialSnapshot == data {
+                status[key] = Self.message(error)
+            }
         }
     }
 
+    // Only the binding that initiated the request may consume a late 410.
+    private func detail(_ id: UUID, previous: OfficialSchedule?, bound: Stage?, snapshot: Data?,
+                        context: ModelContext, base: URL, session: URLSession) async throws -> OfficialSchedule {
+        do {
+            return try await OfficialSchedule.fetch(from: base, id: id, previous: previous, session: session)
+        } catch let failure as OfficialSchedule.Failure {
+            let state: ScheduleIndex.Item.State
+            switch failure {
+            case .cancelled: state = .cancelled
+            case .withdrawn: state = .withdrawn
+            case .suspended: state = .suspended
+            default: throw failure
+            }
+            try Task.checkCancellation()
+            if discovering { invalidatedDuringDiscovery.insert(id) }
+            cache = nil
+            checkedIndex = nil
+            guard let bound else { throw failure }
+            guard live(context), bound.modelContext === context, !bound.isDeleted, !context.hasChanges,
+                  previous?.id == id, bound.officialSnapshot == snapshot,
+                  !editors.values.contains(bound.persistentModelID),
+                  try owner(id, in: context) === bound else { throw OfficialSchedule.Failure.conflict }
+            try await transition(bound, to: state, context: context)
+            throw failure
+        }
+    }
+
+    private func owner(_ id: UUID, in context: ModelContext) throws -> Stage? {
+        let query = FetchDescriptor<Stage>(predicate: #Predicate { $0.officialSnapshot != nil })
+        let matches = try context.fetch(query).filter {
+            try JSONDecoder().decode(OfficialSchedule.self, from: $0.officialSnapshot ?? Data()).id == id
+        }
+        guard matches.count <= 1 else { throw OfficialSchedule.Failure.conflict }
+        return matches.first
+    }
+
     @discardableResult
-    func discover(_ context: ModelContext, base: URL, manual: Bool = true, session: URLSession = .shared, restoring: UUID? = nil) async -> Bool {
+    func discover(_ context: ModelContext, base: URL, manual: Bool = true, session: URLSession = .shared, restoring: UUID? = nil, restoringKey: String? = nil) async -> Bool {
         guard !discovering, live(context) else { return true }
         if !manual, checkedContext === context, let date = checkedIndex, cache?.0 == base,
            (0..<300).contains(Date().timeIntervalSince(date)) { return true }
         discovering = true
-        defer { discovering = false }
+        defer {
+            if !invalidatedDuringDiscovery.isEmpty {
+                cache = nil
+                checkedIndex = nil
+                invalidatedDuringDiscovery.removeAll()
+            }
+            discovering = false
+        }
         do {
             var request = URLRequest(url: base.appending(path: "v2/schedules"),
                                      cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
@@ -233,14 +290,17 @@ final class ScheduleSync: ObservableObject {
             suggestions.removeAll()
             var skipped = 0
             var failure: String?
-            if let restoring, !index.items.contains(where: { $0.id == restoring && $0.state == .active && $0.identity != nil }) {
+            let restoreID = restoring ?? index.items.first(where: { restoringKey != nil && $0.identity?.stageID == restoringKey })?.id
+            if (restoring != nil || restoringKey != nil),
+               !index.items.contains(where: { $0.id == restoreID && $0.state == .active && $0.identity != nil }) {
                 discoveryMessage = String(localized: "Восстановление недоступно. Нужна активная публикация с подтверждёнными ключами.")
                 return true
             }
-            for item in index.items where restoring == nil || restoring == item.id {
+            for item in index.items where restoreID == nil || restoreID == item.id {
                 try Task.checkCancellation()
                 guard live(context) else { return true }
-                do { try await connect(item, restoring: restoring != nil, index: index, context: context, base: base, session: session) }
+                if invalidatedDuringDiscovery.contains(item.id) { continue }
+                do { try await connect(item, restoring: restoreID != nil, index: index, context: context, base: base, session: session) }
                 catch OfficialSchedule.Failure.conflict { skipped += 1 }
                 catch { failure = Self.message(error) }
             }
@@ -256,14 +316,7 @@ final class ScheduleSync: ObservableObject {
     }
 
     private func connect(_ item: ScheduleIndex.Item, restoring: Bool, index: ScheduleIndex, context: ModelContext, base: URL, session: URLSession) async throws {
-        func binding() throws -> Stage? {
-            let query = FetchDescriptor<Stage>(predicate: #Predicate { $0.officialSnapshot != nil })
-            let matches = try context.fetch(query).filter {
-                try JSONDecoder().decode(OfficialSchedule.self, from: $0.officialSnapshot ?? Data()).id == item.id
-            }
-            guard matches.count <= 1 else { throw OfficialSchedule.Failure.conflict }
-            return matches.first
-        }
+        func binding() throws -> Stage? { try owner(item.id, in: context) }
         func excluded() throws -> Bool {
             try RemovalJournal.exclusions(context).contains {
                 $0.publicationID == item.id || ($0.stageKey != nil && $0.stageKey == item.identity?.stageID)
@@ -290,6 +343,7 @@ final class ScheduleSync: ObservableObject {
         }
         let target = try (bound == nil ? identity : nil).map { try ScheduleIndex.resolve($0, context: context, index: index, restoring: restoring) }
         let current = bound ?? target?.stage
+        if bound == nil, previewing(current, publication: item.id) { return }
         if let current {
             let key = current.persistentModelID
             guard !editors.values.contains(key), !busy.contains(key) else { throw OfficialSchedule.Failure.conflict }
@@ -331,11 +385,12 @@ final class ScheduleSync: ObservableObject {
         guard current != nil || target != nil else { throw OfficialSchedule.Failure.conflict }
         let data = current?.officialSnapshot
         let old = try data.map { try JSONDecoder().decode(OfficialSchedule.self, from: $0) }
-        let next = try await OfficialSchedule.fetch(from: base, id: item.id, previous: old, session: session)
+        let next = try await detail(item.id, previous: old, bound: bound, snapshot: data, context: context, base: base, session: session)
         try Task.checkCancellation()
         guard live(context), !context.hasChanges, next.versionId == item.versionId,
               next.version == item.version, try binding() === bound, try excluded() == restoring else { throw OfficialSchedule.Failure.conflict }
         try verifyOwner()
+        if bound == nil, previewing(current, publication: item.id) { return }
         if bound == nil, let identity {
             let checked = try ScheduleIndex.resolve(identity, context: context, index: index, restoring: restoring)
             guard checked.stage === target?.stage, checked.season === target?.season, checked.circuit === target?.circuit
@@ -364,7 +419,8 @@ final class ScheduleSync: ObservableObject {
             stage.contentID = identity.stageID
             context.insert(stage)
         }
-        try await commit(next, to: stage, context: context, inserting: current == nil)
+        try await commit(next, to: stage, context: context, inserting: current == nil,
+                         restoredKey: restoring ? identity?.stageID : nil)
     }
 
     static func safeDates(_ stage: Stage, _ next: OfficialSchedule) -> Bool {
@@ -398,14 +454,15 @@ final class ScheduleSync: ObservableObject {
     }
 
     func commit(_ next: OfficialSchedule, to stage: Stage, context: ModelContext, inserting: Bool = false,
-                keepDates: Bool = false) async throws {
+                keepDates: Bool = false, restoredKey: String? = nil) async throws {
         let key = stage.persistentModelID
         let old = try stage.officialSnapshot.map { try JSONDecoder().decode(OfficialSchedule.self, from: $0) }
         let changed: Bool
         do {
             guard live(context), !editors.values.contains(key), !stage.isDeleted else { throw OfficialSchedule.Failure.conflict }
             changed = try next.apply(to: stage, context: context, inserting: inserting, keepDates: keepDates) {
-                for record in try RemovalJournal.exclusions(context) where record.publicationID == next.id {
+                for record in try RemovalJournal.exclusions(context) where
+                    record.publicationID == next.id || (restoredKey != nil && record.stageKey == restoredKey) {
                     context.delete(record)
                 }
                 if let old, stage.name == old.stage { stage.name = next.stage }
@@ -424,14 +481,18 @@ final class ScheduleSync: ObservableObject {
     }
 
     func confirm(_ preview: OfficialSchedule, stage: Stage, context: ModelContext, base: URL,
-                 session: URLSession = .shared) async throws -> OfficialSchedule? {
+                 session: URLSession = .shared, previewToken: UUID? = nil) async throws -> OfficialSchedule? {
+        func stillOpen() -> Bool {
+            guard let previewToken else { return true }
+            return previews[previewToken]?.stage == stage.persistentModelID && previews[previewToken]?.publication == preview.id
+        }
         let key = stage.persistentModelID
-        guard !busy.contains(key), !editors.values.contains(key), stage.officialSnapshot == nil else { throw OfficialSchedule.Failure.conflict }
+        guard stillOpen(), !busy.contains(key), !editors.values.contains(key), stage.officialSnapshot == nil else { throw OfficialSchedule.Failure.conflict }
         busy.insert(key)
         defer { busy.remove(key) }
         let latest = try await OfficialSchedule.fetch(from: base, id: preview.id, session: session)
         try Task.checkCancellation()
-        guard live(context), stage.modelContext === context, !stage.isDeleted, stage.officialSnapshot == nil,
+        guard stillOpen(), live(context), stage.modelContext === context, !stage.isDeleted, stage.officialSnapshot == nil,
               !editors.values.contains(key) else { throw OfficialSchedule.Failure.conflict }
         guard latest == preview else { return latest }
         try await commit(latest, to: stage, context: context, keepDates: !Self.safeDates(stage, latest))
@@ -440,6 +501,7 @@ final class ScheduleSync: ObservableObject {
 
     static func message(_ error: Error) -> String {
         switch error {
+        case OfficialSchedule.Failure.suspended: String(localized: "Статус расписания уточняется. Официальные напоминания приостановлены")
         case OfficialSchedule.Failure.withdrawn: String(localized: "Публикация отозвана. Данные сохранены")
         case OfficialSchedule.Failure.cancelled: String(localized: "Мероприятие отменено. Данные сохранены")
         case OfficialSchedule.Failure.conflict: String(localized: "Проверьте локальные изменения и привязку этапа")
@@ -482,14 +544,13 @@ struct ScheduleIndexStatus: View {
                     Label("Проверить расписания", systemImage: "arrow.triangle.2.circlepath")
                 }.disabled(sync.discovering)
             }
-            ForEach(removals.filter { $0.publicationID != nil }) { entry in
-                if let id = entry.publicationID {
-                    Button("Восстановить этап «\(entry.title)»") {
-                        if let base { Task { await sync.discover(context, base: base, restoring: id) } }
-                    }.disabled(sync.discovering || base == nil)
-                }
+            ForEach(removals.filter { $0.publicationID != nil || $0.stageKey != nil }) { entry in
+                Button("Восстановить этап «\(entry.title)»") {
+                    let id = entry.publicationID, key = entry.stageKey
+                    if let base { Task { await sync.discover(context, base: base, restoring: id, restoringKey: key) } }
+                }.disabled(sync.discovering || base == nil)
             }
-            if base == nil && removals.contains(where: { $0.publicationID != nil }) {
+            if base == nil && removals.contains(where: { $0.publicationID != nil || $0.stageKey != nil }) {
                 Text("Для восстановления этапа нужен доступ к серверу расписаний.")
             }
             if sync.discovering { ProgressView("Проверяем расписания…") }
@@ -504,6 +565,7 @@ extension Stage {
         switch publicationState {
         case .active: nil
         case .cancelled: String(localized: "Мероприятие отменено")
+        case .suspended: String(localized: "Статус расписания уточняется")
         case .withdrawn: String(localized: "Публикация отозвана")
         }
     }

@@ -18,8 +18,7 @@ struct Race_AssistantApp: App {
               let count = Int(input), (0...12).contains(count) else { return nil }
         do {
             let config = ModelConfiguration(isStoredInMemoryOnly: true)
-            let store = try ModelContainer(for: PersonalPlan.self, Championship.self, Stage.self, Circuit.self,
-                                           Role.self, RaceInterruption.self, configurations: config)
+            let store = try ModelContainer(for: AppModelContainer.schema, configurations: [config])
             let explorer = ProcessInfo.processInfo.environment["RA_UI_EXPLORER"]
             if explorer == "empty" { return store }
             let calendar = Calendar.current

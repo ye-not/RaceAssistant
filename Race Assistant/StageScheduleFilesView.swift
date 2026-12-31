@@ -15,14 +15,30 @@ struct StageScheduleFilesView: View {
     @State private var preview: OfficialSchedule?
     @State private var loading = false
 
+    @State private var previewToken = UUID()
+    @State private var visible = false
+
+    private func closePreview() {
+        sync.endPreview(previewToken)
+        previewToken = UUID()
+        preview = nil
+    }
+
     private func checkServer() async {
+        guard visible, !loading else { return }
+        closePreview()
+        let token = previewToken
         loading = true
-        defer { loading = false }
+        defer {
+            loading = false
+            if preview == nil { sync.endPreview(token) }
+        }
         do {
             guard let endpoint = ContentAPI.endpoint("") else { return }
             guard stage.officialSnapshot == nil, let id = UUID(uuidString: scheduleKey) else { return }
+            sync.beginPreview(token, stage: stage, publication: id)
             let value = try await OfficialSchedule.fetch(from: endpoint, id: id)
-            guard stage.officialSnapshot == nil, UUID(uuidString: scheduleKey) == id else { return }
+            guard token == previewToken, stage.officialSnapshot == nil, UUID(uuidString: scheduleKey) == id else { return }
             preview = value
         } catch {
             previewStatus = ScheduleSync.message(error)
@@ -30,14 +46,19 @@ struct StageScheduleFilesView: View {
     }
 
     private func applyPreview(_ value: OfficialSchedule) async {
-        guard let base = ContentAPI.endpoint(""), !loading else { return }
+        guard visible, preview == value, let base = ContentAPI.endpoint(""), !loading else { return }
+        let token = previewToken
         loading = true
         defer { loading = false }
         do {
-            preview = try await sync.confirm(value, stage: stage, context: modelContext, base: base)
+            let updated = try await sync.confirm(value, stage: stage, context: modelContext, base: base, previewToken: token)
+            guard token == previewToken else { return }
+            preview = updated
+            if updated == nil { closePreview() }
             previewStatus = preview == nil ? nil : String(localized: "Редакция изменилась. Проверьте её и подтвердите заново.")
         } catch {
-            preview = nil
+            guard token == previewToken else { return }
+            closePreview()
             previewStatus = ScheduleSync.message(error)
         }
     }
@@ -87,7 +108,7 @@ struct StageScheduleFilesView: View {
                     DisclosureGroup("Диагностика подключения") {
                         TextField("UUID расписания", text: $scheduleKey)
                             .autocorrectionDisabled().textInputAutocapitalization(.never).disabled(loading)
-                            .onChange(of: scheduleKey) { preview = nil; previewStatus = nil }
+                            .onChange(of: scheduleKey) { if !loading { closePreview() }; previewStatus = nil }
                         Button("Проверить публикацию") {
                             preview = nil
                             previewStatus = nil
@@ -156,6 +177,8 @@ struct StageScheduleFilesView: View {
             }
         }
         .navigationTitle("Расписание этапа")
+        .onAppear { visible = true }
+        .onDisappear { visible = false; closePreview() }
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.json]) { result in
             switch result {
             case .success(let url): importFile(url)

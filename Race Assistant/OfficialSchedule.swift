@@ -38,7 +38,7 @@ struct OfficialSchedule: Codable, Equatable {
     let series, stage, day, zone: String
     let rows: [Row]
 
-    enum Failure: Error { case invalid, conflict, stale, unavailable, withdrawn, cancelled }
+    enum Failure: Error { case invalid, conflict, stale, unavailable, withdrawn, cancelled, suspended }
 
     struct Delta: Codable {
         let added, changed, cancelled: [UUID]
@@ -112,10 +112,12 @@ struct OfficialSchedule: Codable, Equatable {
         if let since = previous?.versionId { url.append(queryItems: [URLQueryItem(name: "since", value: since.uuidString)]) }
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         let (data, response) = try await ScheduleTransport.load(request, session: session, limit: 4_000_000)
-        if (response as? HTTPURLResponse)?.statusCode == 410,
-           let code = (try? JSONDecoder().decode([String:String].self, from: data))?["error"] {
+        if (response as? HTTPURLResponse)?.statusCode == 410 {
+            struct Reason: Decodable { let error: String }
+            let code = try? JSONDecoder().decode(Reason.self, from: data).error
             if code == "withdrawn" { throw Failure.withdrawn }
             if code == "cancelled" { throw Failure.cancelled }
+            throw Failure.suspended
         }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure.unavailable }
         return try decode(data, id: id, previous: previous)
@@ -331,12 +333,18 @@ enum ScheduleTransport {
               !(300...399).contains(http.statusCode) || http.statusCode == 304 else {
             throw URLError(.badServerResponse)
         }
-        guard response.expectedContentLength <= limit else { throw URLError(.dataLengthExceedsMaximum) }
-        var data = Data()
-        for try await byte in stream {
-            guard data.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
-            data.append(byte)
+        do {
+            guard response.expectedContentLength <= limit else { throw URLError(.dataLengthExceedsMaximum) }
+            var data = Data()
+            for try await byte in stream {
+                guard data.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
+                data.append(byte)
+            }
+            return (data, response)
+        } catch where http.statusCode == 410 {
+            // The status is authoritative even when the reason cannot be read.
+            try Task.checkCancellation()
+            return (Data(), response)
         }
-        return (data, response)
     }
 }

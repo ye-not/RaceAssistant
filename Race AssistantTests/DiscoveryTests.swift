@@ -57,6 +57,8 @@ struct DiscoveryTests {
         try ContentIndex.bind(store.mainContext)
         #expect(stage.contentID != nil)
         #expect(!ScheduleIndex.trusted(stage))
+        try RemovalJournal.exclude(stage, context: store.mainContext)
+        #expect(try RemovalJournal.exclusions(store.mainContext).isEmpty)
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["RA_DISCOVERY_TEST"] != nil))
@@ -161,5 +163,94 @@ struct DiscoveryTests {
         #expect(try clean.mainContext.fetchCount(FetchDescriptor<Stage>()) == 1)
         #expect(try RemovalJournal.exclusions(clean.mainContext).isEmpty)
         #expect(event.actualStart != nil && event.safetyCarPeriods.first === sc && stage.followsStage)
+    }
+}
+
+extension DiscoveryTests {
+    @Test func previewRequiresExplicitConfirmation() async throws {
+        let session = SyncResponseStub.session()
+        defer { session.invalidateAndCancel() }
+        let base = SyncResponseStub.base("active")
+        let (db, season, circuit) = try fixture()
+        let context = db.mainContext
+        let date = try #require(Calendar.current.date(from: DateComponents(year: 2030, month: 1, day: 3)))
+        let stage = Stage(name: "Round", startDate: date, endDate: date, season: season, circuit: circuit)
+        stage.contentID = identity.stageID
+        context.insert(stage)
+        try context.save()
+        let sync = ScheduleSync()
+        let token = UUID()
+        sync.beginPreview(token, stage: stage, publication: SyncResponseStub.id)
+        await sync.discover(context, base: base, manual: false, session: session)
+        #expect(stage.officialSnapshot == nil)
+        let old = OfficialSchedule(schemaVersion: 2, version: 1, id: SyncResponseStub.id, versionId: UUID(),
+                                   series: "Series", stage: "Round", day: "2030-01-03", zone: "UTC", rows: [])
+        let replacement = try await sync.confirm(old, stage: stage, context: context, base: base, session: session, previewToken: token)
+        let updated = try #require(replacement)
+        await sync.discover(context, base: base, session: session)
+        #expect(stage.officialSnapshot == nil && updated.version == 2)
+        let accepted = try await sync.confirm(updated, stage: stage, context: context, base: base, session: session, previewToken: token)
+        #expect(accepted == nil && stage.officialSnapshot != nil)
+        sync.endPreview(token)
+    }
+
+    @Test func closingPreviewResumesAutomaticBinding() async throws {
+        let session = SyncResponseStub.session()
+        defer { session.invalidateAndCancel() }
+        let (db, season, circuit) = try fixture()
+        let context = db.mainContext
+        let date = try #require(Calendar.current.date(from: DateComponents(year: 2030, month: 1, day: 3)))
+        let stage = Stage(name: "Round", startDate: date, endDate: date, season: season, circuit: circuit)
+        stage.contentID = identity.stageID
+        let other = Stage(name: "Other", startDate: date, endDate: date)
+        context.insert(stage)
+        context.insert(other)
+        try context.save()
+        let sync = ScheduleSync()
+        let token = UUID()
+        let base = SyncResponseStub.base("active")
+        sync.beginPreview(token, stage: stage, publication: SyncResponseStub.id)
+        await sync.discover(context, base: base, manual: false, session: session)
+        #expect(stage.officialSnapshot == nil)
+        sync.endPreview(token)
+        sync.beginPreview(token, stage: other, publication: UUID())
+        await sync.discover(context, base: base, manual: false, session: session)
+        #expect(stage.officialSnapshot != nil && other.officialSnapshot == nil)
+    }
+
+    @Test func catalogDeletionBeforeFirstPublication() async throws {
+        let (db, season, circuit) = try fixture()
+        let context = db.mainContext
+        let stage = Stage(name: "Round", startDate: .now, endDate: .now, season: season, circuit: circuit)
+        stage.contentID = identity.stageID
+        context.insert(stage)
+        try context.save()
+        let defaults = UserDefaults.standard
+        let evidence = defaults.stringArray(forKey: "schedule.seed.ids")
+        let dates = defaults.dictionary(forKey: "schedule.seed.dates")
+        defer {
+            defaults.set(evidence, forKey: "schedule.seed.ids")
+            defaults.set(dates, forKey: "schedule.seed.dates")
+        }
+        let series = try #require(season.championship)
+        ScheduleIndex.rememberSeed([stage, season, series, circuit], defaults: defaults)
+        let sync = ScheduleSync()
+        let session = SyncResponseStub.session()
+        defer { session.invalidateAndCancel() }
+        let base = SyncResponseStub.base("active")
+        _ = try RemovalJournal.delete([stage], in: context)
+        await sync.discover(context, base: base, session: session)
+        #expect(try context.fetchCount(FetchDescriptor<Stage>()) == 0)
+        let backup = try PortableBackup.capture(context, defaults: defaults).verifiedFile()
+        let clean = try ModelContainer(for: AppModelContainer.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        let restored = clean.mainContext
+        try PortableBackup.decode(backup).populate(restored)
+        let entry = try #require(try RemovalJournal.exclusions(restored).first)
+        #expect(entry.stageKey == identity.stageID && entry.publicationID == nil)
+        await sync.discover(restored, base: base, session: session, restoringKey: "stage:" + UUID().uuidString.lowercased())
+        #expect(try restored.fetchCount(FetchDescriptor<Stage>()) == 0)
+        await sync.discover(restored, base: base, session: session, restoringKey: identity.stageID)
+        #expect(try restored.fetchCount(FetchDescriptor<Stage>()) == 1)
+        #expect(try RemovalJournal.exclusions(restored).isEmpty)
     }
 }

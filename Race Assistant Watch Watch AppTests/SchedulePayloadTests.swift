@@ -234,7 +234,7 @@ extension SchedulePayloadTests {
         var schedule = try JSONDecoder().decode(WatchScheduleData.self, from: legacy)
         var event = try #require(schedule.events.first)
         event.official = true
-        for state in ["withdrawn", "cancelled"] {
+        for state in ["withdrawn", "cancelled", "suspended"] {
             schedule.publicationState = state
             let restored = try JSONDecoder().decode(WatchScheduleData.self, from: JSONEncoder().encode(schedule))
             #expect(restored.publicationWarning != nil && !restored.allowsReminder(event))

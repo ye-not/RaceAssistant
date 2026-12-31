@@ -47,6 +47,7 @@ struct WatchScheduleData: Codable {
     var publicationWarning: String? {
         switch publicationState {
         case "cancelled": String(localized: "Мероприятие отменено")
+        case "suspended": String(localized: "Статус расписания уточняется")
         case "withdrawn": String(localized: "Публикация отозвана")
         default: nil
         }

@@ -5,19 +5,20 @@ struct ScheduleIndex: Decodable {
     struct Identity: Codable, Equatable {
         let seriesID, circuitID, stageID, season: String
 
+        static func key(_ value: String, _ prefix: String) -> Bool {
+            guard let id = UUID(uuidString: String(value.dropFirst(prefix.count))),
+                  id.uuidString != "00000000-0000-0000-0000-000000000000" else { return false }
+            return value == prefix + id.uuidString.lowercased()
+        }
+
         var valid: Bool {
-            func key(_ value: String, _ prefix: String) -> Bool {
-                guard let id = UUID(uuidString: String(value.dropFirst(prefix.count))),
-                      id.uuidString != "00000000-0000-0000-0000-000000000000" else { return false }
-                return value == prefix + id.uuidString.lowercased()
-            }
-            return key(seriesID, "series:") && key(circuitID, "circuit:") && key(stageID, "stage:")
+            Self.key(seriesID, "series:") && Self.key(circuitID, "circuit:") && Self.key(stageID, "stage:")
                 && !season.isEmpty && season == season.trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
 
     struct Item: Decodable {
-        enum State: String, Codable { case active, withdrawn, cancelled }
+        enum State: String, Codable { case active, withdrawn, cancelled, suspended }
         let id, versionId: UUID
         let version: Int
         let state: State
@@ -33,7 +34,7 @@ struct ScheduleIndex: Decodable {
         guard index.schemaVersion == 2, Set(keys).count == keys.count,
               Set(index.items.map(\.id)).count == index.items.count,
               Set(index.items.map(\.versionId)).count == index.items.count,
-              index.items.allSatisfy({ $0.version > 0 && $0.identity?.valid != false })
+              index.items.allSatisfy({ $0.state != .suspended && $0.version > 0 && $0.identity?.valid != false })
         else { throw OfficialSchedule.Failure.conflict }
         return index
     }

@@ -56,6 +56,7 @@ struct PortableBackup: Codable {
     private static let fifth = Data("RaceAssistant/5\n".utf8)
     private static let sixth = Data("RaceAssistant/6\n".utf8)
     private static let magic = Data("RaceAssistant/7\n".utf8)
+    var catalogExclusions: [LocalRemoval.CatalogExclusion]?
     var exclusions: [LocalRemoval.Exclusion]?
     var unavailableTrackCount: Int?
     var tracks: [String: Data]?
@@ -151,7 +152,9 @@ struct PortableBackup: Codable {
             })
             backup.unavailableTrackCount = missing.count
         }
-        backup.exclusions = try RemovalJournal.exclusions(context).compactMap(\.exclusion)
+        let removals = try RemovalJournal.exclusions(context)
+        backup.catalogExclusions = removals.compactMap(\.catalogExclusion)
+        backup.exclusions = removals.compactMap(\.exclusion)
         backup.tracks = entries
         return backup
     }
@@ -161,6 +164,12 @@ struct PortableBackup: Codable {
         defer { context.autosaveEnabled = true }
         let graph = BackupGraph(context, source: self, preferences: preferences)
         try graph.transfer()
+        if let catalogExclusions {
+            let keys = Set(catalogExclusions.map(\.key))
+            guard catalogExclusions.count <= 100_000, keys.count == catalogExclusions.count,
+                  keys.allSatisfy({ ScheduleIndex.Identity.key($0, "stage:") }) else { throw BackupError.damaged }
+            for entry in catalogExclusions { context.insert(LocalRemoval(catalog: entry)) }
+        }
         if let exclusions, !exclusions.isEmpty {
             guard exclusions.count <= 100_000, Set(exclusions.map(\.id)).count == exclusions.count else { throw BackupError.damaged }
             for entry in exclusions { context.insert(LocalRemoval(exclusion: entry)) }
