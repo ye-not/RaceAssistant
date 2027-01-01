@@ -196,12 +196,24 @@ struct LinkFeed: Decodable {
     func refresh() async {
         guard !loading, let url = ContentAPI.endpoint("v1/links") else { return }
         loading = true
-        defer { loading = false }
+        let report = defaults === UserDefaults.standard ? ServerStatus.shared : nil
+        report?.begin(.links)
+        var problem: String?
+        defer {
+            report?.finish(.links, error: problem, cancelled: Task.isCancelled)
+            loading = false
+        }
         do {
             let data = try await UpdateInbox.download(url, limit: 2_000_000)
             try Task.checkCancellation()
+            let previous = rows
             refreshFailed = !apply(data)
-        } catch { if !Task.isCancelled { refreshFailed = true } }
+            if !refreshFailed && previous != rows { report?.changed() }
+            if refreshFailed { problem = String(localized: "Ссылки не обновлены. Проверьте позже.") }
+        } catch {
+            problem = ScheduleSync.message(error)
+            if !Task.isCancelled { refreshFailed = true }
+        }
     }
     func pair(_ id: String?, legacy: LinkPair? = nil) -> LinkPair {
         if let id, let row = rows[id] { return LinkPair(timing: row.timing, stream: row.stream) }

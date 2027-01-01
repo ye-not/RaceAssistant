@@ -37,13 +37,13 @@ struct UpcomingStagesView: View {
     @State private var localScope: EventScope
     private var scope: EventScope { root ? savedScope : localScope }
 
-    init(day: Date? = nil, initialScope: EventScope = .all, personal: Bool = false, root: Bool = false, initialDay: Date = .now, personalRequest: Binding<Date?> = .constant(nil)) {
+    init(day: Date? = nil, initialScope: EventScope = .all, initialDiscipline: String = "", personal: Bool = false, root: Bool = false, initialDay: Date = .now, personalRequest: Binding<Date?> = .constant(nil)) {
         _personalRequest = personalRequest
         self.root = root
         _selected = State(initialValue: initialDay)
         _localScope = State(initialValue: initialScope)
         self.day = day
-        let saved = root ? CalendarFilters.load() : CalendarFilters(personal: personal)
+        let saved = root ? CalendarFilters.load() : CalendarFilters(personal: personal, discipline: initialDiscipline)
         _filters = State(initialValue: saved)
     }
 

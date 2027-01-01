@@ -65,22 +65,27 @@ struct PlannerGrid: View {
                 Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 34, height: 40) }
                     .accessibilityLabel(month ? "Следующий месяц" : "Следующая неделя")
             }.buttonStyle(.borderless)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 1) {
-                ForEach(days.prefix(7), id: \.self) { date in
-                    Text(RaceZone.label(date, zone: calendar.timeZone, pattern: "EE")).font(.caption).foregroundStyle(.secondary)
-                }
-                ForEach(days.indices, id: \.self) { i in cell(days[i], events: items[i]) }
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack {
-                    Label("Моё", systemImage: "star.fill").foregroundStyle(.orange)
-                    ForEach(Set(items.flatMap { $0.map(Grandstand.discipline) }).sorted(), id: \.self) { name in
-                        Circle().fill(Grandstand.color(name)).frame(width: 6, height: 6)
-                        Text(name)
+            // The month has at most six weeks. Measure every row before List
+            // allocates height so the last week cannot cover the legend.
+            Grid(horizontalSpacing: 0, verticalSpacing: 1) {
+                GridRow {
+                    ForEach(days.prefix(7), id: \.self) { date in
+                        Text(RaceZone.label(date, zone: calendar.timeZone, pattern: "EE"))
+                            .font(.caption).foregroundStyle(.secondary)
                     }
-                }.font(.caption2)
+                }
+                ForEach(0..<(days.count / 7), id: \.self) { row in
+                    GridRow {
+                        ForEach(0..<7, id: \.self) { column in
+                            let i = row * 7 + column
+                            cell(days[i], events: items[i])
+                        }
+                    }
+                }
             }
         }
+        DisciplineLegend(names: Set(items.flatMap { $0.map(Grandstand.discipline) }).sorted(), showMine: true)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -113,13 +118,75 @@ struct PlannerCards: View {
 
 struct PlannerActions: View {
     @Bindable var stage: Stage
+    var compact = false
     var body: some View {
-        Toggle("Закрепить в «Моё»", isOn: $stage.pinnedToCalendar)
-        Toggle("Подписка на этап", isOn: $stage.followsStage).onChange(of: stage.followsStage) { _, _ in Metrics.record(.subscription_changed) }
+        Toggle(isOn: $stage.pinnedToCalendar) {
+            Text("Закрепить в «Моё»")
+            if !compact { Text("Быстрый доступ к этапу").font(.caption).foregroundStyle(.secondary) }
+        }
+        Toggle(isOn: $stage.followsStage) {
+            Text("Подписка на этап")
+            if !compact { Text("Следить за этапом в подписках").font(.caption).foregroundStyle(.secondary) }
+        }.onChange(of: stage.followsStage) { _, _ in Metrics.record(.subscription_changed) }
+        if !compact {
+            Text("Закрепление и подписка не включают напоминания о стартах.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
         if let circuit = stage.circuit {
             @Bindable var linked = circuit
             Toggle("Подписка на автодром", isOn: $linked.followsCircuit)
                 .onChange(of: linked.followsCircuit) { _, _ in Metrics.record(.subscription_changed) }
+        }
+    }
+}
+
+struct DisciplineLegend: View {
+    let names: [String]
+    var showMine = false
+
+    var body: some View {
+        LegendRows() {
+            if showMine { Label("Моё", systemImage: "star.fill").foregroundStyle(.orange) }
+            ForEach(names, id: \.self) { name in
+                HStack(spacing: 5) {
+                    Circle().fill(Grandstand.color(name)).frame(width: 7, height: 7)
+                    Text(name).fixedSize(horizontal: false, vertical: true)
+                }.accessibilityElement(children: .combine)
+            }
+        }.font(.caption)
+    }
+}
+
+// Measure the whole legend inside a List row, including rows initially below the fold.
+private struct LegendRows: Layout {
+    private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var bottom: CGFloat = 0
+        return subviews.map { item in
+            let size = item.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            if x > 0 && x + size.width > width {
+                x = 0
+                y = bottom + 6
+            }
+            let frame = CGRect(origin: CGPoint(x: x, y: y), size: size)
+            x = frame.maxX + 14
+            bottom = max(bottom, frame.maxY)
+            return frame
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let proposed = proposal.width ?? .infinity
+        let width = proposed.isFinite ? proposed : subviews.reduce(CGFloat.zero) { $0 + $1.sizeThatFits(.unspecified).width + 14 }
+        let items = frames(width: width, subviews: subviews)
+        return CGSize(width: width, height: items.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (item, frame) in zip(subviews, frames(width: bounds.width, subviews: subviews)) {
+            item.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                       anchor: .topLeading, proposal: ProposedViewSize(frame.size))
         }
     }
 }

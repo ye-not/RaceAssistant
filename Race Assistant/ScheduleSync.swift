@@ -106,7 +106,7 @@ struct ScheduleReceipt: Codable {
 
 @MainActor
 final class ScheduleSync: ObservableObject {
-    static let shared = ScheduleSync()
+    static let shared = ScheduleSync(report: .shared)
     @Published private(set) var busy = Set<PersistentIdentifier>()
     @Published private(set) var status = [PersistentIdentifier: String]()
     private var attempted = [PersistentIdentifier: Date]()
@@ -136,7 +136,11 @@ final class ScheduleSync: ObservableObject {
         }
     }
     private let defaults: UserDefaults
-    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    private let report: ServerStatus?
+    init(defaults: UserDefaults = .standard, report: ServerStatus? = nil) {
+        self.defaults = defaults
+        self.report = report
+    }
 
     func last(_ stage: Stage) -> Date? {
         guard let data = stage.officialSnapshot,
@@ -258,7 +262,10 @@ final class ScheduleSync: ObservableObject {
         if !manual, checkedContext === context, let date = checkedIndex, cache?.0 == base,
            (0..<300).contains(Date().timeIntervalSince(date)) { return true }
         discovering = true
+        report?.begin(.schedules)
+        var problem: String?
         defer {
+            report?.finish(.schedules, error: problem, cancelled: Task.isCancelled || !live(context))
             if !invalidatedDuringDiscovery.isEmpty {
                 cache = nil
                 checkedIndex = nil
@@ -274,6 +281,7 @@ final class ScheduleSync: ObservableObject {
             guard let http = response as? HTTPURLResponse else { throw OfficialSchedule.Failure.unavailable }
             if http.statusCode == 404 {
                 discoveryMessage = String(localized: "Сервер поддерживает только обновление связанных расписаний")
+                problem = discoveryMessage
                 return false
             }
             let index: ScheduleIndex
@@ -294,6 +302,7 @@ final class ScheduleSync: ObservableObject {
             if (restoring != nil || restoringKey != nil),
                !index.items.contains(where: { $0.id == restoreID && $0.state == .active && $0.identity != nil }) {
                 discoveryMessage = String(localized: "Восстановление недоступно. Нужна активная публикация с подтверждёнными ключами.")
+                problem = discoveryMessage
                 return true
             }
             for item in index.items where restoreID == nil || restoreID == item.id {
@@ -308,7 +317,9 @@ final class ScheduleSync: ObservableObject {
             checkedIndex = failure == nil && skipped == 0 ? .now : nil
             discoveryMessage = failure ?? (skipped == 0 ? String(localized: "Проверка расписаний завершена") :
                 String(localized: "Без привязки или обновления: \(skipped). Проверьте справочники и локальные изменения."))
+            if failure != nil || skipped > 0 { problem = discoveryMessage }
         } catch {
+            problem = Self.message(error)
             checkedIndex = nil
             if !Task.isCancelled { discoveryMessage = Self.message(error) }
         }
@@ -446,6 +457,7 @@ final class ScheduleSync: ObservableObject {
             receipt.state = state
             stage.officialSnapshot = try receipt.encode(with: version)
             do { try context.save() } catch { context.rollback(); throw error }
+            report?.changed()
             defaults.removeObject(forKey: "schedule.reminders." + version.id.uuidString)
             if self === Self.shared { PhoneWatchConnectivityManager.shared.sendPreferredStage() }
         }
@@ -471,6 +483,7 @@ final class ScheduleSync: ObservableObject {
             if inserting { context.rollback() }
             throw error
         }
+        if changed { report?.changed() }
         if !changed { try await transition(stage, to: .active, context: context) }
         defaults.set(Date(), forKey: "schedule.checked." + next.versionId.uuidString)
         status[stage.persistentModelID] = changed ? String(localized: "Расписание обновлено") : String(localized: "Расписание актуально")

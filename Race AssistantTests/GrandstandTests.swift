@@ -56,3 +56,39 @@ struct GrandstandTests {
     #expect(!Grandstand.covers(round, day: tomorrow))
   }
 }
+
+extension GrandstandTests {
+  @Test func homeSelectionIncludesTodayAndDoesNotRepeatCards() {
+    let series = Championship(name: "Formula 1")
+    let season = Season(year: 2027, championship: series)
+    let rows = (0..<265).map { stage(String($0), season, offset: $0 / 10) }
+    let selection = Grandstand.selection(rows, discipline: "Формулы", now: day)
+    #expect(selection.count == 265)
+    #expect(selection.featured.count == 8)
+    #expect(selection.remaining.count == 257)
+    #expect(selection.remaining.first === rows[8])
+    #expect(Grandstand.selection(rows, discipline: "GT", now: day).count == 0)
+    #expect(Grandstand.selection([], discipline: "").featured.isEmpty)
+  }
+}
+
+extension GrandstandTests {
+  @Test func compactSeriesDatesAndVenue() throws {
+    let series = Championship(name: "Зимний Кубок СМП Картинг")
+    let season = Season(year: 2027, championship: series)
+    let item = stage("Этап 3", season)
+    let calendar = Calendar.current
+    item.startDate = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 15)))
+    item.endDate = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 17)))
+    #expect(ChampionshipDetailView.stageSummary(item) == "15–17 января")
+    let track = Circuit(name: "Картодром Сочи (Пластунка)")
+    item.circuit = track
+    #expect(ChampionshipDetailView.stageSummary(item) == "15–17 января · Картодром Сочи (Пластунка)")
+    track.name = " "
+    item.endDate = item.startDate
+    #expect(ChampionshipDetailView.stageSummary(item) == "15 января")
+    item.startDate = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 31)))
+    let span = ChampionshipDetailView.stageSummary(item)
+    #expect(span.contains("2026") && span.contains("2027"))
+  }
+}

@@ -47,7 +47,16 @@ struct Race_AssistantApp: App {
                 store.mainContext.insert(race)
                 store.mainContext.insert(Stage(name: "Кубок · Этап 2", startDate: end, endDate: end, season: second))
             }
-            // Today belongs in the full list but must not affect the hidden count.
+            if ProcessInfo.processInfo.environment["RA_UI_SERIES_ROWS"] == "1" {
+                series.name = "Кубок · Эндуранс"
+                track.name = "Крепость Грозная"
+                let from = calendar.date(byAdding: .day, value: 2, to: today)!
+                let end = calendar.date(byAdding: .day, value: 4, to: today)!
+                let title = "Уик-энд 2 · Гонка на выносливость · Спортивные прототипы и автомобили GT"
+                store.mainContext.insert(Stage(name: title, startDate: from, endDate: end, season: season, circuit: track))
+                store.mainContext.insert(Stage(name: "Уик-энд 3", startDate: end, endDate: end, season: season))
+            }
+            // Today belongs in the full list, including its count.
             let weekend = ProcessInfo.processInfo.environment["RA_UI_WEEKEND"] == "1"
             for index in 0...count where !weekend {
                 let date = calendar.date(byAdding: .day, value: index, to: today)!

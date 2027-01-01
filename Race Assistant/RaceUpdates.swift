@@ -187,6 +187,10 @@ final class NoUpdateRedirect: NSObject, URLSessionTaskDelegate {
             return now < $0.expiresAt && cache.hidden[$0.id] != $0.revision && !($0.hideAfterRead && read($0))
         }.sorted { $0.priority == $1.priority ? $0.id < $1.id : $0.priority > $1.priority }
     }
+    private var revisions: [String: Int] {
+        Dictionary(uniqueKeysWithValues: cache.messages.map { ($0.id, $0.revision) })
+    }
+
     func refresh() async {
         guard !loading else { return }
         if cache.messages.contains(where: { $0.expiresAt.addingTimeInterval(30*86400) <= .now }) {
@@ -194,13 +198,25 @@ final class NoUpdateRedirect: NSObject, URLSessionTaskDelegate {
         }
         guard let endpoint else { return }
         loading = true
-        defer { loading = false }
+        let report = defaults === UserDefaults.standard ? ServerStatus.shared : nil
+        report?.begin(.updates)
+        var problem: String?
+        defer {
+            report?.finish(.updates, error: problem, cancelled: Task.isCancelled)
+            loading = false
+        }
         do {
             let data = try await Self.download(endpoint, limit: 512_000)
             try Task.checkCancellation()
             let feed = try UpdateFeed.decode(data)
+            let previous = revisions
             refreshFailed = !replace(feed)
-        } catch { if !Task.isCancelled { refreshFailed = true } }
+            if !refreshFailed && previous != revisions { report?.changed() }
+            if refreshFailed { problem = String(localized: "Сообщения не обновлены. Проверьте позже.") }
+        } catch {
+            problem = ScheduleSync.message(error)
+            if !Task.isCancelled { refreshFailed = true }
+        }
     }
     nonisolated static func download(_ url: URL, limit: Int) async throws -> Data {
         let (bytes, response) = try await ContentAPI.session.bytes(from: url, delegate: NoUpdateRedirect())

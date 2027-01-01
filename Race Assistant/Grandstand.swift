@@ -41,6 +41,19 @@ enum Grandstand {
     }
   }
 
+  // Keep the entire first day accessible even when more than eight events overlap.
+  static func selection(_ ordered: [Stage], discipline: String, now: Date = .now) -> (featured: [Stage], remaining: [Stage], count: Int) {
+    let matches = ordered.filter { discipline.isEmpty || Self.discipline($0) == discipline }
+    guard !ordered.isEmpty else { return ([], [], 0) }
+    let today = Calendar.current.startOfDay(for: now)
+    let active = ordered.prefix(8).prefix {
+      Calendar.current.startOfDay(for: $0.startDate) <= today
+    }
+    let featured = active.isEmpty ? Array(ordered.prefix(3)) : Array(active)
+    let ids = Set(featured.map(\.persistentModelID))
+    return (featured, matches.filter { !ids.contains($0.persistentModelID) }, matches.count)
+  }
+
   static func priority(_ stage: Stage) -> Int {
     switch stage.participation {
     case .athlete: 0
@@ -153,16 +166,7 @@ struct GrandstandView: View {
       }
       .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
       if !legend.isEmpty {
-        ScrollView(.horizontal, showsIndicators: false) {
-          HStack(spacing: 12) {
-            ForEach(legend, id: \.self) { name in
-              HStack(spacing: 4) {
-                Circle().fill(Grandstand.color(name)).frame(width: 6, height: 6)
-                Text(name).font(.caption2)
-              }
-            }
-          }
-        }
+        DisciplineLegend(names: legend)
       }
       if offline {
         Label("Без сети · сохранённые данные", systemImage: "wifi.slash").font(.caption)
@@ -206,10 +210,9 @@ struct GrandstandView: View {
     TimelineView(.everyMinute) { tick in
       let now = tick.date
       let all = Grandstand.ordered(SchedulePresentation.upcoming(stages, now: now), now: now)
-      let future = all.filter {
-        $0.startDate >= (Calendar.current.dateInterval(of: .day, for: now)?.end ?? now)
-      }
-      let filtered = future.filter { discipline.isEmpty || Grandstand.discipline($0) == discipline }
+      let selection = Grandstand.selection(all, discipline: discipline, now: now)
+      let featured = selection.featured
+      let filtered = selection.remaining
       List {
         if !inbox.items(reader, at: .now, banners: true).isEmpty {
           UpdateStrip(inbox: inbox, reader: reader, opened: $opened)
@@ -222,7 +225,7 @@ struct GrandstandView: View {
           Section {
             ScrollView(.horizontal) {
               LazyHStack(spacing: 10) {
-                ForEach(all.prefix(8)) { stage in
+                ForEach(featured) { stage in
                   Button {
                     selected = stage
                   } label: {
@@ -237,13 +240,15 @@ struct GrandstandView: View {
             .scrollIndicators(.hidden)
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
+          } header: {
+            Text("Сейчас и ближайшие")
           }
         }
         Section {
           Picker("Дисциплина", selection: $discipline) {
             Text("Все").tag("")
             ForEach(
-              Set(future.map(Grandstand.discipline)).union([discipline]).sorted().filter {
+              Set(all.map(Grandstand.discipline)).union([discipline]).sorted().filter {
                 !$0.isEmpty
               }, id: \.self
             ) { name in
@@ -251,7 +256,7 @@ struct GrandstandView: View {
             }
           }
           .accessibilityIdentifier("home.discipline")
-          if filtered.isEmpty {
+          if selection.count == 0 {
             Text(
               scope == .tests ? "Предстоящих тестов нет" : (discipline.isEmpty ? "Предстоящих этапов нет" : "Нет этапов в выбранной дисциплине")
             ).foregroundStyle(.secondary)
@@ -259,23 +264,13 @@ struct GrandstandView: View {
           ForEach(filtered.prefix(5)) { stage in
             GrandstandRow(stage: stage, selected: $selected, series: $series)
           }
-          if filtered.count > 5 {
-            Text("Скрыто \(filtered.contains(where: \.isTesting) ? "событий" : "этапов") — \(filtered.count - 5)").foregroundStyle(.secondary)
-              .accessibilityIdentifier("upcoming.hiddenCount")
-          }
           NavigationLink {
-            UpcomingStagesView(initialScope: scope)
+            UpcomingStagesView(initialScope: scope, initialDiscipline: discipline)
           } label: {
-            Label(
-              scope == .tests ? "Все предстоящие тесты" : (future.isEmpty ? "Текущие и предстоящие этапы" : "Все предстоящие этапы"),
-              systemImage: "calendar")
-          }
+            Label("Все предстоящие события (\(selection.count))", systemImage: "calendar")
+          }.accessibilityIdentifier("upcoming.all")
         } header: {
-          Text("Предстоящие события")
-        } footer: {
-          Text(
-            "По дням · сначала спортсмены, затем судьи и подписки. Звезда отмечает ваши этапы. Цвет точек соответствует дисциплине."
-          )
+          Text("Далее в календаре")
         }
       }
     }

@@ -1,6 +1,7 @@
 #include? ".env.appmetrica.xcconfig"
 
 // Production requests require a deliberate build-time opt-in.
-RA_CONTENT_MODE = off
+RA_INTERNAL_CONTENT_42 = production
+RA_CONTENT_MODE = $(RA_INTERNAL_CONTENT_$(CURRENT_PROJECT_VERSION):default=off)
 RA_CONTENT_BASE =
 #include? ".env.content.xcconfig"

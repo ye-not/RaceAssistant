@@ -223,6 +223,7 @@ struct StageDetailView: View {
                     NavigationLink { participation } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Моё участие").bold()
+                            Text("Роль и персональное расписание").font(.caption).foregroundStyle(.secondary)
                             Text("\(stage.participationTitle) · Уведомления: \(stage.notificationMode.title)")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
@@ -339,7 +340,7 @@ struct StageDetailView: View {
         .toolbar {
             if !isTestDay {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu { PlannerActions(stage: stage) } label: {
+                    Menu { PlannerActions(stage: stage, compact: true) } label: {
                         Label("Календарь и подписки", systemImage: stage.inPlanner ? "bookmark.fill" : "bookmark")
                     }
                 }

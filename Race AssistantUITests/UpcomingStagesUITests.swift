@@ -17,7 +17,7 @@ final class UpcomingStagesUITests: XCTestCase {
                     return true
                 }
             }
-            if !item.exists && app.buttons["Все предстоящие этапы"].exists && app.buttons["Все предстоящие этапы"].isHittable { return false }
+            if !item.exists && app.buttons["upcoming.all"].exists && app.buttons["upcoming.all"].isHittable { return false }
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
@@ -38,27 +38,21 @@ final class UpcomingStagesUITests: XCTestCase {
             XCUIDevice.shared.orientation = .portrait
             app.terminate()
         }
-        let full = app.buttons[count == 0 ? "Текущие и предстоящие этапы" : "Все предстоящие этапы"]
+        let full = app.buttons["upcoming.all"]
         let counter = app.staticTexts["upcoming.hiddenCount"]
         func row(_ number: Int) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Fixture-\(number)-end")).element
         }
         XCTAssertTrue(app.navigationBars["Race Assistant"].waitForExistence(timeout: 10))
-        if count == 0 {
-            XCTAssertTrue(reveal(app.staticTexts["Предстоящих этапов нет"], in: app))
-        } else {
+        if count > 0 {
             for number in 1...min(5, count) {
                 XCTAssertTrue(reveal(app.buttons["round.Fixture-\(number)-end"], in: app), "Missing stage \(number)")
             }
         }
-        if count > 5 {
-            XCTAssertTrue(reveal(counter, in: app))
-            XCTAssertEqual(counter.label, "Скрыто этапов — \(count - 5)")
-            XCTAssertFalse(app.buttons["round.Fixture-6-end"].exists)
-        } else {
-            XCTAssertFalse(counter.exists)
-        }
+        XCTAssertFalse(app.buttons["round.Fixture-6-end"].exists)
+        XCTAssertFalse(counter.exists)
         XCTAssertTrue(reveal(full, in: app))
+        XCTAssertEqual(full.label, "Все предстоящие события (\(count + 1))")
         full.tap()
         let bar = app.navigationBars["Текущие и предстоящие этапы"]
         XCTAssertTrue(bar.waitForExistence(timeout: 5))
@@ -116,7 +110,7 @@ extension UpcomingStagesUITests {
         app.launchEnvironment["RA_UI_FUTURE_STAGES"] = "1"
         app.launch()
         XCTAssertTrue(app.navigationBars["Race Assistant"].waitForExistence(timeout: 12))
-        let all = app.buttons["Все предстоящие этапы"]
+        let all = app.buttons["upcoming.all"]
         XCTAssertTrue(reveal(all, in: app))
         all.tap()
         let week = app.buttons["calendar.week"]
@@ -150,7 +144,7 @@ extension UpcomingStagesUITests {
         let app = XCUIApplication()
         app.launch()
         XCTAssertTrue(app.navigationBars["Race Assistant"].waitForExistence(timeout: 20))
-        let all = app.buttons["Все предстоящие этапы"]
+        let all = app.buttons["upcoming.all"]
         XCTAssertTrue(reveal(all, in: app))
         all.tap()
         let title = "Dakar Rally 2027"
@@ -169,7 +163,7 @@ extension UpcomingStagesUITests {
         let app = XCUIApplication()
         app.launch()
         XCTAssertTrue(app.navigationBars["Race Assistant"].waitForExistence(timeout: 20))
-        let all = app.buttons["Все предстоящие этапы"]
+        let all = app.buttons["upcoming.all"]
         XCTAssertTrue(reveal(all, in: app))
         all.tap()
         let stage = "Michelin 24H KYALAMI 2027"

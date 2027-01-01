@@ -44,7 +44,7 @@ struct ContentView: View {
     return user
   }
   private var preferences: some View {
-    PreferencesView(backup: { showingBackup = true }, testSeries: { showingTestSeries = true },
+    PreferencesView(inbox: inbox, backup: { showingBackup = true }, testSeries: { showingTestSeries = true },
                     cockpit: { cockpit = true })
   }
   var body: some View {
@@ -115,6 +115,9 @@ struct ContentView: View {
     }
     .task(id: scenePhase) {
       if scenePhase == .active { await ScheduleSync.shared.activate(modelContext) }
+    }
+    .task(id: scenePhase) {
+      if scenePhase == .active { await ServerStatus.shared.recover(modelContext, inbox: inbox) }
     }
     .preferredColorScheme(theme == "system" ? nil : theme == "dark" ? .dark : .light)
     .task(id: scenePhase) {

@@ -51,9 +51,10 @@ struct TestingBadge: View {
         if stage.isTesting {
             Label(stage.testInfo?.preliminary == true && stage.scheduleUpdatedAt == nil
                   ? "Тесты · предварительно" : "Тесты", systemImage: "testtube.2")
-                .font(.caption.bold()).foregroundStyle(.black)
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(Color(red: 0.41, green: 0.89, blue: 0.81), in: Capsule())
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(.secondary.opacity(0.12), in: Capsule())
         }
     }
 }

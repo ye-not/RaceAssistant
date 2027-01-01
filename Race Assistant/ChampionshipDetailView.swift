@@ -34,7 +34,7 @@ struct ChampionshipDetailView: View {
                             } else {
                                 Text("До начала дня · \(Calendar.current.startOfDay(for: nearest.startDate), style: .relative)")
                             }
-                            Text(stageDateText(nearest)).font(.caption).foregroundStyle(.secondary)
+                            Text(Self.stageSummary(nearest)).font(.caption).foregroundStyle(.secondary)
                         }
                     }.accessibilityIdentifier("series.next")
                 } else {
@@ -155,7 +155,7 @@ struct ChampionshipDetailView: View {
                     let done = rounds.filter { stageState($0) == .past }.count
                     let id = season.persistentModelID
                     if !rounds.isEmpty {
-                        ProgressView("Прошло по календарю · \(done) из \(rounds.count)", value: Double(done), total: Double(rounds.count))
+                        ProgressView("Известные этапы · прошло \(done) из \(rounds.count)", value: Double(done), total: Double(rounds.count))
                         .font(.subheadline).tint(.teal)
                     }
                     if stages.isEmpty { Text("Нет событий выбранного типа").foregroundStyle(.secondary) }
@@ -170,12 +170,7 @@ struct ChampionshipDetailView: View {
                             StageDetailView(stage: stage)
                         } label: {
                             stageRow(stage)
-                        }
-                        if let circuit = stage.circuit {
-                            NavigationLink { CircuitDetailView(circuit: circuit, preferred: stage.effectiveConfiguration) } label: {
-                                Label(circuit.name, systemImage: "road.lanes").font(.subheadline)
-                            }
-                        }
+                        }.accessibilityIdentifier("series.stage." + stage.name)
                     }
                 }
 
@@ -205,7 +200,7 @@ struct ChampionshipDetailView: View {
 
                     Spacer()
 
-                    Text(stagesCountText(season.championshipRounds.count))
+                    Text("Известно этапов: \(season.championshipRounds.count)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -219,50 +214,23 @@ struct ChampionshipDetailView: View {
     private func stageRow(_ stage: Stage) -> some View {
         let state = stageState(stage)
 
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 7) {
-                    if state == .current {
-                        Circle()
-                            .fill(.green)
-                            .frame(width: 7, height: 7)
-
-                        Text("СЕЙЧАС")
-                            .font(.caption2)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(.green)
-                    }
-
-                    TestingBadge(stage: stage)
-                    Text(stage.name)
-                        .font(.headline)
-                        .foregroundStyle(
-                            state == .past
-                                ? Color.secondary
-                                : Color.primary
-                        )
-
-                    if stage.scheduleUpdatedAt != nil {
-                        Text("ОБНОВЛЕНО")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                HStack(spacing: 6) {
-                    Text(stageDateText(stage))
-
-                }
-                .font(.subheadline)
-                .foregroundStyle(
-                    state == .past ? .tertiary : .secondary
-                )
+        VStack(alignment: .leading, spacing: 4) {
+            if state == .current {
+                Text("Сейчас").font(.caption.weight(.medium)).foregroundStyle(.green)
             }
-
-            Spacer()
+            TestingBadge(stage: stage)
+            Text(stage.name).font(.headline)
+                .foregroundStyle(state == .past ? Color.secondary : Color.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(Self.stageSummary(stage)).font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if stage.scheduleUpdatedAt != nil {
+                Text("Обновлено").font(.caption2).foregroundStyle(.secondary)
+            }
         }
-        .padding(.vertical, 3)
-        .opacity(state == .past ? 0.58 : 1.0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .padding(.vertical, 2)
     }
 
     private enum StageState {
@@ -337,37 +305,23 @@ struct ChampionshipDetailView: View {
         season.stages.sorted { $0.startDate < $1.startDate }
     }
 
-    private func stageDateText(_ stage: Stage) -> String {
+    static func stageSummary(_ stage: Stage) -> String {
         let calendar = Calendar.current
-
-        if calendar.isDate(stage.startDate, inSameDayAs: stage.endDate) {
-            return stage.startDate.formatted(
-                .dateTime.day().month(.abbreviated)
-            )
+        let first = stage.startDate
+        let last = stage.endDate
+        let locale = Locale(identifier: "ru_RU")
+        var format = Date.FormatStyle.dateTime.day().month(.wide).locale(locale)
+        if !calendar.isDate(first, equalTo: last, toGranularity: .year) { format = format.year() }
+        var dates = first.formatted(format)
+        if !calendar.isDate(first, inSameDayAs: last) {
+            if calendar.isDate(first, equalTo: last, toGranularity: .month) {
+                dates = String(calendar.component(.day, from: first)) + "–" + last.formatted(format)
+            } else {
+                dates += " – " + last.formatted(format)
+            }
         }
-
-        return
-            stage.startDate.formatted(
-                .dateTime.day().month(.abbreviated)
-            )
-            + " – "
-            + stage.endDate.formatted(
-                .dateTime.day().month(.abbreviated)
-            )
-    }
-
-    private func stagesCountText(_ count: Int) -> String {
-        let mod10 = count % 10
-        let mod100 = count % 100
-
-        if mod10 == 1 && mod100 != 11 {
-            return "\(count) этап"
-        }
-
-        if (2...4).contains(mod10) && !(12...14).contains(mod100) {
-            return "\(count) этапа"
-        }
-
-        return "\(count) этапов"
+        guard let track = stage.circuit?.name.trimmingCharacters(in: .whitespacesAndNewlines),
+              !track.isEmpty else { return dates }
+        return dates + " · " + track
     }
 }

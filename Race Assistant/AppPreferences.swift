@@ -72,12 +72,16 @@ struct PreferencesView: View {
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("metrics.optIn") private var analytics = false
     @AppStorage("calendar.month") private var month = true
+    let inbox: UpdateInbox
     var backup: () -> Void
     var testSeries: () -> Void
     var cockpit: () -> Void
 
     var body: some View {
         Form {
+            if ServerStatus.visible {
+                ServerStatusSection(inbox: inbox)
+            }
             Section("Внешний вид") {
                 Picker("Тема", selection: $appearance) {
                     Text("Системная").tag("system")
