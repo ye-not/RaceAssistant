@@ -483,7 +483,9 @@ extension ReferenceDataImportTests {
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
         do {
-            let update = try await OfficialSchedule.fetch(from: URL(string: "https://example.invalid")!,
+            // Reach OfflineScheduleProtocol through a permitted simulator endpoint.
+            #expect(!ScheduleTransport.allowed(URL(string: "https://example.invalid")!))
+            let update = try await OfficialSchedule.fetch(from: URL(string: "http://127.0.0.1:1")!,
                                                           id: old.id, previous: old, session: session)
             try update.apply(to: stage, context: context)
             Issue.record("Expected an offline error")

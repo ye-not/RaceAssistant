@@ -285,7 +285,7 @@ extension SportsUpdateTests {
                 #expect(receipt.changes.first?.before?.row == old && receipt.changes.first?.after?.row == row)
             } else {
                 #expect(stage.officialSnapshot == data && !event.isRace)
-                #expect(coordinator.status[stage.persistentModelID] == ScheduleSync.message(OfficialSchedule.Failure.unavailable))
+                #expect(coordinator.status[stage.persistentModelID] == ScheduleSync.message(OfficialSchedule.Failure.conflict))
             }
         }
     }

@@ -40,7 +40,11 @@ final class GrandstandUI: XCTestCase {
     row.tap()
     XCTAssertTrue(app.navigationBars["Fixture-0-end"].waitForExistence(timeout: 5))
     tabs["Календарь"].tap()
-    app.buttons["calendar.week"].tap()
+    // Calendar restores the last selected mode across launches.
+    let mode = app.buttons["calendar.week"]
+    XCTAssertTrue(mode.waitForExistence(timeout: 5))
+    if app.buttons["Следующий месяц"].exists { mode.tap() }
+    XCTAssertTrue(app.buttons["Следующая неделя"].waitForExistence(timeout: 5))
     // The two future fixtures can be in the next week on Sunday.
     app.buttons["Следующая неделя"].tap()
     app.buttons["Следующая неделя"].tap()
